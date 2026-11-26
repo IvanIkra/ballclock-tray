@@ -47,7 +47,12 @@ module tray_body() {
             translate([0, 0, -RIM_H]) linear_extrude(RIM_H + eps)
                 difference() { polygon(plate_outline); polygon(rim_inner); }
             // keyhole posts
-            for (p = posts) translate([p[0], p[1], -RIM_H]) cylinder(r = POST_R, h = RIM_H + eps);
+            // stretched along the slot, so plastic stays above its top end:
+            // the clock hangs on that end resting on the screw
+            for (p = posts) translate([p[0], p[1], -RIM_H]) hull() {
+                cylinder(r = POST_R, h = RIM_H + eps);
+                translate([0, KEY_SLOT, 0]) cylinder(r = POST_R, h = RIM_H + eps);
+            }
             box_walls();
         }
         for (c = cells) {
@@ -105,7 +110,10 @@ module keyhole(p) {
         // head entry
         translate([0, 0, z0]) cylinder(d = KEY_HEAD_D, h = KEY_LIP + KEY_POCKET + eps);
         // shank slot through the lip, then the pocket the head slides into
-        translate([-KEY_SHANK_W / 2, 0, z0]) cube([KEY_SHANK_W, KEY_SLOT, KEY_LIP + 2 * eps]);
+        translate([0, 0, z0]) hull() {
+            cylinder(d = KEY_SHANK_W, h = KEY_LIP + 2 * eps);
+            translate([0, KEY_SLOT, 0]) cylinder(d = KEY_SHANK_W, h = KEY_LIP + 2 * eps);
+        }
         translate([0, 0, z0 + KEY_LIP]) hull() {
             cylinder(d = KEY_HEAD_D, h = KEY_POCKET);
             translate([0, KEY_SLOT, 0]) cylinder(d = KEY_HEAD_D, h = KEY_POCKET);

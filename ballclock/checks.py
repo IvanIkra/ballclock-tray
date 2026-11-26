@@ -181,6 +181,15 @@ def tray_problems(layout: Layout) -> list[str]:
         d_c = min(tr.point_seg_dist(p, c.a, c.b) - tr.CHANNEL_W / 2 for c in chans)
         return min(d_g, d_c) - r
 
+    # keyhole posts are stretched along the slot: check both ends, and the
+    # plastic left around the head pocket and above the slot
+    for x, y in t.posts():
+        if tr.POST_R - tr.KEY_HEAD_D / 2 < 3.0:
+            out.append("keyhole post: wall around the head pocket under 3 mm")
+        if clear_of_strip((x, y + tr.KEY_SLOT), tr.POST_R) < 0.5:
+            out.append(f"post at {x:.1f},{y:.1f}: its upper end covers the strip")
+        if tr.inside_dist(rim_in, (x, y + tr.KEY_SLOT)) < tr.POST_R:
+            out.append(f"post at {x:.1f},{y:.1f}: its upper end cuts the rim")
     for p in t.posts():
         if clear_of_strip(p, tr.POST_R) < 0.5:
             out.append(f"post at {p[0]:.1f},{p[1]:.1f} covers the strip")
