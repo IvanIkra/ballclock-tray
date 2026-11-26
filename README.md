@@ -135,6 +135,11 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   jack, USB window and button hole in the bottom rim, wire notches in the
   walls, lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
   the heads clear the wall.
+- **Strip direction arrows** are engraved on the back beside every groove,
+  following the serpentine from the box, like the arrows on the original
+  template.
+- **Insert marks**: a small triangle next to every heat-set insert hole points
+  at it, so it is clear where the inserts go.
 - **Light sensor** hole ⌀5 mm in the top rim, pointing up.
 - **Hanging**: two keyhole posts; the build prints their spacing.
 

@@ -59,11 +59,33 @@ module tray_body() {
         translate([0, 0, -eps]) linear_extrude(GROOVE_D + eps)
             for (c = channels) capsule(c[0], c[1], CHANNEL_W / 2);
         for (p = posts) keyhole(p);
+        // strip direction, engraved on the back beside each groove
+        for (a = arrows) translate([a[0], a[1], -eps]) linear_extrude(ARROW_DEPTH + eps)
+            rotate(a[2] > 0 ? 0 : 180) arrow2d();
         box_cuts();
         // light sensor, through the top rim, pointing up
         translate([sensor_xz[0], max([for (p = plate_outline) p[1]]) - 2 * RIM_W, sensor_xz[1]])
             rotate([-90, 0, 0]) cylinder(d = SENSOR_D, h = 3 * RIM_W);
     }
+}
+
+// Triangle pointing +x, centred on the origin.
+module mark2d() {
+    r = MARK_SIDE / sqrt(3);
+    polygon([for (a = [0, 120, 240]) [r * cos(a), r * sin(a)]]);
+}
+
+// Triangles pointing at the heat-set insert holes.
+module insert_mark_cuts() {
+    for (m = insert_marks) translate([m[0], m[1], m[2] - eps])
+        linear_extrude(MARK_DEPTH + eps) rotate(m[3]) mark2d();
+}
+
+// Arrow pointing +y, centred on the origin.
+module arrow2d() {
+    head = ARROW_W * 0.75;
+    translate([-ARROW_W / 6, -ARROW_L / 2]) square([ARROW_W / 3, ARROW_L - head + 0.01]);
+    polygon([[-ARROW_W / 2, ARROW_L / 2 - head], [ARROW_W / 2, ARROW_L / 2 - head], [0, ARROW_L / 2]]);
 }
 
 module keyhole(p) {
@@ -177,6 +199,7 @@ module tile(k) {
             }
             if (k > 0) seam_adds(k - 1);
         }
+        insert_mark_cuts();
         if (k > 0) seam_cuts(k - 1);
         if (k < tiles - 1) { seam_cuts(k); dowel_holes(k); }
     }

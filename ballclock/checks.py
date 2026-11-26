@@ -191,6 +191,26 @@ def tray_problems(layout: Layout) -> list[str]:
             out.append(f"lid boss at {p[0]:.1f},{p[1]:.1f} covers the strip")
     if tr.LID_BOSS_R - tr.INSERT_OD / 2 < tr.MIN_INSERT_WALL:
         out.append("lid bosses: insert wall too thin")
+    tri_r = tr.MARK_SIDE / math.sqrt(3)
+    for x, y, z, _ in t.insert_marks():
+        if z > 0:  # seam marks must stay on the open tongue face
+            for s in seams:
+                for p in s.screws:
+                    d = math.dist(p, (x, y))
+                    if d < tr.SEAM_BOSS_R and d + tri_r > tr.SEAM_BOSS_R - tr.SEAM_GAP:
+                        out.append(f"seam {s.index}: insert mark leaves the tongue face")
+                    if d < tr.SEAM_BOSS_R and d - tri_r < tr.INSERT_D / 2 + 0.2:
+                        out.append(f"seam {s.index}: insert mark touches the insert hole")
+    arrows = t.arrows()
+    per_col = [0] * len(grooves)
+    for x, y, _ in arrows:
+        per_col[min(range(len(grooves)), key=lambda i: abs(grooves[i].x - x))] += 1
+        gap = tr.arrow_clearance(t, x, y)
+        if gap < tr.MIN_WALL:
+            out.append(f"arrow at {x:.1f},{y:.1f}: {gap:.2f} mm from another feature")
+    for i, n in enumerate(per_col):
+        if not n:
+            out.append(f"column {i}: no direction arrow")
     x0, y0, x1, y1 = t.box
     for p in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
         if tr.inside_dist(rim_in, p) < -1e-6:
