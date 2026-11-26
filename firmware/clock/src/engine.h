@@ -1,0 +1,68 @@
+// Frame renderer: backgrounds, digits, transitions and events. It has no
+// Arduino dependencies; main.cpp feeds it the time and sensor values.
+#pragma once
+#include <stdint.h>
+#include <time.h>
+
+#include "fx.h"
+#include "layout.h"
+#include "settings.h"
+
+struct Weather {
+    bool valid;
+    float temp;    // deg C
+    uint8_t code;  // WMO weather code (open-meteo)
+};
+
+struct FrameInput {
+    uint32_t ms;       // millis()
+    bool timeValid;
+    bool setupPortal;  // Wi-Fi setup in progress
+    int hour, minute, second;
+    uint16_t milli;    // within the second
+    time_t utc;        // for the sun position
+    uint16_t light;    // light sensor, 0..1023
+    Weather weather;
+};
+
+// --- grid (grid.cpp) -------------------------------------------------------------
+
+// Hexagonal grid: kXY in layout.h, half-pitch columns gx 0..38, rows 0..6 top-down.
+// Neighbour directions: E, NE, NW, W, SW, SE.
+enum { kE, kNE, kNW, kW, kSW, kSE };
+static constexpr uint8_t kNone = 255;
+static constexpr int kPitch = 256;    // ball pitch in position units
+static constexpr int kRowPitch = 222; // row pitch, sqrt(3)/2 of the ball pitch
+
+extern uint8_t gGx[LED_COUNT], gRow[LED_COUNT];
+extern int16_t gPx[LED_COUNT], gPy[LED_COUNT];  // position, y down
+extern uint8_t gNb[LED_COUNT][6];
+extern uint8_t gRing[LED_COUNT];  // edge balls clockwise from the top middle
+extern uint8_t gRingLen;
+extern uint8_t gSand[LED_COUNT];  // bottom-up, centre-out fill order
+
+void gridBegin();
+int ledAt(int gx, int row);       // -1 if no ball
+int ledDiag(int x, int y);        // -1 if no ball
+
+// --- backgrounds (backgrounds.cpp) ---------------------------------------------
+
+struct Ctx {
+    const Look& look;
+    const FrameInput& in;
+    const Settings& cfg;
+    uint32_t count;  // time scaled by the speed, as in AlexGyver/BallClock
+};
+
+void drawBackground(uint8_t back, const Ctx& c, Rgb* fb);
+void drawChime(uint8_t kind, uint32_t elapsed, Rgb* fb);
+void drawStarsOver(Rgb* fb, uint8_t density, uint8_t bright);  // night sky stars
+float sunElevation(time_t utc, float lat, float lon, float* hourAngle);
+
+// --- renderer (face.cpp) -----------------------------------------------------------
+
+void engineBegin(uint32_t seed);
+// Renders one frame into fb and returns the brightness to show it with.
+uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb);
+void engineChimeNow(uint32_t ms);
+bool engineIsNight(const Settings& cfg, const FrameInput& in);

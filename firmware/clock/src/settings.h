@@ -1,67 +1,181 @@
-// Settings kept in flash (EEPROM emulation).
+// Settings kept in flash. The look (background, digits, transition) is a
+// separate struct, so the same values make up the saved scenes.
 #pragma once
-#include <Arduino.h>
-#include <EEPROM.h>
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
 
-enum Mode : uint8_t {
-    kModeClock,     // digits in the chosen colour on black
-    kModeGradient,  // white digits over a slow soft gradient
-    kModeRainbow,   // rainbow digits on black
-    kModeInverse,   // the whole field in colour, digits dark
-    kModeAurora,    // moving rainbow field, digits dark
-    kModeNight,     // dim red digits
-    kModeCount
+enum Back : uint8_t {
+    kBackNone,
+    kBackGradient,   // AlexGyver: palette gradient at an angle
+    kBackNoise,      // AlexGyver: Perlin noise through a palette
+    kBackFire,       // flames rising from the bottom row
+    kBackPlasma,     // sum of sine waves
+    kBackRipples,    // drops making rings
+    kBackStars,      // balls light up and fade one by one
+    kBackRain,       // drops running down the strip
+    kBackLava,       // slow merging blobs
+    kBackSky,        // sky colour by the real sun position
+    kBackLife,       // Game of Life on the hexagonal grid
+    kBackHourglass,  // sand fills the clock over the hour
+    kBackWeather,    // sky, clouds, rain, snow or storm from the forecast
+    kBackCount
 };
 
-static const char* const kModeNames[kModeCount] = {
-    "Clock", "Gradient", "Rainbow digits", "Inverse", "Aurora", "Night",
+enum DigitStyle : uint8_t { kStyleSolid, kStylePalette, kStyleRainbow, kStyleInverse, kStyleGlow, kStyleCount };
+
+enum Transition : uint8_t { kTransNone, kTransFade, kTransRoll, kTransFall, kTransDissolve, kTransRandom, kTransCount };
+
+enum Chime : uint8_t { kChimeOff, kChimeWave, kChimeFireworks, kChimeRandom, kChimeCount };
+
+enum NightSource : uint8_t { kNightOff, kNightSchedule, kNightLight, kNightCount };
+
+static const char* const kBackNames[kBackCount] = {
+    "None", "Gradient", "Noise", "Fire", "Plasma", "Ripples", "Stars",
+    "Rain", "Lava lamp", "Sky", "Life", "Hourglass", "Weather",
+};
+static const char* const kStyleNames[kStyleCount] = {"Solid", "Palette", "Rainbow", "Inverse", "Glow"};
+static const char* const kTransNames[kTransCount] = {"None", "Fade", "Roll", "Fall", "Dissolve", "Random"};
+static const char* const kChimeNames[kChimeCount] = {"Off", "Wave", "Fireworks", "Random"};
+static const char* const kNightNames[kNightCount] = {"Off", "Schedule", "Light sensor"};
+
+static constexpr int kSceneCount = 8;
+
+struct Look {
+    uint8_t back;
+    uint8_t pal;
+    uint8_t backBright;  // 0..255
+    uint8_t speed;       // 0..100
+    uint8_t scale;       // 0..100
+    uint8_t angle;       // gradient direction, 256 = full turn
+    uint8_t font;
+    uint8_t style;
+    uint8_t trans;
+    uint8_t r, g, b;     // digit colour
 };
 
 struct Settings {
     uint32_t magic;
-    uint8_t mode;
-    uint8_t r, g, b;        // digit colour
-    uint8_t bright;         // manual brightness, 1..255
-    uint8_t autoBright;     // follow the light sensor
-    uint8_t brightMin;      // auto brightness range
+    Look look;
+    Look scenes[kSceneCount];
+    uint8_t sceneMask;   // bit i: scene i is saved
+    uint8_t playlist;    // minutes between scenes, 0 = off
+    uint8_t ring;        // seconds dot around the edge
+    uint8_t chime;       // hourly animation
+    uint8_t tempEvery;   // show the temperature every N minutes, 0 = off
+    uint8_t weatherOn;   // fetch the forecast
+    uint8_t bright;      // manual brightness, 1..255
+    uint8_t autoBright;  // follow the light sensor
+    uint8_t brightMin;   // auto brightness range
     uint8_t brightMax;
-    uint8_t nightOn;        // night mode by schedule
-    uint8_t nightFrom;      // hour, local time
+    uint8_t nightSrc;    // NightSource
+    uint8_t nightFrom;   // hour, local time
     uint8_t nightTo;
     uint8_t nightBright;
-    uint16_t maxMilliamps;  // current limit for the strip
-    char tz[40];            // POSIX TZ string
+    uint8_t nightLight;  // light sensor threshold / 4
+    uint8_t nr, ng, nb;  // night digit colour
+    uint16_t maxMilliamps;
+    float lat, lon;      // for the sun and the forecast
+    char tz[40];         // POSIX TZ string
 };
 
-static constexpr uint32_t kSettingsMagic = 0xBC1C0002;
+static constexpr uint32_t kSettingsMagic = 0xBC1C0003;
+
+inline Look defaultLook() {
+    Look l{};
+    l.back = kBackNone;
+    l.pal = 0;
+    l.backBright = 160;
+    l.speed = 50;
+    l.scale = 50;
+    l.angle = 0;
+    l.font = 1;  // slanted 3x5, as before
+    l.style = kStyleSolid;
+    l.trans = kTransFade;
+    l.r = 255;
+    l.g = 190;
+    l.b = 120;
+    return l;
+}
 
 inline void defaultSettings(Settings& s) {
-    s = Settings{};
+    memset(&s, 0, sizeof(s));
     s.magic = kSettingsMagic;
-    s.mode = kModeClock;
-    s.r = 255;
-    s.g = 190;
-    s.b = 120;
+    s.look = defaultLook();
+    for (auto& sc : s.scenes) sc = defaultLook();
+    s.ring = 0;
+    s.chime = kChimeWave;
+    s.tempEvery = 0;
+    s.weatherOn = 0;
     s.bright = 120;
     s.autoBright = 1;
     s.brightMin = 8;
     s.brightMax = 200;
-    s.nightOn = 1;
+    s.nightSrc = kNightSchedule;
     s.nightFrom = 23;
     s.nightTo = 7;
     s.nightBright = 6;
+    s.nightLight = 12;
+    s.nr = 255;
+    s.ng = 20;
+    s.nb = 0;
     s.maxMilliamps = 2500;
-    strlcpy(s.tz, "MSK-3", sizeof(s.tz));  // Moscow, UTC+3, no DST
+    s.lat = 55.75f;  // Moscow
+    s.lon = 37.62f;
+    strncpy(s.tz, "MSK-3", sizeof(s.tz) - 1);  // UTC+3, no DST
 }
 
-inline void loadSettings(Settings& s) {
-    EEPROM.begin(sizeof(Settings));
-    EEPROM.get(0, s);
-    if (s.magic != kSettingsMagic || s.mode >= kModeCount) defaultSettings(s);
-    s.tz[sizeof(s.tz) - 1] = 0;
+// Fixes values that could come from an older or damaged flash image.
+inline void sanitizeLook(Look& l) {
+    if (l.back >= kBackCount) l.back = kBackNone;
+    if (l.pal >= 31) l.pal = 0;
+    if (l.speed > 100) l.speed = 100;
+    if (l.scale > 100) l.scale = 100;
+    if (l.font >= 3) l.font = 0;
+    if (l.style >= kStyleCount) l.style = kStyleSolid;
+    if (l.trans >= kTransCount) l.trans = kTransNone;
 }
 
-inline void saveSettings(const Settings& s) {
-    EEPROM.put(0, s);
-    EEPROM.commit();
-}
+// Byte-sized settings that the web page reads and writes by name.
+struct Field {
+    const char* name;
+    uint16_t offset;
+    uint8_t lo, hi;
+};
+
+#define SF(name, member, lo, hi) {name, offsetof(Settings, member), lo, hi}
+static const Field kFields[] = {
+    SF("back", look.back, 0, kBackCount - 1),
+    SF("pal", look.pal, 0, 30),
+    SF("backBright", look.backBright, 0, 255),
+    SF("speed", look.speed, 0, 100),
+    SF("scale", look.scale, 0, 100),
+    SF("angle", look.angle, 0, 255),
+    SF("font", look.font, 0, 2),
+    SF("style", look.style, 0, kStyleCount - 1),
+    SF("trans", look.trans, 0, kTransCount - 1),
+    SF("r", look.r, 0, 255),
+    SF("g", look.g, 0, 255),
+    SF("b", look.b, 0, 255),
+    SF("playlist", playlist, 0, 120),
+    SF("ring", ring, 0, 1),
+    SF("chime", chime, 0, kChimeCount - 1),
+    SF("tempEvery", tempEvery, 0, 60),
+    SF("weatherOn", weatherOn, 0, 1),
+    SF("bright", bright, 1, 255),
+    SF("autoBright", autoBright, 0, 1),
+    SF("brightMin", brightMin, 1, 255),
+    SF("brightMax", brightMax, 1, 255),
+    SF("nightSrc", nightSrc, 0, kNightCount - 1),
+    SF("nightFrom", nightFrom, 0, 23),
+    SF("nightTo", nightTo, 0, 23),
+    SF("nightBright", nightBright, 1, 255),
+    SF("nightLight", nightLight, 0, 255),
+    SF("nr", nr, 0, 255),
+    SF("ng", ng, 0, 255),
+    SF("nb", nb, 0, 255),
+};
+#undef SF
+static constexpr int kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
+
+inline uint8_t& fieldRef(Settings& s, const Field& f) { return reinterpret_cast<uint8_t*>(&s)[f.offset]; }

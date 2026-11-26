@@ -1,0 +1,332 @@
+// Digits, their styles and transitions, the colon, the seconds ring, the
+// temperature, the hourly chime and the night mode.
+#include <math.h>
+#include <string.h>
+
+#include <initializer_list>
+
+#include "engine.h"
+#include "font.h"
+
+static uint8_t cov[LED_COUNT], covA[LED_COUNT], covB[LED_COUNT];
+
+struct Face {
+    int8_t d[4];  // digits, -1 = blank
+    bool operator==(const Face& o) const { return memcmp(d, o.d, sizeof(d)) == 0; }
+};
+static const int kSlotX[4] = {1, 5, 11, 15};
+
+static Face timeFace(int h, int m) { return Face{{int8_t(h >= 10 ? h / 10 : -1), int8_t(h % 10), int8_t(m / 10), int8_t(m % 10)}}; }
+
+static inline void put(uint8_t* c, int led, uint8_t v) {
+    if (led >= 0) c[led] = qadd8(c[led], v);
+}
+
+// Glyph at diagonal cell (x0, y0) moved down by dy256 / 256 rows, clipped to rows lo..hi.
+static void glyph(uint8_t* c, const uint8_t* cols, int w, int x0, int y0, int dy256, uint8_t level, int lo, int hi) {
+    const int whole = dy256 >= 0 ? dy256 >> 8 : -((-dy256 + 255) >> 8);
+    const int frac = dy256 - whole * 256;
+    const uint8_t a = level * (256 - frac) >> 8, b = level * frac >> 8;
+    for (int col = 0; col < w; col++)
+        for (int r = 0; r < 5; r++) {
+            if (!(cols[col] >> r & 1)) continue;
+            const int y = y0 + r + whole;
+            if (a && y >= lo && y <= hi) put(c, ledDiag(x0 + col, y), a);
+            if (b && y + 1 >= lo && y + 1 <= hi) put(c, ledDiag(x0 + col, y + 1), b);
+        }
+}
+
+static void drawFace(uint8_t* c, const Face& f, uint8_t font, uint8_t level) {
+    const FontInfo& fi = kFonts[font];
+    for (int s = 0; s < 4; s++)
+        if (f.d[s] >= 0) glyph(c, fi.glyph[f.d[s]], fi.width, kSlotX[s], 1, 0, level, 0, DIAG_H - 1);
+}
+
+// --- transitions ----------------------------------------------------------------
+
+static Face shown{{-2, -2, -2, -2}}, from;
+static uint32_t transAt = 0;
+static uint8_t transKind = kTransNone, transSeed = 0;
+static bool transOn = false;
+
+static uint32_t transLength(uint8_t kind) {
+    switch (kind) {
+        case kTransFade: return 700;
+        case kTransRoll: return 600;
+        case kTransFall: return 1700;
+        case kTransDissolve: return 900;
+        default: return 0;
+    }
+}
+
+// A ball that falls (or drops in) along a zigzag, f rows below its place.
+static void fallingBall(uint8_t* c, int led, float f, uint8_t zig) {
+    const int gx = gGx[led], row = gRow[led];
+    const int whole = int(floorf(f));
+    const uint8_t frac = uint8_t((f - whole) * 255);
+    auto at = [&](int k, uint8_t v) {
+        const int side = (zig & 1) ? 1 : -1;
+        const int dx = (k & 1) ? side : 0;
+        if (v) put(c, ledAt(gx + dx, row + k), v);
+    };
+    at(whole, 255 - frac);
+    at(whole + 1, frac);
+}
+
+static void transitionCov(uint8_t font, uint32_t elapsed) {
+    const uint32_t len = transLength(transKind);
+    const uint16_t p = elapsed >= len ? 65535 : elapsed * 65535 / len;
+    memset(cov, 0, sizeof(cov));
+    switch (transKind) {
+        case kTransFade:
+        case kTransDissolve: {
+            memset(covA, 0, sizeof(covA));
+            memset(covB, 0, sizeof(covB));
+            drawFace(covA, from, font, 255);
+            drawFace(covB, shown, font, 255);
+            for (int i = 0; i < LED_COUNT; i++) {
+                if (transKind == kTransFade)
+                    cov[i] = blend(Rgb{covA[i], 0, 0}, Rgb{covB[i], 0, 0}, ease16(p) >> 8).r;
+                else
+                    cov[i] = (p >> 8) > hash8(i, transSeed) ? covB[i] : covA[i];
+            }
+            break;
+        }
+        case kTransRoll: {
+            const FontInfo& fi = kFonts[font];
+            const int dy = (ease16(p) * 6 * 256) >> 16;
+            for (int s = 0; s < 4; s++) {
+                if (from.d[s] == shown.d[s]) {
+                    if (shown.d[s] >= 0) glyph(cov, fi.glyph[shown.d[s]], fi.width, kSlotX[s], 1, 0, 255, 0, 6);
+                    continue;
+                }
+                if (from.d[s] >= 0) glyph(cov, fi.glyph[from.d[s]], fi.width, kSlotX[s], 1, dy, 255, 1, 5);
+                if (shown.d[s] >= 0) glyph(cov, fi.glyph[shown.d[s]], fi.width, kSlotX[s], 1, dy - 6 * 256, 255, 1, 5);
+            }
+            break;
+        }
+        case kTransFall: {
+            memset(covA, 0, sizeof(covA));
+            memset(covB, 0, sizeof(covB));
+            drawFace(covA, from, font, 255);
+            drawFace(covB, shown, font, 255);
+            const float g = 7.0f / (600.0f * 600.0f);  // 7 rows in 0.6 s
+            for (int i = 0; i < LED_COUNT; i++) {
+                const bool a = covA[i] > 127, b = covB[i] > 127;
+                if (a && b) {
+                    put(cov, i, 255);
+                } else if (a) {  // falls out
+                    const int32_t t = int32_t(elapsed) - hash8(i, transSeed) * 400 / 255;
+                    fallingBall(cov, i, t > 0 ? g * t * t : 0.0f, hash8(i, transSeed + 7));
+                } else if (b) {  // drops in from above
+                    const int32_t land = 800 + hash8(i, transSeed + 1) * 800 / 255;
+                    const int32_t t = land - int32_t(elapsed);
+                    fallingBall(cov, i, t > 0 ? -g * t * t : 0.0f, hash8(i, transSeed + 9));
+                }
+            }
+            break;
+        }
+        default: drawFace(cov, shown, font, 255); break;
+    }
+    if (elapsed >= len) transOn = false;
+}
+
+// --- helpers ------------------------------------------------------------------------
+
+static uint8_t colonLevel(uint16_t ms) {  // AlexGyver's soft blink
+    if (ms < 100) return ms * 255 / 100;
+    if (ms < 500) return 255;
+    if (ms < 600) return (600 - ms) * 255 / 100;
+    return 0;
+}
+
+static Rgb tempColour(float t) {
+    struct Key {
+        float t;
+        uint32_t c;
+    };
+    static const Key keys[] = {{-20, 0x2850ff}, {0, 0xb4dcff}, {15, 0xffdc3c}, {30, 0xff2800}};
+    if (t <= keys[0].t) return rgb(keys[0].c);
+    for (int k = 0; k < 3; k++)
+        if (t < keys[k + 1].t)
+            return blend(rgb(keys[k].c), rgb(keys[k + 1].c), uint8_t((t - keys[k].t) * 255 / (keys[k + 1].t - keys[k].t)));
+    return rgb(keys[3].c);
+}
+
+static void tempCov(uint8_t* c, float temp, uint8_t font) {
+    const FontInfo& fi = kFonts[font];
+    const int v = int(lroundf(temp));
+    const int a = v < 0 ? -v : v;
+    const uint8_t* g[4];
+    int w[4], n = 0;
+    if (v < 0) g[n] = kGlyphMinus, w[n++] = 3;
+    if (a >= 10) g[n] = fi.glyph[a / 10 % 10], w[n++] = fi.width;
+    g[n] = fi.glyph[a % 10], w[n++] = fi.width;
+    g[n] = kGlyphDegree, w[n++] = 3;
+    int total = n - 1;
+    for (int k = 0; k < n; k++) total += w[k];
+    int x = 1 + (18 - total) / 2;
+    for (int k = 0; k < n; k++) {
+        glyph(c, g[k], w[k], x, 1, 0, 255, 0, DIAG_H - 1);
+        x += w[k] + 1;
+    }
+}
+
+bool engineIsNight(const Settings& cfg, const FrameInput& in) {
+    static bool dark = false;
+    switch (cfg.nightSrc) {
+        case kNightSchedule: {
+            if (cfg.nightFrom == cfg.nightTo) return false;
+            const int h = in.hour;
+            if (cfg.nightFrom < cfg.nightTo) return h >= cfg.nightFrom && h < cfg.nightTo;
+            return h >= cfg.nightFrom || h < cfg.nightTo;
+        }
+        case kNightLight: {
+            const int thr = cfg.nightLight * 4;
+            if (in.light < thr) dark = true;
+            else if (in.light > thr + 24) dark = false;
+            return dark;
+        }
+        default: return false;
+    }
+}
+
+// --- chime ----------------------------------------------------------------------------
+
+static uint32_t chimeAt = 0;
+static uint8_t chimeKind = 0;
+static bool chimeOn = false;
+static constexpr uint32_t kChimeMs = 4000;
+
+void engineChimeNow(uint32_t ms) {
+    chimeAt = ms;
+    chimeKind = 0;  // chosen on the next frame from the settings
+    chimeOn = true;
+}
+
+// --- main -------------------------------------------------------------------------------
+
+void engineBegin(uint32_t seed) {
+    seedRandom(seed);
+    gridBegin();
+}
+
+uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
+    if (!in.timeValid) {  // no Wi-Fi yet: pulsing blue dashes; no time yet: white dashes
+        memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+        const uint8_t v = 90 + scale8(sin16(in.ms * 30) / 256 + 128, 128);
+        const Rgb c = in.setupPortal ? hsv8(160, 255, v) : rgb(v, v, v);
+        for (int x : {1, 5, 11, 15})
+            for (int k = 0; k < 3; k++) {
+                const int i = ledDiag(x + k, 3);
+                if (i >= 0) fb[i] = c;
+            }
+        return 120;
+    }
+
+    const bool night = engineIsNight(cfg, in);
+    Look look = cfg.look;
+    if (night) {
+        look.back = kBackNone;
+        look.style = kStyleSolid;
+        look.r = cfg.nr;
+        look.g = cfg.ng;
+        look.b = cfg.nb;
+    }
+    const uint8_t font = look.font < kFontCount ? look.font : 0;
+    const Ctx ctx{look, in, cfg, uint32_t(uint64_t(in.ms) * look.speed / 64)};
+    const Rgb ink = rgb(look.r, look.g, look.b);
+
+    // hourly chime
+    static int chimeHour = -1;
+    if (cfg.chime != kChimeOff && !night && in.minute == 0 && in.second == 0 && chimeHour != in.hour) {
+        chimeHour = in.hour;
+        engineChimeNow(in.ms);
+    }
+    if (chimeOn && (in.ms - chimeAt >= kChimeMs || night)) chimeOn = false;
+    if (chimeOn && !chimeKind) {
+        const uint8_t k = cfg.chime == kChimeOff || cfg.chime == kChimeRandom ? kChimeRandom : cfg.chime;
+        chimeKind = k == kChimeRandom ? kChimeWave + rand32() % 2 : k;
+    }
+
+    // background
+    if (chimeOn) drawChime(chimeKind, in.ms - chimeAt, fb);
+    else drawBackground(look.back, ctx, fb);
+
+    // seconds dot around the edge, with a short tail
+    if (cfg.ring && !night && !chimeOn && gRingLen) {
+        const uint32_t pos = (uint32_t(in.second) * 1000 + in.milli) * gRingLen * 256 / 60000;
+        const int head = pos >> 8, frac = pos & 255;
+        for (int k = 0; k < 4; k++) {  // the tail fades over 4 balls
+            const int behind = frac + k * 256;
+            const int i = gRing[(head - k + gRingLen) % gRingLen];
+            fb[i] = blend(fb[i], ink, 255 - behind * 255 / 1024);
+        }
+        const int next = gRing[(head + 1) % gRingLen];
+        fb[next] = blend(fb[next], ink, frac);
+    }
+
+    // digits
+    const Face now = timeFace(in.hour, in.minute);
+    if (shown.d[0] == -2) {
+        shown = now;
+    } else if (!(now == shown)) {
+        from = shown;
+        shown = now;
+        transAt = in.ms;
+        transKind = look.trans == kTransRandom ? kTransFade + rand32() % 4 : look.trans;
+        transSeed = rand8();
+        transOn = transKind != kTransNone;
+    }
+    if (transOn) {
+        transitionCov(font, in.ms - transAt);
+    } else {
+        memset(cov, 0, sizeof(cov));
+        drawFace(cov, shown, font, 255);
+    }
+
+    // temperature instead of the time for a few seconds
+    uint8_t tw = 0;
+    if (cfg.tempEvery && in.weather.valid && !night && in.minute % cfg.tempEvery == 0 && in.second >= 30 &&
+        in.second < 36) {
+        const uint32_t e = (in.second - 30) * 1000 + in.milli;
+        tw = e < 300 ? e * 255 / 300 : e > 5700 ? (6000 - e) * 255 / 300 : 255;
+        memset(covA, 0, sizeof(covA));
+        tempCov(covA, in.weather.temp, font);
+        for (int i = 0; i < LED_COUNT; i++) cov[i] = blend(Rgb{cov[i], 0, 0}, Rgb{covA[i], 0, 0}, tw).r;
+    }
+
+    // colon
+    const uint8_t cl = scale8(colonLevel(in.milli), 255 - tw);
+    put(cov, ledDiag(9, 2), cl);
+    put(cov, ledDiag(kFonts[font].colonX2, 4), cl);
+
+    // colour the digits over the background
+    const Rgb tcol = tw ? tempColour(in.weather.temp) : Rgb{0, 0, 0};
+    const Rgb field = look.back == kBackNone && !chimeOn ? scale(ink, 110) : Rgb{0, 0, 0};
+    for (int i = 0; i < LED_COUNT; i++) {
+        Rgb col = ink;
+        if (look.style == kStylePalette) col = palette(look.pal, uint16_t(gPx[i] * 13 + ctx.count * 2 + 32768));
+        else if (look.style == kStyleRainbow) col = hsv8(uint8_t(gPx[i] / 20 + in.ms / 100), 255, 255);
+        if (tw) col = blend(col, tcol, tw);
+
+        if (look.style == kStyleInverse) {
+            const Rgb base = look.back == kBackNone && !chimeOn ? field : fb[i];
+            fb[i] = blend(base, Rgb{0, 0, 0}, cov[i]);
+        } else if (look.style == kStyleGlow) {
+            uint8_t halo = 0;
+            for (int d = 0; d < 6; d++)
+                if (gNb[i][d] != kNone) halo = max8(halo, cov[gNb[i][d]]);
+            fb[i] = blend(fb[i], col, max8(cov[i], scale8(halo, 50)));
+        } else {
+            fb[i] = blend(fb[i], col, cov[i]);
+        }
+    }
+
+    if (night) return cfg.nightBright;
+    if (cfg.autoBright) {
+        const uint32_t k = in.light > 1023 ? 1023 : in.light;
+        return cfg.brightMin + (int(cfg.brightMax) - cfg.brightMin) * int(k) / 1023;
+    }
+    return cfg.bright;
+}

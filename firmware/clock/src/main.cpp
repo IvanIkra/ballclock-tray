@@ -4,14 +4,21 @@
 //   opens the "BallClock-Setup" access point with a captive portal.
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
-// - Button on D2: short press = next mode, hold 5 s = forget Wi-Fi.
-// - Light sensor on A0 for auto brightness.
+// - Button on D2: short press = next scene (or next background when no
+//   scene is saved), double press = next background, hold 5 s = forget Wi-Fi.
+// - Light sensor on A0 for auto brightness and the night mode.
+// - Optional weather from open-meteo.com (no key) for the Weather background
+//   and the temperature display.
 // - Strip data on GPIO3 (RX) through the ESP8266 DMA driver, so Wi-Fi
 //   interrupts do not disturb the LED timing.
 //
-// Digit layout and font follow AlexGyver/BallClock (MIT).
+// Rendering lives in engine.h and builds on a desktop too (see sim/).
+// Digit layout, fonts, palettes, the gradient and noise backgrounds follow
+// AlexGyver/BallClock (MIT).
 
 #include <Arduino.h>
+#include <EEPROM.h>
+#include <ESP8266HTTPClient.h>
 #include <ESP8266HTTPUpdateServer.h>
 #include <ESP8266WebServer.h>
 #include <ESP8266WiFi.h>
@@ -21,9 +28,10 @@
 #include <sys/time.h>
 #include <time.h>
 
+#include "engine.h"
 #include "font.h"
-#include "layout.h"
 #include "page.h"
+#include "palettes.h"
 #include "settings.h"
 
 static constexpr uint8_t kButtonPin = D2;  // to GND, internal pull-up
@@ -31,8 +39,12 @@ static constexpr uint8_t kLightPin = A0;   // LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
 static constexpr uint32_t kLongPressMs = 5000;
+static constexpr uint32_t kDoublePressMs = 350;
 static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
+static constexpr uint32_t kWeatherEveryMs = 15UL * 60 * 1000;
+static constexpr uint32_t kWeatherRetryMs = 60UL * 1000;
+static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
 NeoPixelBus<NeoGrbFeature, NeoEsp8266Dma800KbpsMethod> strip(LED_COUNT);
 ESP8266WebServer server(80);
@@ -40,178 +52,214 @@ ESP8266HTTPUpdateServer updater;
 WiFiManager wm;
 
 Settings cfg;
-RgbColor fb[LED_COUNT];
+Rgb fb[LED_COUNT];
 bool online = false;
 uint32_t saveAt = 0;  // deferred flash write
 float lightLevel = 512;
 uint8_t flashButton = 0;  // frames of button feedback
+Weather weather{false, 0, 0};
+uint32_t weatherAt = 0;   // last successful fetch
+uint32_t weatherTryAt = 0;
+bool weatherDue = true;
+uint8_t playlistScene = 0;
+uint32_t playlistAt = 0;
 
-// --- drawing ----------------------------------------------------------------
+// --- settings -------------------------------------------------------------------
 
-static void setDiag(int x, int y, const RgbColor& c) {
-    if (x < 0 || y < 0 || x >= DIAG_W || y >= DIAG_H) return;
-    uint8_t n = kDiag[y][x];
-    if (n) fb[n - 1] = c;
-}
-
-// Calls fn(x, y) for every lit cell of the digit.
-template <typename F>
-static void forDigit(int x0, int y0, int d, F fn) {
-    for (int c = 0; c < 3; c++)
-        for (int r = 0; r < 5; r++)
-            if (kFont3x5[d][c] >> r & 1) fn(x0 + c, y0 + r);
-}
-
-// Cells of HH:MM in the diagonal grid; hours < 10 have no leading digit.
-template <typename F>
-static void forTime(int h, int m, bool colon, F fn) {
-    if (h >= 10) forDigit(1, 1, h / 10, fn);
-    forDigit(5, 1, h % 10, fn);
-    forDigit(11, 1, m / 10, fn);
-    forDigit(15, 1, m % 10, fn);
-    if (colon) {
-        fn(9, 2);
-        fn(9, 4);
+static void loadSettings() {
+    EEPROM.begin(sizeof(Settings));
+    EEPROM.get(0, cfg);
+    if (cfg.magic != kSettingsMagic) defaultSettings(cfg);
+    sanitizeLook(cfg.look);
+    for (auto& s : cfg.scenes) sanitizeLook(s);
+    for (int i = 0; i < kFieldCount; i++) {
+        uint8_t& v = fieldRef(cfg, kFields[i]);
+        v = constrain(v, kFields[i].lo, kFields[i].hi);
     }
+    if (!(cfg.lat >= -90 && cfg.lat <= 90) || !(cfg.lon >= -180 && cfg.lon <= 180)) cfg.lat = cfg.lon = 0;
+    cfg.tz[sizeof(cfg.tz) - 1] = 0;
 }
 
-static RgbColor hsv(float h, float s, float v) {
-    h -= floorf(h);
-    return RgbColor(HsbColor(h, s, v));
+static void saveLater() { saveAt = millis() + 3000; }
+
+static void saveSettings() {
+    EEPROM.put(0, cfg);
+    EEPROM.commit();
 }
 
-static RgbColor scaled(const RgbColor& c, uint8_t k) {
-    return RgbColor(c.R * k / 255, c.G * k / 255, c.B * k / 255);
-}
-
-static bool timeValid() { return time(nullptr) > 1700000000; }
-
-static bool isNight(int hour) {
-    if (!cfg.nightOn || cfg.nightFrom == cfg.nightTo) return false;
-    if (cfg.nightFrom < cfg.nightTo) return hour >= cfg.nightFrom && hour < cfg.nightTo;
-    return hour >= cfg.nightFrom || hour < cfg.nightTo;
-}
-
-static void render(uint8_t& outBright) {
-    const float t = millis() / 1000.0f;
-    for (auto& c : fb) c = RgbColor(0);
-
-    // No Wi-Fi yet: pulsing blue dashes. Waiting for time: white dashes.
-    if (!timeValid()) {
-        const bool setup = wm.getConfigPortalActive();
-        const float v = 0.35f + 0.25f * sinf(t * 3.0f);
-        const RgbColor c = setup ? hsv(0.62f, 1.0f, v) : RgbColor(uint8_t(255 * v));
-        for (int x : {1, 5, 11, 15})
-            for (int k = 0; k < 3; k++) setDiag(x + k, 3, c);
-        outBright = 120;
-        return;
-    }
-
-    struct timeval tv;
-    gettimeofday(&tv, nullptr);
-    struct tm lt;
-    localtime_r(&tv.tv_sec, &lt);
-    const bool colon = tv.tv_usec < 500000;
-    const int h = lt.tm_hour, m = lt.tm_min;
-    const RgbColor ink(cfg.r, cfg.g, cfg.b);
-
-    uint8_t mode = cfg.mode;
-    if (isNight(h)) mode = kModeNight;
-
-    switch (mode) {
-        case kModeClock:
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, ink); });
-            break;
-        case kModeGradient:
-            for (int i = 0; i < LED_COUNT; i++)
-                fb[i] = hsv(t / 120.0f + kLedX[i] / 600.0f + kLedY[i] / 1200.0f, 0.8f, 0.18f);
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, RgbColor(255, 235, 210)); });
-            break;
-        case kModeRainbow:
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, hsv(t / 30.0f + x / 24.0f, 1.0f, 1.0f)); });
-            break;
-        case kModeInverse:
-            for (auto& c : fb) c = scaled(ink, 110);
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, RgbColor(0)); });
-            break;
-        case kModeAurora:
-            for (int i = 0; i < LED_COUNT; i++) {
-                float wave = sinf(t * 0.6f + kLedX[i] / 40.0f) * 0.08f;
-                fb[i] = hsv(t / 60.0f + kLedX[i] / 400.0f + wave, 0.9f, 0.45f);
-            }
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, RgbColor(0)); });
-            break;
-        default:  // night
-            forTime(h, m, colon, [&](int x, int y) { setDiag(x, y, RgbColor(255, 20, 0)); });
-            break;
-    }
-
-    if (mode == kModeNight) {
-        outBright = cfg.nightBright;
-    } else if (cfg.autoBright) {
-        float k = constrain(lightLevel / 1023.0f, 0.0f, 1.0f);
-        outBright = cfg.brightMin + (cfg.brightMax - cfg.brightMin) * k;
-    } else {
-        outBright = cfg.bright;
-    }
-}
+// --- output ----------------------------------------------------------------------
 
 // Scales the frame by brightness, then down to the current limit.
 static void show(uint8_t bright) {
     if (flashButton) {
-        for (auto& c : fb) c = RgbColor(40, 0, 0);
+        for (auto& c : fb) c = Rgb{40, 0, 0};
         flashButton--;
     }
     uint32_t sum = 0;
-    for (int i = 0; i < LED_COUNT; i++) {
-        fb[i] = scaled(fb[i], bright);
-        sum += fb[i].R + fb[i].G + fb[i].B;
+    for (auto& c : fb) {
+        c = scale(c, bright);
+        sum += c.r + c.g + c.b;
     }
-    const uint32_t ma = sum * kMaPerChannel / 255 + LED_COUNT * kMaIdle;
+    const uint32_t idle = LED_COUNT * kMaIdle;
+    const uint32_t ma = sum * kMaPerChannel / 255 + idle;
     uint8_t k = 255;
-    if (ma > cfg.maxMilliamps) k = 255UL * (cfg.maxMilliamps - LED_COUNT * kMaIdle) / (ma - LED_COUNT * kMaIdle);
-    for (int i = 0; i < LED_COUNT; i++) strip.SetPixelColor(i, k == 255 ? fb[i] : scaled(fb[i], k));
+    if (ma > cfg.maxMilliamps) k = 255UL * (cfg.maxMilliamps - idle) / (ma - idle);
+    for (int i = 0; i < LED_COUNT; i++) {
+        const Rgb c = k == 255 ? fb[i] : scale(fb[i], k);
+        strip.SetPixelColor(i, RgbColor(c.r, c.g, c.b));
+    }
     strip.Show();
 }
 
-// --- web ----------------------------------------------------------------------
+static bool timeValid() { return time(nullptr) > 1700000000; }
+
+static void renderFrame() {
+    FrameInput in{};
+    in.ms = millis();
+    in.timeValid = timeValid();
+    in.setupPortal = wm.getConfigPortalActive();
+    in.light = uint16_t(lightLevel);
+    in.weather = weather;
+    if (weather.valid && in.ms - weatherAt > kWeatherStaleMs) in.weather.valid = false;
+    if (in.timeValid) {
+        struct timeval tv;
+        gettimeofday(&tv, nullptr);
+        struct tm lt;
+        localtime_r(&tv.tv_sec, &lt);
+        in.hour = lt.tm_hour;
+        in.minute = lt.tm_min;
+        in.second = lt.tm_sec;
+        in.milli = tv.tv_usec / 1000;
+        in.utc = tv.tv_sec;
+    }
+    show(engineRender(cfg, in, fb));
+}
+
+// --- weather ----------------------------------------------------------------------
+
+static bool jsonNumber(const String& s, const char* key, int from, float& out) {
+    const int k = s.indexOf(key, from);
+    if (k < 0) return false;
+    out = s.substring(k + strlen(key)).toFloat();
+    return true;
+}
+
+// open-meteo.com over plain HTTP: no TLS, which would need too much RAM.
+static void fetchWeather() {
+    char url[160];
+    snprintf(url, sizeof(url),
+             "http://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code",
+             cfg.lat, cfg.lon);
+    WiFiClient client;
+    HTTPClient http;
+    http.setTimeout(2500);
+    if (!http.begin(client, url)) return;
+    if (http.GET() == HTTP_CODE_OK) {
+        const String body = http.getString();
+        const int cur = body.indexOf("\"current\":{");
+        float t, code;
+        if (cur >= 0 && jsonNumber(body, "\"temperature_2m\":", cur, t) && jsonNumber(body, "\"weather_code\":", cur, code)) {
+            weather = Weather{true, t, uint8_t(code)};
+            weatherAt = millis();
+            weatherDue = false;
+            Serial.printf("weather: %.1f C, code %d\n", t, int(code));
+        }
+    }
+    http.end();
+}
+
+static void pollWeather() {
+    const uint32_t now = millis();
+    if (!cfg.weatherOn || !online || WiFi.status() != WL_CONNECTED) return;
+    if (!weatherDue && now - weatherAt >= kWeatherEveryMs) weatherDue = true;
+    if (weatherDue && now - weatherTryAt >= kWeatherRetryMs) {
+        weatherTryAt = now;
+        fetchWeather();
+    }
+}
+
+// --- scenes ------------------------------------------------------------------------
+
+static bool applyNextScene() {
+    if (!cfg.sceneMask) return false;
+    for (int k = 1; k <= kSceneCount; k++) {
+        const uint8_t s = (playlistScene + k) % kSceneCount;
+        if (cfg.sceneMask >> s & 1) {
+            playlistScene = s;
+            cfg.look = cfg.scenes[s];
+            return true;
+        }
+    }
+    return false;
+}
+
+static void pollPlaylist() {
+    const uint32_t now = millis();
+    if (!cfg.playlist || !cfg.sceneMask) {
+        playlistAt = now;
+        return;
+    }
+    if (now - playlistAt >= uint32_t(cfg.playlist) * 60000UL) {
+        playlistAt = now;
+        applyNextScene();  // not saved: the flash would wear out
+    }
+}
+
+// --- web -------------------------------------------------------------------------------
+
+static void appendList(String& j, const char* key, const char* const* names, int n) {
+    j += '"';
+    j += key;
+    j += F("\":[");
+    for (int i = 0; i < n; i++) {
+        if (i) j += ',';
+        j += '"';
+        j += names[i];
+        j += '"';
+    }
+    j += ']';
+}
+
+static void sendMeta() {
+    String j;
+    j.reserve(1200);
+    j += '{';
+    appendList(j, "backs", kBackNames, kBackCount);
+    j += ',';
+    appendList(j, "pals", kPaletteNames, PALETTE_COUNT);
+    j += ',';
+    appendList(j, "fonts", kFontNames, kFontCount);
+    j += ',';
+    appendList(j, "styles", kStyleNames, kStyleCount);
+    j += ',';
+    appendList(j, "trans", kTransNames, kTransCount);
+    j += ',';
+    appendList(j, "chimes", kChimeNames, kChimeCount);
+    j += ',';
+    appendList(j, "nights", kNightNames, kNightCount);
+    j += '}';
+    server.send(200, F("application/json"), j);
+}
 
 static void sendState() {
     String j;
-    j.reserve(512);
-    j += F("{\"mode\":");
-    j += cfg.mode;
-    j += F(",\"modes\":[");
-    for (int i = 0; i < kModeCount; i++) {
-        if (i) j += ',';
+    j.reserve(900);
+    j += '{';
+    for (int i = 0; i < kFieldCount; i++) {
         j += '"';
-        j += kModeNames[i];
-        j += '"';
+        j += kFields[i].name;
+        j += F("\":");
+        j += fieldRef(cfg, kFields[i]);
+        j += ',';
     }
-    j += F("],\"r\":");
-    j += cfg.r;
-    j += F(",\"g\":");
-    j += cfg.g;
-    j += F(",\"b\":");
-    j += cfg.b;
-    j += F(",\"bright\":");
-    j += cfg.bright;
-    j += F(",\"autoBright\":");
-    j += cfg.autoBright;
-    j += F(",\"brightMin\":");
-    j += cfg.brightMin;
-    j += F(",\"brightMax\":");
-    j += cfg.brightMax;
-    j += F(",\"nightOn\":");
-    j += cfg.nightOn;
-    j += F(",\"nightFrom\":");
-    j += cfg.nightFrom;
-    j += F(",\"nightTo\":");
-    j += cfg.nightTo;
-    j += F(",\"nightBright\":");
-    j += cfg.nightBright;
+    j += F("\"scenes\":");
+    j += cfg.sceneMask;
     j += F(",\"light\":");
     j += int(lightLevel);
+    j += F(",\"lat\":");
+    j += String(cfg.lat, 3);
+    j += F(",\"lon\":");
+    j += String(cfg.lon, 3);
     j += F(",\"tz\":\"");
     j += cfg.tz;
     j += F("\",\"time\":\"");
@@ -221,29 +269,38 @@ static void sendState() {
         strftime(buf, sizeof(buf), "%H:%M", localtime(&now));
         j += buf;
     }
-    j += F("\"}");
+    j += F("\",\"weather\":");
+    if (weather.valid) {
+        j += F("{\"temp\":");
+        j += String(weather.temp, 1);
+        j += F(",\"code\":");
+        j += weather.code;
+        j += F(",\"age\":");
+        j += (millis() - weatherAt) / 60000;
+        j += '}';
+    } else {
+        j += F("null");
+    }
+    j += '}';
     server.send(200, F("application/json"), j);
 }
 
-static uint8_t argByte(const char* name, uint8_t lo, uint8_t hi, uint8_t cur) {
-    if (!server.hasArg(name)) return cur;
-    return constrain(server.arg(name).toInt(), lo, hi);
-}
-
 static void handleSet() {
-    cfg.mode = argByte("mode", 0, kModeCount - 1, cfg.mode);
-    cfg.r = argByte("r", 0, 255, cfg.r);
-    cfg.g = argByte("g", 0, 255, cfg.g);
-    cfg.b = argByte("b", 0, 255, cfg.b);
-    cfg.bright = argByte("bright", 1, 255, cfg.bright);
-    cfg.autoBright = argByte("autoBright", 0, 1, cfg.autoBright);
-    cfg.brightMin = argByte("brightMin", 1, 255, cfg.brightMin);
-    cfg.brightMax = argByte("brightMax", 1, 255, cfg.brightMax);
-    cfg.nightOn = argByte("nightOn", 0, 1, cfg.nightOn);
-    cfg.nightFrom = argByte("nightFrom", 0, 23, cfg.nightFrom);
-    cfg.nightTo = argByte("nightTo", 0, 23, cfg.nightTo);
-    cfg.nightBright = argByte("nightBright", 1, 255, cfg.nightBright);
+    for (int i = 0; i < kFieldCount; i++) {
+        const Field& f = kFields[i];
+        if (server.hasArg(f.name)) fieldRef(cfg, f) = constrain(server.arg(f.name).toInt(), f.lo, f.hi);
+    }
     if (cfg.brightMin > cfg.brightMax) std::swap(cfg.brightMin, cfg.brightMax);
+    if (server.hasArg("lat") || server.hasArg("lon")) {
+        if (server.hasArg("lat")) cfg.lat = constrain(server.arg("lat").toFloat(), -90.0f, 90.0f);
+        if (server.hasArg("lon")) cfg.lon = constrain(server.arg("lon").toFloat(), -180.0f, 180.0f);
+        weatherDue = true;
+        weatherTryAt = millis() - kWeatherRetryMs;
+    }
+    if (server.hasArg("weatherOn")) {
+        weatherDue = true;
+        weatherTryAt = millis() - kWeatherRetryMs;
+    }
     if (server.hasArg("tz")) {
         String tz = server.arg("tz");
         tz.trim();
@@ -253,7 +310,26 @@ static void handleSet() {
             tzset();
         }
     }
-    saveAt = millis() + 3000;
+    saveLater();
+    sendState();
+}
+
+// op = save | load | clear, slot = 0..7
+static void handleScene() {
+    const int slot = server.arg("slot").toInt();
+    const String op = server.arg("op");
+    if (slot < 0 || slot >= kSceneCount) return server.send(400, F("text/plain"), F("bad slot"));
+    if (op == "save") {
+        cfg.scenes[slot] = cfg.look;
+        cfg.sceneMask |= 1 << slot;
+    } else if (op == "load" && (cfg.sceneMask >> slot & 1)) {
+        cfg.look = cfg.scenes[slot];
+        playlistScene = slot;
+        playlistAt = millis();
+    } else if (op == "clear") {
+        cfg.sceneMask &= ~(1 << slot);
+    }
+    saveLater();
     sendState();
 }
 
@@ -263,19 +339,29 @@ static void startOnline() {
     MDNS.begin(kHostname);
     MDNS.addService("http", "tcp", 80);
     server.on("/", [] { server.send_P(200, "text/html", kPage); });
+    server.on("/api/meta", sendMeta);
     server.on("/api/state", sendState);
     server.on("/api/set", HTTP_POST, handleSet);
+    server.on("/api/scene", HTTP_POST, handleScene);
+    server.on("/api/chime", HTTP_POST, [] {
+        engineChimeNow(millis());
+        server.send(204);
+    });
     updater.setup(&server, "/update");
     server.begin();
     Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
 }
 
-// --- button -------------------------------------------------------------------
+// --- button ---------------------------------------------------------------------------
+
+static void nextBackground() {
+    cfg.look.back = (cfg.look.back + 1) % kBackCount;
+    saveLater();
+}
 
 static void pollButton() {
-    static bool down = false;
-    static uint32_t since = 0;
-    static bool longDone = false;
+    static bool down = false, longDone = false, pending = false;
+    static uint32_t since = 0, releasedAt = 0;
     const bool pressed = digitalRead(kButtonPin) == LOW;
     const uint32_t now = millis();
     if (pressed && !down) {
@@ -290,21 +376,31 @@ static void pollButton() {
         ESP.restart();
     } else if (!pressed && down) {
         down = false;
-        if (!longDone && now - since > 40) {
-            cfg.mode = (cfg.mode + 1) % kModeCount;
-            saveAt = now + 3000;
+        if (longDone || now - since < 40) return;  // bounce
+        if (pending && now - releasedAt < kDoublePressMs) {
+            pending = false;
+            nextBackground();
+        } else {
+            pending = true;
+            releasedAt = now;
         }
+    }
+    if (pending && !down && now - releasedAt >= kDoublePressMs) {
+        pending = false;
+        if (applyNextScene()) saveLater();
+        else nextBackground();
     }
 }
 
-// --- main -----------------------------------------------------------------------
+// --- main ---------------------------------------------------------------------------------
 
 void setup() {
     Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);  // RX is the LED pin
     pinMode(kButtonPin, INPUT_PULLUP);
-    loadSettings(cfg);
+    loadSettings();
     setenv("TZ", cfg.tz, 1);
     tzset();
+    engineBegin(ESP.getChipId() ^ RANDOM_REG32);
 
     strip.Begin();
     strip.Show();
@@ -328,6 +424,8 @@ void loop() {
         MDNS.update();
     }
     pollButton();
+    pollPlaylist();
+    pollWeather();
 
     if (now - lightAt >= 100) {
         lightAt = now;
@@ -335,12 +433,10 @@ void loop() {
     }
     if (saveAt && int32_t(now - saveAt) >= 0) {
         saveAt = 0;
-        saveSettings(cfg);
+        saveSettings();
     }
     if (now - frameAt >= 20) {  // 50 fps
         frameAt = now;
-        uint8_t bright;
-        render(bright);
-        show(bright);
+        renderFrame();
     }
 }
