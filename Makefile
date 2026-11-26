@@ -2,22 +2,44 @@ OPENSCAD ?= openscad
 PYTHON ?= python3
 BUILD := build
 STAGE1 := test jig_hole jig_cut
-# measured values: make BALL_D=40.1 LED_PITCH=33.2
-BALL_D ?= 39.9
+# measured values (ball: ~39.6-40.0 measured, 40.0 chosen for margin); override: make BALL_D=40.1 LED_PITCH=33.2
+BALL_D ?= 40.0
 LED_PITCH ?= 33.15
 SOCKET ?= A
+SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 data check test clean
+.PHONY: all stage1 stage2 previews data check overlap test clean
 
-all: stage1 check
+all: stage1 stage2 check
 
 data:
 	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) --socket $(SOCKET) $(BUILD)
 
 stage1: data
-	@for f in $(STAGE1); do echo "  STL $$f"; $(OPENSCAD) --backend=manifold --export-format binstl -q -o $(BUILD)/$$f.stl cad/$$f.scad || exit 1; done
+	@for f in $(STAGE1); do echo "  STL $$f"; $(SCAD) --export-format binstl -q -o $(BUILD)/$$f.stl cad/$$f.scad || exit 1; done
 
-check:
+stage2: data
+	@for k in 1 2 3 4; do echo "  STL tile_$$k"; $(SCAD) --export-format binstl -q -D k=$$((k-1)) -o $(BUILD)/tile_$$k.stl cad/tile.scad || exit 1; done
+	@echo "  STL box_lid"; $(SCAD) --export-format binstl -q -o $(BUILD)/box_lid.stl cad/box_lid.scad
+
+# neighbouring tiles must not intersect: their intersection must be empty
+overlap:
+	@for s in 0 1 2; do \
+	  out=$$($(SCAD) -D s=$$s -o $(BUILD)/overlap.off cad/overlap.scad 2>&1); \
+	  if echo "$$out" | grep -qi "top level object is empty"; then echo "seam $$s ok: tiles do not intersect"; \
+	  else echo "seam $$s FAIL: tiles intersect"; exit 1; fi; \
+	done
+
+previews: data
+	$(SCAD) --render=force --projection=o --imgsize=1800,700 --colorscheme=Tomorrow \
+	  --camera=408,129,0,0,0,0,1150 -o $(BUILD)/preview_front.png cad/assembly.scad
+	$(SCAD) --render=force --projection=o --imgsize=1800,700 --colorscheme=Tomorrow \
+	  --camera=408,129,0,0,180,0,1150 -D show_balls=false -D dark=false -o $(BUILD)/preview_back.png cad/assembly.scad
+	$(SCAD) --render=force --projection=p --imgsize=1800,1000 --colorscheme=Tomorrow \
+	  --camera=408,110,-10,215,0,190,1250 -D show_balls=false -D show_lid=false -D dark=false \
+	  -o $(BUILD)/preview_back_open.png cad/assembly.scad
+
+check: overlap
 	$(PYTHON) -m ballclock.checks $(BUILD)
 
 test:

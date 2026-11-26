@@ -1,0 +1,288 @@
+"""Stage 2 tray features: tiles, seams, channels, screws, box.
+
+Model coordinates follow the mock-up: front-view X/Y (see geometry.py),
+Z = 0 at the back face of the plate, sockets open towards +Z, the rim and
+the box stand out to -Z (towards the wall). Tiles are printed face down,
+so everything on the back grows upwards and needs no supports.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+
+from .geometry import SQRT3, Layout, offset_convex
+
+# --- dimensions, mm ----------------------------------------------------------
+
+T = 12.2  # plate thickness (back face z=0 .. front face z=T)
+GROOVE_W = 10.6
+GROOVE_D = 3.0  # groove z = 0 .. GROOVE_D
+FLOOR = 1.2  # plastic between groove roof and socket floor
+Z_FLOOR = GROOVE_D + FLOOR  # socket floor
+SOCK_GAP = 0.3  # ball-to-socket clearance
+WIN = 7.0  # LED window
+
+BORDER = 5.0  # plate edge outside the ball-tangent hexagon
+RIM_W = 2.4
+RIM_H = 16.0  # rim stands out this far behind the back face
+
+CHANNEL_W = 7.0  # jumper channel: three 20AWG wires side by side; groove depth
+PAD_EXTRA = 1.0  # groove length beyond the strip cut pads
+CHANNEL_OUT = 1.5  # channel centre beyond the outermost pad
+
+LAP_H = 6.5  # front part of a seam overlap (owned by the right tile)
+LAP_W = 2.1  # half width of the overlap strip (keeps 1.2 mm to sockets at the face)
+LAP_ZGAP = 0.2  # A's ledge sits this far behind B's tongue
+SEAM_GAP = 0.1  # per side, so neighbouring tiles are 0.2 apart
+
+# heat-set inserts M3, 4 mm outside, 5 mm long (measure yours)
+INSERT_D = 3.8  # hole
+INSERT_OD = 4.2  # over the knurl
+INSERT_L = 5.0
+INSERT_HOLE = INSERT_L + 0.3
+SCREW_D = 3.4
+# M3 x 8 socket head (DIN 912: head 5.5 x 3). At the seams the head sticks
+# out 1 mm behind the back face, hidden inside the rim.
+HEAD_D = 6.4
+HEAD_H = 2.0
+SEAM_BOSS_R = 5.2  # overlap widened around seam screws
+DOWEL_D = 4.0
+DOWEL_L = 2.5
+DOWEL_R = 4.0
+
+POST_R = 9.0  # keyhole posts
+KEY_HEAD_D = 9.0
+KEY_SHANK_W = 4.6
+KEY_SLOT = 10.0
+KEY_LIP = 3.0
+KEY_POCKET = 3.0
+
+BOX_WALL = 2.0
+LID_T = 4.0
+LID_RECESS = 1.0  # lid face below the rim plane, so screw heads clear the wall
+LID_HEAD_H = 2.5  # counterbore for the lid screws (head 3, sticks out 0.5)
+LID_BOSS_R = 4.0
+LID_INSERT_DEPTH = 7.0  # M3 x 8 from the counterbore reaches 6.5 into the boss
+SENSOR_D = 5.0
+JACK_D = 8.2  # panel DC jack thread, measure yours
+USB_W, USB_H = 13.0, 9.0
+BUTTON_D = 4.0
+NOTCH_W, NOTCH_H = 8.0, 5.0
+
+MIN_WALL = 1.2  # plastic left between features
+MIN_INSERT_WALL = 1.6
+
+
+def cone_r(z: float, r_face: float) -> float:
+    """Socket radius at height z (45 deg cone, floor at Z_FLOOR)."""
+    return r_face - (T - z)
+
+
+@dataclass(frozen=True)
+class Groove:
+    column: int
+    x: float
+    y0: float
+    y1: float
+
+
+@dataclass(frozen=True)
+class Channel:
+    a: tuple[float, float]
+    b: tuple[float, float]
+
+
+@dataclass(frozen=True)
+class Seam:
+    index: int  # between tile index and index + 1
+    line: list[tuple[float, float]]
+    screws: list[tuple[float, float]]
+    dowels: list[tuple[float, float]]
+
+
+class Tray:
+    def __init__(self, layout: Layout) -> None:
+        self.layout = layout
+        self.p = layout.p
+        self.R = layout.p.ball_d / 2
+
+    # --- sockets ------------------------------------------------------------
+
+    @property
+    def sock_r_face(self) -> float:
+        """Socket radius at the front face.
+
+        A 45 deg cone tangent to the ball (offset by SOCK_GAP) with the ball
+        bottom SOCK_GAP above the floor. A cone prints face down without
+        supports, unlike a sphere."""
+        R = self.R
+        zc = Z_FLOOR + SOCK_GAP + R  # ball centre
+        # tangent circle at 45 deg: r = R/sqrt2, z = zc - R/sqrt2; the cone
+        # widens towards +z: r = k + (z - Z_FLOOR)
+        k = R / math.sqrt(2) - (zc - R / math.sqrt(2) - Z_FLOOR) + SOCK_GAP * math.sqrt(2)
+        return k + (T - Z_FLOOR)
+
+    @property
+    def ball_z(self) -> float:
+        return Z_FLOOR + SOCK_GAP + self.R
+
+    # --- outline ------------------------------------------------------------
+
+    def outline(self) -> list[tuple[float, float]]:
+        return self.layout.outline(inset=-BORDER)
+
+    def rim_inner(self) -> list[tuple[float, float]]:
+        return self.layout.outline(inset=-BORDER + RIM_W)
+
+    # --- strip --------------------------------------------------------------
+
+    @property
+    def half_seg(self) -> float:
+        return self.p.led_pitch / 2
+
+    def _pads(self):
+        """(start_pad_y, end_pad_y, direction) per column."""
+        out = []
+        for c in self.layout.columns:
+            ys = [self.layout.balls[i].led_y for i in c.leds]
+            s = 1 if c.upward else -1
+            out.append((ys[0] - s * self.half_seg, ys[-1] + s * self.half_seg, s))
+        return out
+
+    def channels(self) -> list[Channel]:
+        cols = self.layout.columns
+        pads = self._pads()
+        out = []
+        for i in range(len(cols) - 1):
+            _, end, s = pads[i]
+            start, _, _ = pads[i + 1]
+            out.append(
+                Channel((cols[i].x, end + s * CHANNEL_OUT), (cols[i + 1].x, start + s * CHANNEL_OUT))
+            )
+        return out
+
+    def grooves(self) -> list[Groove]:
+        cols = self.layout.columns
+        pads = self._pads()
+        chans = self.channels()
+        out = []
+        for i, c in enumerate(cols):
+            ys = [pads[i][0], pads[i][1]]
+            lo, hi = min(ys) - PAD_EXTRA, max(ys) + PAD_EXTRA
+            for ch in chans[max(i - 1, 0) : i + 1]:
+                for x, y in (ch.a, ch.b):
+                    if abs(x - c.x) < 1e-6:  # the channel's round end covers the rest
+                        lo, hi = min(lo, y), max(hi, y)
+            out.append(Groove(i, c.x, lo, hi))
+        return out
+
+    # --- tiles and seams ----------------------------------------------------
+
+    @property
+    def tiles(self) -> int:
+        return 4
+
+    def _gx_x(self, gx: float) -> float:
+        return self.layout.grid_to_xy(0, 0)[0] + gx * self.p.ball_d / 2
+
+    def seams(self) -> list[Seam]:
+        """Seams follow the hex cell edges between tiles of 5 strip columns,
+        so they run along socket ribs and never cross a groove."""
+        L = self.layout
+        h = self.p.balls_h
+        d = self.p.ball_d
+        e = d / (2 * SQRT3)  # half length of a vertical cell edge
+        cols_per_tile = self.p.balls_w // self.tiles
+        out = []
+        for s in range(self.tiles - 1):
+            g = 2 * cols_per_tile * (s + 1)  # first gx of the next tile (even rows)
+            pts = []
+            for gy in range(L.grid_h):
+                even = (abs(gy - h) % 2) == 0
+                x = self._gx_x(g - 1 if even else g - 2)
+                y = L.grid_to_xy(0, gy)[1]
+                pts += [(x, y - e), (x, y + e)]
+            line = [(pts[0][0], -50.0)] + pts + [(pts[-1][0], L.height + 50.0)]
+            # Screws and dowels sit on cell corners: the point between three
+            # sockets with the most plastic around it. Screws next to the
+            # top and bottom rows, dowels at the middle row.
+            screws = [pts[1], pts[-2]]
+            dowels = [pts[2 * h], pts[2 * h + 1]]
+            out.append(Seam(s, line, screws, dowels))
+        return out
+
+    # --- back features ------------------------------------------------------
+
+    def posts(self) -> list[tuple[float, float]]:
+        """Keyhole posts, between grooves, below the top jumper channels."""
+        d = self.p.ball_d
+        x0 = self.layout.columns[0].x
+        top = self.layout.grid_to_xy(0, self.layout.grid_h - 1)[1]
+        y = top - 15.0
+        return [(x0 + 1.5 * d, y), (x0 + 17.5 * d, y)]
+
+    @property
+    def box(self) -> tuple[float, float, float, float]:
+        """Electronics compartment (x0, y0, x1, y1), outer faces of its
+        walls; the bottom wall leans on the rim."""
+        ri = self.rim_inner()
+        y0 = min(p[1] for p in ri)
+        x0 = self.layout.columns[0].x + 1.65 * self.p.ball_d
+        return (x0, y0, x0 + 82.0, 56.0)
+
+    def lid_bosses(self) -> list[tuple[float, float]]:
+        x0, y0, x1, y1 = self.box
+        g = self.grooves()
+        # one boss in the gap between grooves 2 and 3, one between 3 and the
+        # right wall
+        a = ((g[2].x + g[3].x) / 2, y1 - BOX_WALL - LID_BOSS_R - 1.0)
+        b = ((g[3].x + GROOVE_W / 2 + x1 - BOX_WALL) / 2, y0 + 20.0)
+        return [a, b]
+
+    def box_holes(self) -> dict[str, tuple[float, float]]:
+        """Holes through the bottom rim: name -> (x, z centre)."""
+        x0, _, x1, _ = self.box
+        zc = -(RIM_H - LID_RECESS - LID_T) / 2
+        return {
+            "jack": (x0 + 16.0, zc),
+            "usb": (x0 + 41.0, -(USB_H / 2 + 1.0)),
+            "button": (x1 - 14.0, zc),
+        }
+
+    def sensor(self) -> tuple[float, float]:
+        """Light sensor hole in the top rim: (x, z centre), pointing up."""
+        return (self.box[0] + 30.0, -RIM_H / 2)
+
+
+# --- geometry helpers used by checks --------------------------------------------
+
+
+def point_seg_dist(p, a, b) -> float:
+    ax, ay = a
+    bx, by = b
+    px, py = p
+    dx, dy = bx - ax, by - ay
+    ll = dx * dx + dy * dy
+    t = 0.0 if ll == 0 else max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / ll))
+    return math.hypot(px - (ax + t * dx), py - (ay + t * dy))
+
+
+def rect_point_dist(rect, p) -> float:
+    x0, y0, x1, y1 = rect
+    dx = max(x0 - p[0], 0.0, p[0] - x1)
+    dy = max(y0 - p[1], 0.0, p[1] - y1)
+    return math.hypot(dx, dy)
+
+
+def inside_dist(poly, p) -> float:
+    """Signed distance from p to the edges of a CCW convex polygon,
+    positive inside."""
+    best = float("inf")
+    for (x0, y0), (x1, y1) in zip(poly, poly[1:] + poly[:1]):
+        ex, ey = x1 - x0, y1 - y0
+        best = min(best, (ex * (p[1] - y0) - ey * (p[0] - x0)) / math.hypot(ex, ey))
+    return best
+
+
+__all__ = ["Tray", "offset_convex"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import struct
 import sys
 from collections import Counter
@@ -43,6 +44,8 @@ def mesh_report(path: Path) -> tuple[bool, tuple[float, float, float]]:
     hi = [float("-inf")] * 3
     for t in tris:
         keys = [tuple(round(c, 4) for c in v) for v in t]
+        if len(set(keys)) < 3:
+            continue  # sliver collapsed by rounding, its edges cancel out
         for a, b in ((0, 1), (1, 2), (2, 0)):
             edges[(keys[a], keys[b])] += 1
         for v in t:
@@ -91,6 +94,9 @@ def main(build: Path) -> int:
     for msg in layout_problems(layout):
         print("layout:", msg)
         failed = True
+    for msg in tray_problems(layout):
+        print("tray:", msg)
+        failed = True
     for stl in sorted(build.glob("*.stl")):
         closed, size = mesh_report(stl)
         ok = closed and size[0] <= BED and size[1] <= BED
@@ -100,5 +106,95 @@ def main(build: Path) -> int:
     return 1 if failed else 0
 
 
+def tray_problems(layout: Layout) -> list[str]:
+    """Stage 2 checks on the tray features (see ballclock/tray.py)."""
+    from . import tray as tr
+
+    t = tr.Tray(layout)
+    out = []
+    plate = t.outline()
+    rim_in = t.rim_inner()
+    grooves = t.grooves()
+    chans = t.channels()
+    rects = [(g.x - tr.GROOVE_W / 2, g.y0, g.x + tr.GROOVE_W / 2, g.y1) for g in grooves]
+    r_face = t.sock_r_face
+
+    for g, r in zip(grooves, rects):
+        for p in ((r[0], r[1]), (r[2], r[1]), (r[0], r[3]), (r[2], r[3])):
+            if tr.inside_dist(plate, p) < tr.MIN_WALL:
+                out.append(f"groove {g.column}: corner {p[0]:.1f},{p[1]:.1f} too close to the plate edge")
+    for i, c in enumerate(chans):
+        for p in (c.a, c.b):
+            if tr.inside_dist(plate, p) < tr.CHANNEL_W / 2 + tr.MIN_WALL:
+                out.append(f"jumper {i}: channel too close to the plate edge")
+
+    # windows inside their socket at the front face
+    half = tr.WIN / 2
+    for b in layout.balls:
+        ox, oy = b.offset
+        if math.hypot(abs(ox) + half, abs(oy) + half) >= r_face:
+            out.append(f"ball {b.index}: window cuts the socket rim")
+
+    seams = t.seams()
+    for s in seams:
+        # the overlap strip must stay clear of every groove
+        pts = []
+        for a, b in zip(s.line, s.line[1:]):
+            n = max(2, int(math.dist(a, b) / 0.5))
+            pts += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(n + 1)]
+        clear = min(tr.rect_point_dist(r, p) for r in rects for p in pts)
+        need = tr.LAP_W + tr.SEAM_GAP + tr.MIN_WALL
+        if clear < need:
+            out.append(f"seam {s.index}: {clear:.2f} mm from a groove, need {need:.2f}")
+        # at the front face the overlap belongs to the right tile: the left
+        # tile's sockets need a wall to the strip and to the boss circles
+        centres = [(b.x, b.y) for b in layout.balls]
+        strip_wall = min(
+            min(tr.point_seg_dist(c, a, b) for a, b in zip(s.line, s.line[1:])) for c in centres
+        ) - r_face - tr.LAP_W - tr.SEAM_GAP
+        if strip_wall < tr.MIN_WALL:
+            out.append(f"seam {s.index}: {strip_wall:.2f} mm wall between a socket and the overlap")
+        for p, rad in [(q, tr.SEAM_BOSS_R) for q in s.screws] + [(q, tr.DOWEL_R) for q in s.dowels]:
+            wall = min(math.dist(p, c) for c in centres) - r_face - rad - tr.SEAM_GAP
+            if wall < tr.MIN_WALL:
+                out.append(f"seam {s.index}: {wall:.2f} mm wall between a socket and the boss at {p[0]:.1f},{p[1]:.1f}")
+        # screw heads are counterbored into the back face, next to grooves
+        for p in s.screws:
+            if min(tr.rect_point_dist(r, p) for r in rects) < tr.HEAD_D / 2 + tr.MIN_WALL:
+                out.append(f"seam {s.index}: screw head at {p[0]:.1f},{p[1]:.1f} too close to a groove")
+        # heat-set inserts in the right tile's tongue, z = zf .. zf + INSERT_HOLE
+        z_end = tr.T - tr.LAP_H + tr.INSERT_HOLE
+        r_sock = tr.cone_r(z_end, r_face)
+        for p in s.screws:
+            wall = min(math.dist(p, (b.x, b.y)) for b in layout.balls) - r_sock - tr.INSERT_OD / 2
+            if wall < tr.MIN_INSERT_WALL:
+                out.append(f"seam {s.index}: insert wall to a socket {wall:.2f} mm")
+            if tr.inside_dist(plate, p) < tr.INSERT_OD / 2 + tr.MIN_INSERT_WALL:
+                out.append(f"seam {s.index}: insert too close to the plate edge")
+        if tr.SEAM_BOSS_R - tr.INSERT_OD / 2 < tr.MIN_INSERT_WALL:
+            out.append("seam inserts: overlap boss too small")
+        if tr.T - z_end < 0.8:
+            out.append("seam inserts: too close to the front face")
+
+    def clear_of_strip(p, r):
+        d_g = min(tr.rect_point_dist(q, p) for q in rects)
+        d_c = min(tr.point_seg_dist(p, c.a, c.b) - tr.CHANNEL_W / 2 for c in chans)
+        return min(d_g, d_c) - r
+
+    for p in t.posts():
+        if clear_of_strip(p, tr.POST_R) < 0.5:
+            out.append(f"post at {p[0]:.1f},{p[1]:.1f} covers the strip")
+        if tr.inside_dist(rim_in, p) < tr.POST_R:
+            out.append(f"post at {p[0]:.1f},{p[1]:.1f} cuts the rim")
+    for p in t.lid_bosses():
+        if clear_of_strip(p, tr.LID_BOSS_R) < 0.5:
+            out.append(f"lid boss at {p[0]:.1f},{p[1]:.1f} covers the strip")
+    if tr.LID_BOSS_R - tr.INSERT_OD / 2 < tr.MIN_INSERT_WALL:
+        out.append("lid bosses: insert wall too thin")
+    x0, y0, x1, y1 = t.box
+    for p in ((x0, y0), (x1, y0), (x0, y1), (x1, y1)):
+        if tr.inside_dist(rim_in, p) < -1e-6:
+            out.append("box outside the rim")
+    return out
 if __name__ == "__main__":
     sys.exit(main(Path(sys.argv[1] if len(sys.argv) > 1 else "build")))

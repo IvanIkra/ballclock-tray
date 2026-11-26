@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .export import write_all
 from .geometry import Params, jumper_lengths
+from .tray import Tray
 from .wled import write_test
 
 d = Params()
@@ -27,3 +28,5 @@ print(f"{len(layout.balls)} balls, {layout.width:.1f} x {layout.height:.1f} mm")
 print(f"max LED offset {max(b.offset_len for b in layout.balls):.2f} mm")
 print("LEDs per column:", [len(c.leds) for c in layout.columns])
 print("jumpers, mm:", [round(j) for j in jumper_lengths(layout)])
+posts = Tray(layout).posts()
+print(f"keyholes: {posts[1][0] - posts[0][0]:.0f} mm apart, {layout.height - posts[0][1]:.0f} mm below the top edge")

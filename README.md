@@ -5,7 +5,8 @@ A wall clock made of 128 table tennis balls lit by a WS2812B strip, built on a
 follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
 electronics and firmware (WLED + a clock usermod) are new.
 
-Status: **stage 1** — mock-up and jigs to choose the ball variant.
+Status: **stage 2** — tray tiles and electronics box modelled for whole
+balls (variant A, chosen on the mock-up). The clock firmware comes next.
 
 ## Layout
 
@@ -99,6 +100,68 @@ What to look at, in the dark and in daylight:
 - fit: gap, wobble, hot glue hold, ball deformation from the glue
 - the strip sits in the groove, LEDs line up with the windows
 - for B and C: time per ball and neatness (× 128)
+
+## Stage 2: tray
+
+```bash
+make            # STL for both stages + all checks
+make previews   # build/preview_front.png, preview_back.png, preview_back_open.png
+```
+
+| File | What |
+| --- | --- |
+| `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
+| `box_lid.stl` | box lid, two M3 × 8 screws |
+
+### Design
+
+- **Printed face down**, no supports. Sockets are 45° cones (a sphere would
+  need supports face down); everything on the back grows upwards.
+- **Sockets**: the ball sits 0.3 mm above a flat floor; under it an LED window
+  7 × 7 mm opens into a 10.6 × 3 mm groove on the back. Between the groove roof
+  and the socket floor there is 1.2 mm of plastic, as on the mock-up.
+- **Jumper channels**, 7 mm wide (three 20AWG wires side by side) and as deep
+  as the grooves, join the strip columns; at the hexagon tips they run
+  diagonally.
+- **Rim** 16 mm deep along the edge, so the strip, wires, screw heads and box
+  stay off the wall; the plate edge is 5 mm wider than the balls.
+- **Seams** follow the hexagonal cell edges between sockets and never cross a
+  groove. Neighbouring tiles overlap along the seam (the right tile holds the
+  front 6.5 mm, the left one the back part), with two dowels and two M3 × 8
+  screws (socket head, DIN 912) into heat-set inserts M3, ⌀4 × 5 mm, per seam. Screws and
+  dowels sit at the corners between three sockets, where the plastic is
+  thickest. Gap 0.2 mm.
+- **Electronics box** is part of tile 1 at the lower left (the strip input):
+  jack, USB window and button hole in the bottom rim, wire notches in the
+  walls, lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
+  the heads clear the wall.
+- **Light sensor** hole ⌀5 mm in the top rim, pointing up.
+- **Hanging**: two keyhole posts; the build prints their spacing.
+
+Measure the DC jack thread and the heat-set inserts you bought and set
+`JACK_D`, `INSERT_D` in `ballclock/tray.py` before printing.
+
+### Checks
+
+`make check` also verifies that the tiles fit the bed and do not intersect
+each other (OpenSCAD intersection of neighbours must be empty), that seams
+keep clear of the grooves, that every insert has at least 1.6 mm of wall,
+that grooves and channels stay inside the plate, and that posts and bosses do
+not cover the strip.
+
+### Assembly order
+
+1. Press the inserts: 2 per seam into the right tile's tongue, 2 into the lid
+   bosses.
+2. Join the tiles on a flat table, front down: dowels in, M3 × 8 screws from
+   the back.
+3. Cut the strip into 20 pieces along the cut marks (1, 5, 7 × 17, 3 LEDs)
+   and lay them in the grooves, LEDs into the windows, arrows following the
+   serpentine from the box.
+4. Solder the jumpers (+5 V, data, GND) in the channels; lengths are printed by
+   `make data`.
+5. Run 0.5 mm² power wires from the box to the far end of the strip.
+6. Wire the box, test, then glue the balls with a drop of hot glue each.
 
 ## Credits
 
