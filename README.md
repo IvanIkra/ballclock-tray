@@ -112,6 +112,7 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
 | --- | --- |
 | `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
 | `box_lid.stl` | box lid, two M3 × 8 screws |
+| `frame_1.stl` … `frame_4.stl` | front frame: left corner, top, bottom, right corner |
 
 ### Design
 
@@ -132,15 +133,24 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   dowels sit at the corners between three sockets, where the plastic is
   thickest. Gap 0.2 mm.
 - **Electronics box** is part of tile 1 at the lower left (the strip input):
-  jack, USB window and button hole in the bottom rim, wire notches in the
-  walls, lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
+  only the power jack in the bottom rim (firmware updates go over Wi-Fi, USB
+  is reachable with the lid off), wire notches in the walls, lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
   the heads clear the wall.
-- **Strip direction arrows** are engraved on the back beside every groove,
-  following the serpentine from the box, like the arrows on the original
+- **Strip direction arrows** are engraved into the groove roof, under the
+  tape, following the serpentine from the box, like the arrows on the original
   template.
 - **Insert marks**: a small triangle next to every heat-set insert hole points
   at it, so it is clear where the inserts go.
 - **Light sensor** hole ⌀5 mm in the top rim, pointing up.
+- **Touch button** in the top rim next to it: a pocket on the inside for a
+  TTP223 module (about 15 × 11 mm, pad towards the wall) leaves 1.2 mm of
+  plastic; a ring on the outside shows where to touch.
+- **Front frame** around the balls, 12 mm tall (up to their equator), like the
+  rails of the original. Tiles print face down, so the frame is four separate
+  parts: two corner pieces and a top and a bottom straight. Its joints sit
+  away from the tile seams and stiffen them. It stands on the 5 mm border of
+  the plate on pins cut from 1.75 mm filament (holes ⌀1.9 × 4 mm in both
+  parts) and glue.
 - **Hanging**: two keyhole posts; the build prints their spacing.
 
 Measure the DC jack thread and the heat-set inserts you bought and set
@@ -180,6 +190,8 @@ not cover the strip.
    `make data`.
 5. Run 0.5 mm² power wires from the box to the far end of the strip.
 6. Wire the box, test, then glue the balls with a drop of hot glue each.
+7. Glue the front frame on with filament pins in the holes along the plate
+   border.
 
 ## Clock firmware
 
@@ -213,7 +225,7 @@ Wiring on the D1 mini:
 | Pin | To |
 | --- | --- |
 | RX (GPIO3) | 74AHCT125 1A; 1Y → 330 Ω → strip DIN |
-| D2 (GPIO4) | button → GND |
+| D2 (GPIO4) | touch module TTP223 output (VCC 3.3 V, GND); bridge its pad A so the output goes low on touch, like a button to GND |
 | A0 | photoresistor → 3.3 V, and 10 kΩ → GND |
 | 5V, G | +5 V and GND after the fuse |
 

@@ -27,6 +27,7 @@ stage1: data
 stage2: data
 	@for k in 1 2 3 4; do echo "  STL tile_$$k"; $(SCAD) --export-format binstl -q -D k=$$((k-1)) -o $(BUILD)/tile_$$k.stl cad/tile.scad || exit 1; done
 	@echo "  STL box_lid"; $(SCAD) --export-format binstl -q -o $(BUILD)/box_lid.stl cad/box_lid.scad
+	@for i in 1 2 3 4; do echo "  STL frame_$$i"; $(SCAD) --export-format binstl -q -D i=$$((i-1)) -o $(BUILD)/frame_$$i.stl cad/frame.scad || exit 1; done
 
 # neighbouring tiles must not intersect: their intersection must be empty
 overlap:

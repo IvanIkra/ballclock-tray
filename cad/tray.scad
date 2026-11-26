@@ -59,10 +59,21 @@ module tray_body() {
         translate([0, 0, -eps]) linear_extrude(GROOVE_D + eps)
             for (c = channels) capsule(c[0], c[1], CHANNEL_W / 2);
         for (p = posts) keyhole(p);
-        // strip direction, engraved on the back beside each groove
-        for (a = arrows) translate([a[0], a[1], -eps]) linear_extrude(ARROW_DEPTH + eps)
+        // pin holes for the front frame
+        for (p = frame_pins) translate([p[0], p[1], T - PIN_DEPTH]) cylinder(d = PIN_D, h = PIN_DEPTH + eps, $fn = 16);
+        // strip direction, engraved into the groove roof under the tape
+        for (a = arrows) translate([a[0], a[1], GROOVE_D - eps]) linear_extrude(ARROW_DEPTH + eps)
             rotate(a[2] > 0 ? 0 : 180) arrow2d();
         box_cuts();
+        // touch pad pocket on the inside of the top rim, thin wall to the
+        // outside, and a ring on the outside where to touch
+        ytop = max([for (p = plate_outline) p[1]]);
+        translate([touch_xz[0] - TOUCH_W / 2, ytop - RIM_W - 1, touch_xz[1] - TOUCH_H / 2])
+            cube([TOUCH_W, RIM_W - TOUCH_WALL + 1, TOUCH_H]);
+        translate([touch_xz[0], ytop + eps, touch_xz[1]]) rotate([90, 0, 0]) difference() {
+            cylinder(d = TOUCH_MARK_D, h = 0.4 + eps);
+            translate([0, 0, -eps]) cylinder(d = TOUCH_MARK_D - 1.6, h = 0.4 + 3 * eps);
+        }
         // light sensor, through the top rim, pointing up
         translate([sensor_xz[0], max([for (p = plate_outline) p[1]]) - 2 * RIM_W, sensor_xz[1]])
             rotate([-90, 0, 0]) cylinder(d = SENSOR_D, h = 3 * RIM_W);
@@ -128,11 +139,9 @@ module box_cuts() {
     for (n = [[x0 + BOX_WALL / 2, (y0 + y1) / 2, 90], [x1 - BOX_WALL / 2, (y0 + y1) / 2, 90],
               [(x0 + x1) / 2, y1 - BOX_WALL / 2, 0]])
         translate([n[0], n[1], -NOTCH_H / 2]) rotate(n[2]) cube([NOTCH_W, BOX_WALL + 2, NOTCH_H + eps], center = true);
-    // holes through the bottom rim (y0 side): jack, USB, button
+    // power jack through the bottom rim (y0 side)
     yi = y0 + BOX_WALL + 1;
     translate([jack_xz[0], yi, jack_xz[1]]) rotate([90, 0, 0]) cylinder(d = JACK_D, h = BIG);
-    translate([usb_xz[0] - USB_W / 2, yi - BIG, usb_xz[1] - USB_H / 2]) cube([USB_W, BIG, USB_H]);
-    translate([button_xz[0], yi, button_xz[1]]) rotate([90, 0, 0]) cylinder(d = BUTTON_D, h = BIG);
 }
 
 // --- tiles --------------------------------------------------------------------
@@ -208,6 +217,33 @@ module tile(k) {
 // Print orientation: face down on the bed.
 module tile_print(k) {
     translate([0, 0, T]) rotate([180, 0, 0]) tile(k);
+}
+
+// --- front frame (separate parts) ---------------------------------------------
+
+// Piece i: 0 = left C, 1 = top, 2 = bottom, 3 = right C. In place it stands
+// on the front face (z = T) around the balls.
+module frame_piece(i) {
+    xl = frame_cuts[0]; xr = frame_cuts[1];
+    g = FRAME_CUT_GAP / 2;
+    ymid = (min([for (p = plate_outline) p[1]]) + max([for (p = plate_outline) p[1]])) / 2;
+    region = i == 0 ? [[-BIG, -BIG], [xl - g, -BIG], [xl - g, BIG], [-BIG, BIG]]
+           : i == 3 ? [[xr + g, -BIG], [BIG, -BIG], [BIG, BIG], [xr + g, BIG]]
+           : i == 1 ? [[xl + g, ymid], [xr - g, ymid], [xr - g, BIG], [xl + g, BIG]]
+           :          [[xl + g, -BIG], [xr - g, -BIG], [xr - g, ymid], [xl + g, ymid]];
+    difference() {
+        translate([0, 0, T]) linear_extrude(FRAME_H)
+            intersection() {
+                difference() { polygon(plate_outline); polygon(frame_inner); }
+                polygon(region);
+            }
+        for (p = frame_pins) translate([p[0], p[1], T - eps]) cylinder(d = PIN_D, h = PIN_DEPTH + eps, $fn = 16);
+    }
+}
+
+// Print orientation: the face that sits on the tray goes on the bed.
+module frame_print(i) {
+    translate([0, 0, -T]) frame_piece(i);
 }
 
 module box_lid() {

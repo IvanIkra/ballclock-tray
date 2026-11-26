@@ -201,13 +201,30 @@ def tray_problems(layout: Layout) -> list[str]:
                         out.append(f"seam {s.index}: insert mark leaves the tongue face")
                     if d < tr.SEAM_BOSS_R and d - tri_r < tr.INSERT_D / 2 + 0.2:
                         out.append(f"seam {s.index}: insert mark touches the insert hole")
+    # front frame: every piece needs pins, pins sit in the frame strip
+    xl, xr = t.frame_cuts()
+    ymid = layout.height / 2
+    pieces = [0, 0, 0, 0]
+    inner, outer = t.frame_rings()
+    for x, y in t.frame_pins():
+        i = 0 if x < xl else 3 if x > xr else 1 if y > ymid else 2
+        pieces[i] += 1
+        wall = min(-tr.inside_dist(inner, (x, y)), tr.inside_dist(outer, (x, y))) - tr.PIN_D / 2
+        if wall < 1.0:
+            out.append(f"frame pin at {x:.1f},{y:.1f}: {wall:.2f} mm wall")
+    for i, n in enumerate(pieces):
+        if n < 2:
+            out.append(f"frame piece {i + 1}: {n} pins, need 2")
     arrows = t.arrows()
     per_col = [0] * len(grooves)
     for x, y, _ in arrows:
         per_col[min(range(len(grooves)), key=lambda i: abs(grooves[i].x - x))] += 1
-        gap = tr.arrow_clearance(t, x, y)
-        if gap < tr.MIN_WALL:
-            out.append(f"arrow at {x:.1f},{y:.1f}: {gap:.2f} mm from another feature")
+        g = min(grooves, key=lambda q: abs(q.x - x))
+        if not (g.y0 + 1 <= y - tr.ARROW_L / 2 and y + tr.ARROW_L / 2 <= g.y1 - 1):
+            out.append(f"arrow at {x:.1f},{y:.1f}: outside its groove")
+        for b in layout.balls:
+            if abs(b.led_x - x) < 1 and abs(b.led_y - y) < tr.WIN / 2 + tr.ARROW_L / 2 + 0.5:
+                out.append(f"arrow at {x:.1f},{y:.1f}: on an LED window")
     for i, n in enumerate(per_col):
         if not n:
             out.append(f"column {i}: no direction arrow")

@@ -66,14 +66,25 @@ LID_BOSS_R = 4.0
 LID_INSERT_DEPTH = 7.0  # M3 x 8 from the counterbore reaches 6.5 into the boss
 SENSOR_D = 5.0
 JACK_D = 8.2  # panel DC jack thread, measure yours
-USB_W, USB_H = 13.0, 9.0
-BUTTON_D = 4.0
+# touch button (TTP223 module, about 15 x 11 mm) behind a thinned spot of
+# the top rim; it senses a finger through the plastic
+TOUCH_W = 17.0  # pocket along the rim
+TOUCH_H = 13.0  # pocket across the rim depth
+TOUCH_WALL = 1.2  # plastic left between the pad and the finger
+TOUCH_MARK_D = 8.0  # ring on the outside that shows where to touch
 NOTCH_W, NOTCH_H = 8.0, 5.0
 
 ARROW_W = 6.0  # strip direction arrows engraved on the back
 ARROW_L = 10.0
-ARROW_DEPTH = 0.6
-ARROW_GAP = 1.5  # from the groove edge
+ARROW_DEPTH = 0.4  # into the groove roof, 0.8 mm left under the socket floor
+
+FRAME_H = 12.0  # front frame around the balls, up to their equator
+FRAME_GAP = 0.5  # from the balls
+FRAME_CUT_GAP = 0.2
+FRAME_C_LEN = 200.0  # corner pieces reach this far along the long edges
+PIN_D = 1.9  # holes for 1.75 mm filament pins
+PIN_DEPTH = 4.0
+PIN_STEP = 60.0
 
 MARK_SIDE = 2.4  # triangle pointing at each heat-set insert hole
 MARK_DEPTH = 0.5
@@ -249,39 +260,59 @@ class Tray:
         return [a, b]
 
     def box_holes(self) -> dict[str, tuple[float, float]]:
-        """Holes through the bottom rim: name -> (x, z centre)."""
+        """Holes through the bottom rim: name -> (x, z centre). Only the
+        power jack: firmware updates go over Wi-Fi and the button is a touch
+        pad in the top rim."""
         x0, _, x1, _ = self.box
         zc = -(RIM_H - LID_RECESS - LID_T) / 2
         return {
             "jack": (x0 + 16.0, zc),
-            "usb": (x0 + 41.0, -(USB_H / 2 + 1.0)),
-            "button": (x1 - 14.0, zc),
         }
 
     def arrows(self) -> list[tuple[float, float, int]]:
-        """Strip direction marks beside the grooves: (x, y, +1 up / -1 down).
-
-        Up to two per column, between LEDs, on whichever side of the groove
-        is clear of seams, channels, posts and the box."""
+        """Strip direction marks on the groove roof, under the tape:
+        (x, y, +1 up / -1 down). Two per column between the LED windows,
+        one before the LED in a single-LED column."""
         out = []
-        off = GROOVE_W / 2 + ARROW_GAP + ARROW_W / 2
         for g, col in zip(self.grooves(), self.layout.columns):
             ys = [self.layout.balls[i].led_y for i in col.leds]
             s = 1 if col.upward else -1
-            mids = [(a + b) / 2 for a, b in zip(ys, ys[1:])] or [ys[0]]
-            wanted = sorted({len(mids) // 3, (2 * len(mids)) // 3}) if len(mids) > 2 else [0]
-            # try the wanted spots first, then any other gap between LEDs
-            order = wanted + [i for i in range(len(mids)) if i not in wanted]
-            placed = 0
-            for i in order:
-                for side in (1, -1):
-                    x, y = g.x + side * off, mids[i]
-                    if arrow_clearance(self, x, y) >= MIN_WALL:
-                        out.append((x, y, s))
-                        placed += 1
-                        break
-                if placed == len(wanted):
-                    break
+            mids = [(a + b) / 2 for a, b in zip(ys, ys[1:])]
+            if not mids:
+                mids = [ys[0] - s * (WIN / 2 + 1.5 + ARROW_L / 2)]
+            picks = sorted({len(mids) // 3, (2 * len(mids)) // 3}) if len(mids) > 2 else [0]
+            out += [(g.x, mids[i], s) for i in picks]
+        return out
+
+    def frame_rings(self):
+        """Inner and outer outline of the front frame."""
+        return self.layout.outline(inset=-FRAME_GAP), self.outline()
+
+    def frame_cuts(self) -> tuple[float, float]:
+        """x of the two cuts that split the frame into a left C, a top and a
+        bottom straight piece and a right C, away from the tile seams."""
+        top = sorted(p[0] for p in sorted(self.outline(), key=lambda p: -p[1])[:2])
+        return top[0] + FRAME_C_LEN, top[1] - FRAME_C_LEN
+
+    def frame_pins(self) -> list[tuple[float, float]]:
+        """Pin holes along the middle of the frame, clear of corners, frame
+        cuts and tile seams."""
+        inner, outer = self.frame_rings()
+        mid = [((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) for a, b in zip(inner, outer)]
+        cuts = self.frame_cuts()
+        seam_xs = [[p[0] for p in s.line] for s in self.seams()]
+        out = []
+        for a, b in zip(mid, mid[1:] + mid[:1]):
+            length = math.dist(a, b)
+            n = max(1, round((length - 24) / PIN_STEP))
+            for k in range(n + 1):
+                t = (12 + (length - 24) * k / n) / length
+                p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                if any(abs(p[0] - c) < 10 for c in cuts):
+                    continue
+                if any(min(xs) - 8 < p[0] < max(xs) + 8 for xs in seam_xs):
+                    continue
+                out.append(p)
         return out
 
     def insert_marks(self) -> list[tuple[float, float, float, float]]:
@@ -317,37 +348,13 @@ class Tray:
                 raise ValueError(f"no room for an insert mark at lid boss {bx:.1f},{by:.1f}")
         return out
 
+    def touch(self) -> tuple[float, float]:
+        """Touch pad in the top rim: (x, z centre), next to the light sensor."""
+        return (self.sensor()[0] + 30.0, -RIM_H / 2)
+
     def sensor(self) -> tuple[float, float]:
         """Light sensor hole in the top rim: (x, z centre), pointing up."""
         return (self.box[0] + 30.0, -RIM_H / 2)
-
-
-def arrow_clearance(t: "Tray", x: float, y: float) -> float:
-    """Smallest gap from an arrow's box to anything it must not touch."""
-    hw, hl = ARROW_W / 2, ARROW_L / 2
-    box = (x - hw, y - hl, x + hw, y + hl)
-    corners = [(box[0], box[1]), (box[2], box[1]), (box[0], box[3]), (box[2], box[3])]
-
-    def rect_gap(r):
-        dx = max(r[0] - box[2], box[0] - r[2], 0.0)
-        dy = max(r[1] - box[3], box[1] - r[3], 0.0)
-        return math.hypot(dx, dy) if dx or dy else -1.0
-
-    gaps = [min(inside_dist(t.rim_inner(), c) for c in corners)]
-    gaps += [rect_gap((g.x - GROOVE_W / 2, g.y0, g.x + GROOVE_W / 2, g.y1)) for g in t.grooves()]
-    centre_r = math.hypot(hw, hl)
-    for c in t.channels():
-        gaps.append(point_seg_dist((x, y), c.a, c.b) - CHANNEL_W / 2 - centre_r)
-    for s in t.seams():
-        d = min(point_seg_dist((x, y), a, b) for a, b in zip(s.line, s.line[1:]))
-        gaps.append(d - centre_r - LAP_W - SEAM_GAP)
-        for p in s.screws:
-            gaps.append(math.dist(p, (x, y)) - centre_r - HEAD_D / 2)
-    for p in t.posts():
-        gaps.append(math.dist(p, (x, y)) - centre_r - POST_R)
-    bx = t.box
-    gaps.append(rect_gap((bx[0] - 1, bx[1] - 1, bx[2] + 1, bx[3] + 1)))
-    return min(gaps)
 
 
 # --- geometry helpers used by checks --------------------------------------------
