@@ -146,6 +146,19 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
 Measure the DC jack thread and the heat-set inserts you bought and set
 `JACK_D`, `INSERT_D` in `ballclock/tray.py` before printing.
 
+### Threaded insert guide
+
+Every hole that takes a heat-set insert (M3, ⌀4 × 5 mm) has a small triangle
+next to it, pointing at the hole. Press the inserts before joining the tiles.
+
+| Part | Inserts | Where |
+| --- | --- | --- |
+| `tile_1` | 2 | lid bosses inside the electronics box |
+| `tile_2` | 2 | tongue on the left seam, top and bottom |
+| `tile_3` | 2 | tongue on the left seam, top and bottom |
+| `tile_4` | 2 | tongue on the left seam, top and bottom |
+| **Total** | **8** | |
+
 ### Checks
 
 `make check` also verifies that the tiles fit the bed and do not intersect
