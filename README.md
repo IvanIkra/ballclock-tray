@@ -202,13 +202,34 @@ not cover the strip.
   Blue pulsing dashes on the clock mean "set up Wi-Fi", white dashes mean
   "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` (Moscow) by default, POSIX format.
-- **Settings page** at `http://ballclock.local/` (or the clock's IP): mode,
-  digit colour, brightness, auto brightness range, night schedule, time zone.
-  Firmware updates at `/update` (upload a `.bin`).
-- **Modes**: clock, white digits over a slow gradient, rainbow digits,
-  inverse (colour field, dark digits), aurora, night (dim red). Night mode
-  turns on by schedule (23:00–07:00 by default).
-- **Button**: short press — next mode; hold 5 s — forget Wi-Fi and restart
+- **Settings page** at `http://ballclock.local/` (or the clock's IP): every
+  option below, scenes, location, time zone. Firmware updates at `/update`
+  (upload a `.bin`).
+- **Look** = background + palette + digit font and style + minute change, each
+  picked on its own, as in AlexGyver's firmware:
+  - backgrounds: none, gradient at any angle and Perlin noise (both from
+    AlexGyver), fire, plasma, ripples, stars, rain, lava lamp, sky (colour and
+    sun position from the real sun at your location), Game of Life on the
+    hexagonal grid, hourglass (sand fills the clock over the hour), weather
+    (sky, clouds, rain, snow or a storm from the forecast);
+  - 31 palettes from AlexGyver's firmware, background brightness, speed,
+    scale;
+  - fonts: plain 3×5, slanted 3×5, wide 4×5; styles: solid colour, palette,
+    rainbow, inverse (digits cut out of the background), glow (a halo around
+    the digits); the colon fades in and out;
+  - minute change: none, fade, roll, fall (balls drop out and new ones fall
+    in), dissolve, random.
+- **Scenes**: save up to 8 looks and step through them with the button, or let
+  the clock change them every N minutes.
+- **Extras**: a seconds dot running around the edge once a minute, an hourly
+  animation (rainbow wave or fireworks), the outside temperature every N
+  minutes (colour from blue to red).
+- **Weather** from [open-meteo.com](https://open-meteo.com) (no key, plain HTTP,
+  every 15 minutes) for the location set on the page; off by default.
+- **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
+  digits only, in the night colour and brightness.
+- **Button**: short press — next saved scene (next background if none is
+  saved); double press — next background; hold 5 s — forget Wi-Fi and restart
   into setup.
 - **Auto brightness** from the light sensor; a software current limit keeps the
   strip under 2.5 A whatever is shown.
@@ -218,7 +239,16 @@ not cover the strip.
 ```bash
 make firmware                                  # regenerate LED tables, build
 cd firmware/clock && pio run -t upload         # flash over USB
+make sim                                       # preview the effects, see below
 ```
+
+The renderer (`engine.h` and the files next to it) has no Arduino
+dependencies. `make sim` builds it with the desktop compiler, runs a set of
+scenarios (every background, style, font and transition, the seconds dot, the
+temperature, the hourly animations, the night mode) and writes contact sheets
+to `build/sim/*.png`: several frames of one scenario under each other. The
+settings layout changed in this version, so the clock starts with defaults
+after the update.
 
 Wiring on the D1 mini:
 
@@ -231,6 +261,7 @@ Wiring on the D1 mini:
 
 ## Credits
 
-Ball layout, display shape and the 3×5 diagonal font come from
+Ball layout, display shape, the three digit fonts, the 31 palettes, the
+gradient and noise backgrounds and the soft colon come from
 [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock) by AlexGyver,
-MIT License.
+MIT License. The gradient palettes there come from FastLED and cpt-city.

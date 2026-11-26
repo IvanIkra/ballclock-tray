@@ -8,7 +8,7 @@ LED_PITCH ?= 33.15
 SOCKET ?= A
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 stage2 previews data firmware-data firmware check overlap test clean
+.PHONY: all stage1 stage2 previews data firmware-data firmware sim check overlap test clean
 
 all: stage1 stage2 check
 
@@ -20,6 +20,15 @@ firmware-data:
 
 firmware: firmware-data
 	cd firmware/clock && pio run
+
+SIM_SRC := firmware/clock/sim/sim.cpp $(addprefix firmware/clock/src/,fx.cpp grid.cpp backgrounds.cpp face.cpp)
+
+# effect previews on the desktop: build/sim/*.png
+sim:
+	@mkdir -p $(BUILD)/sim
+	$(CXX) -std=c++17 -O2 -Wall -Wextra -o $(BUILD)/sim/sim $(SIM_SRC)
+	$(BUILD)/sim/sim $(BUILD)/sim
+	$(PYTHON) firmware/clock/sim/ppm2png.py $(BUILD)/sim
 
 stage1: data
 	@for f in $(STAGE1); do echo "  STL $$f"; $(SCAD) --export-format binstl -q -o $(BUILD)/$$f.stl cad/$$f.scad || exit 1; done
