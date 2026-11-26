@@ -16,10 +16,24 @@ REFERENCE = [
     [0, 0, 0, 7, 0, 20, 0, 21, 0, 34, 0, 35, 0, 48, 0, 49, 0, 62, 0, 63, 0, 76, 0, 77, 0, 90, 0, 91, 0, 104, 0, 105, 0, 118, 0, 119, 0, 0, 0],
 ]
 
+# diagToLed from the same file: the grid the 3x5 diagonal font is drawn in.
+REFERENCE_DIAG = [
+    [13, 14, 27, 28, 41, 42, 55, 56, 69, 70, 83, 84, 97, 98, 111, 112, 125, 0, 0, 0],
+    [2, 12, 15, 26, 29, 40, 43, 54, 57, 68, 71, 82, 85, 96, 99, 110, 113, 124, 0, 0],
+    [3, 11, 16, 25, 30, 39, 44, 53, 58, 67, 72, 81, 86, 95, 100, 109, 114, 123, 126, 0],
+    [1, 4, 10, 17, 24, 31, 38, 45, 52, 59, 66, 73, 80, 87, 94, 101, 108, 115, 122, 127],
+    [0, 5, 9, 18, 23, 32, 37, 46, 51, 60, 65, 74, 79, 88, 93, 102, 107, 116, 121, 128],
+    [0, 0, 6, 8, 19, 22, 33, 36, 47, 50, 61, 64, 75, 78, 89, 92, 103, 106, 117, 120],
+    [0, 0, 0, 7, 20, 21, 34, 35, 48, 49, 62, 63, 76, 77, 90, 91, 104, 105, 118, 119],
+]
+
 
 class LayoutTest(unittest.TestCase):
     def test_matches_original_firmware(self):
         self.assertEqual(Layout().xy_table(), REFERENCE)
+
+    def test_diag_matches_original_firmware(self):
+        self.assertEqual(Layout().diag_table(), REFERENCE_DIAG)
 
     def test_column_counts(self):
         counts = [len(c.leds) for c in Layout().columns]

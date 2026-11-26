@@ -8,12 +8,18 @@ LED_PITCH ?= 33.15
 SOCKET ?= A
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 stage2 previews data check overlap test clean
+.PHONY: all stage1 stage2 previews data firmware-data firmware check overlap test clean
 
 all: stage1 stage2 check
 
 data:
 	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) --socket $(SOCKET) $(BUILD)
+
+firmware-data:
+	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) --firmware-header firmware/clock/src/layout.h $(BUILD)
+
+firmware: firmware-data
+	cd firmware/clock && pio run
 
 stage1: data
 	@for f in $(STAGE1); do echo "  STL $$f"; $(SCAD) --export-format binstl -q -o $(BUILD)/$$f.stl cad/$$f.scad || exit 1; done

@@ -221,6 +221,17 @@ class Layout:
             for gy in reversed(range(self.grid_h))
         ]
 
+    def diag_table(self) -> list[list[int]]:
+        """Firmware ``diagToLed``: a grid_h x balls_w grid skewed along the
+        hexagon's diagonal, rows top-down, 1-based LED number, 0 = none.
+        The 3x5 diagonal font is drawn in this grid."""
+        lookup = {(b.gx, b.gy): b.index + 1 for b in self.balls}
+        h, s = self.p.balls_h, self.grid_h
+        return [
+            [lookup.get((2 * e + (s - 1 - y) - h, s - 1 - y), 0) for e in range(self.p.balls_w)]
+            for y in range(s)
+        ]
+
     def ledmap(self) -> dict:
         """WLED ledmap: virtual grid_w x grid_h, row-major from the top."""
         flat = [v - 1 for row in self.xy_table() for v in row]

@@ -5,8 +5,8 @@ A wall clock made of 128 table tennis balls lit by a WS2812B strip, built on a
 follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
 electronics and firmware (WLED + a clock usermod) are new.
 
-Status: **stage 2** — tray tiles and electronics box modelled for whole
-balls (variant A, chosen on the mock-up). The clock firmware comes next.
+Status: **stage 2** — tray tiles, electronics box and clock firmware for
+whole balls (variant A, chosen on the mock-up).
 
 ## Layout
 
@@ -162,6 +162,42 @@ not cover the strip.
    `make data`.
 5. Run 0.5 mm² power wires from the box to the far end of the strip.
 6. Wire the box, test, then glue the balls with a drop of hot glue each.
+
+## Clock firmware
+
+`firmware/clock` is a small stand-alone firmware for the D1 mini (no WLED):
+
+- **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
+  point; a phone that joins it gets a captive portal to pick the home network.
+  Blue pulsing dashes on the clock mean "set up Wi-Fi", white dashes mean
+  "waiting for the time".
+- **Time** from NTP, time zone `MSK-3` (Moscow) by default, POSIX format.
+- **Settings page** at `http://ballclock.local/` (or the clock's IP): mode,
+  digit colour, brightness, auto brightness range, night schedule, time zone.
+  Firmware updates at `/update` (upload a `.bin`).
+- **Modes**: clock, white digits over a slow gradient, rainbow digits,
+  inverse (colour field, dark digits), aurora, night (dim red). Night mode
+  turns on by schedule (23:00–07:00 by default).
+- **Button**: short press — next mode; hold 5 s — forget Wi-Fi and restart
+  into setup.
+- **Auto brightness** from the light sensor; a software current limit keeps the
+  strip under 2.5 A whatever is shown.
+- **Strip** on GPIO3 (RX) through the ESP8266 DMA driver, so Wi-Fi does not
+  disturb the LED timing.
+
+```bash
+make firmware                                  # regenerate LED tables, build
+cd firmware/clock && pio run -t upload         # flash over USB
+```
+
+Wiring on the D1 mini:
+
+| Pin | To |
+| --- | --- |
+| RX (GPIO3) | 74AHCT125 1A; 1Y → 330 Ω → strip DIN |
+| D2 (GPIO4) | button → GND |
+| A0 | photoresistor → 3.3 V, and 10 kΩ → GND |
+| 5V, G | +5 V and GND after the fuse |
 
 ## Credits
 
