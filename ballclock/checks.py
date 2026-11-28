@@ -195,6 +195,24 @@ def tray_problems(layout: Layout) -> list[str]:
             out.append(f"post at {p[0]:.1f},{p[1]:.1f} covers the strip")
         if tr.inside_dist(rim_in, p) < tr.POST_R:
             out.append(f"post at {p[0]:.1f},{p[1]:.1f} cuts the rim")
+    # wire notches: every wall the wires leave through has one, each over an
+    # existing tunnel, clear of the lid bosses and the box corners
+    bx0, by0, bx1, by1 = t.box
+    notches = t.wire_notches()
+    for name, sel in (("left", lambda n: n[2] == 90.0 and n[0] < (bx0 + bx1) / 2),
+                      ("right", lambda n: n[2] == 90.0 and n[0] > (bx0 + bx1) / 2),
+                      ("top", lambda n: n[2] == 0.0)):
+        if not any(sel(n) for n in notches):
+            out.append(f"box: no groove or channel under the {name} wall for a wire notch")
+    for x, y, ang, w in notches:
+        if clear_of_strip((x, y), 0.0) > 1e-6:
+            out.append(f"wire notch at {x:.1f},{y:.1f} is not over a groove or channel")
+        along = (x, bx0, bx1) if ang == 0.0 else (y, by0, by1)
+        if min(along[0] - along[1], along[2] - along[0]) - w / 2 < tr.BOX_WALL + 1.0:
+            out.append(f"wire notch at {x:.1f},{y:.1f} runs into a box corner")
+        for p in t.lid_bosses():
+            if math.dist(p, (x, y)) < tr.LID_BOSS_R + w / 2:
+                out.append(f"wire notch at {x:.1f},{y:.1f} cuts a lid boss")
     for p in t.lid_bosses():
         if clear_of_strip(p, tr.LID_BOSS_R) < 0.5:
             out.append(f"lid boss at {p[0]:.1f},{p[1]:.1f} covers the strip")

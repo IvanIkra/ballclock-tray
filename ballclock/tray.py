@@ -259,6 +259,29 @@ class Tray:
         b = ((g[3].x + GROOVE_W / 2 + x1 - BOX_WALL) / 2, y0 + 20.0)
         return [a, b]
 
+    def wire_notches(self) -> list[tuple[float, float, float, float]]:
+        """Wire notches at the foot of the box walls: (x, y, angle, width).
+        Each sits right above a groove or channel that already passes under
+        the wall, so the wall gets one opening there instead of two; angle 0
+        is a wall along x, 90 a wall along y."""
+        x0, y0, x1, y1 = self.box
+        out = []
+        # side walls (along y): the jumper channels that cross them
+        for xw in (x0 + BOX_WALL / 2, x1 - BOX_WALL / 2):
+            for c in self.channels():
+                (ax, ay), (bx, by) = c.a, c.b
+                if min(ax, bx) < xw < max(ax, bx):
+                    y = ay + (by - ay) * (xw - ax) / (bx - ax)
+                    cos = abs(bx - ax) / math.dist(c.a, c.b)
+                    if y0 < y < y1:
+                        out.append((xw, y, 90.0, max(NOTCH_W, CHANNEL_W / cos)))
+        # top wall (along x): the grooves that run under it
+        yw = y1 - BOX_WALL / 2
+        for g in self.grooves():
+            if x0 < g.x < x1 and g.y0 < yw < g.y1:
+                out.append((g.x, yw, 0.0, max(NOTCH_W, GROOVE_W)))
+        return out
+
     def box_holes(self) -> dict[str, tuple[float, float]]:
         """Holes through the bottom rim: name -> (x, z centre). Only the
         power jack: firmware updates go over Wi-Fi and the button is a touch

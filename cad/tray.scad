@@ -143,10 +143,10 @@ module box_cuts() {
     translate([x0 - eps, y0 - eps, -RIM_H - eps]) cube([x1 - x0 + 2 * eps, y1 - y0 + 2 * eps, LID_RECESS + LID_T + eps]);
     // inserts for the lid screws
     for (p = lid_bosses) translate([p[0], p[1], box_top - eps]) cylinder(d = INSERT_D, h = LID_INSERT_DEPTH);
-    // wire notches at the foot of the inner walls
-    for (n = [[x0 + BOX_WALL / 2, (y0 + y1) / 2, 90], [x1 - BOX_WALL / 2, (y0 + y1) / 2, 90],
-              [(x0 + x1) / 2, y1 - BOX_WALL / 2, 0]])
-        translate([n[0], n[1], -NOTCH_H / 2]) rotate(n[2]) cube([NOTCH_W, BOX_WALL + 2, NOTCH_H + eps], center = true);
+    // wire notches at the foot of the walls, right above the grooves and
+    // channels that pass under them
+    for (n = wire_notches)
+        translate([n[0], n[1], -NOTCH_H / 2]) rotate(n[2]) cube([n[3], BOX_WALL + 2, NOTCH_H + eps], center = true);
     // power jack through the bottom rim (y0 side)
     yi = y0 + BOX_WALL + 1;
     translate([jack_xz[0], yi, jack_xz[1]]) rotate([90, 0, 0]) cylinder(d = JACK_D, h = BIG);

@@ -139,6 +139,8 @@ def tray_scad_text(layout: Layout) -> str:
     lines.append(f"posts = {_vec(t.posts())};")
     lines.append(f"box = {_vec(t.box)};")
     lines.append(f"lid_bosses = {_vec(t.lid_bosses())};")
+    lines.append("// wire notches over the grooves and channels: [x, y, angle, width]")
+    lines.append(f"wire_notches = {_vec(t.wire_notches())};")
     h = t.box_holes()
     lines.append(f"jack_xz = {_vec(h['jack'])};")
     lines.append(f"touch_xz = {_vec(t.touch())};")
