@@ -155,9 +155,11 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   parts) and glue.
 - **Hanging**: two keyhole posts; the build prints their spacing.
 
-Measure the DC jack nut and body length and the heat-set inserts you bought
-and set `JACK_NUT_D`, `JACK_BODY_L`, `INSERT_D` in `ballclock/tray.py` before
-printing (`JACK_D` already fits the measured M11 thread).
+Measure the heat-set inserts you bought and set `INSERT_D` in
+`ballclock/tray.py` before printing. The `JACK_*` sizes there are measured on
+the jack in use (M11 thread, 12.4 mm flange, 26.7 mm overall); change them if
+yours differs. Mount the jack from the outside, flange on the rim, and turn
+the ground lug along the wall, not towards the lid.
 
 ### Threaded insert guide
 

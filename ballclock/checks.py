@@ -220,6 +220,8 @@ def tray_problems(layout: Layout) -> list[str]:
     # plate and the wall, the lid notch clear of the side wall and bosses
     if tr.RIM_H / 2 - tr.JACK_D / 2 < tr.MIN_WALL:
         out.append("jack: rim wall around the hole too thin")
+    if tr.JACK_FLANGE_D / 2 > tr.RIM_H / 2 - 0.5:
+        out.append("jack: flange sticks out past the rim")
     if tr.JACK_NUT_D / 2 > tr.RIM_H / 2 - 0.5:
         out.append("jack: nut does not fit between the plate and the wall")
     nx0, ny0, nx1, ny1 = t.jack_notch()

@@ -69,8 +69,10 @@ SENSOR_D = 5.0
 # of the bottom rim and its nut and body pass through a notch in the lid,
 # since the box is only 11 mm deep under the lid
 JACK_D = 11.2  # hole for the thread
-JACK_NUT_D = 14.0  # nut, across the corners if hex; measure yours
-JACK_BODY_L = 16.0  # body and solder tabs behind the wall; measure yours
+JACK_FLANGE_D = 12.4  # knurled front flange, outside on the rim (12.41 measured)
+JACK_NUT_D = 14.0  # hex nut and ground lug inside, across the corners
+# 26.7 mm overall, minus 2.6 of flange and 4.4 of rim and box wall
+JACK_BODY_L = 20.0  # nut, body and pin tab behind the wall
 JACK_GAP = 1.0  # clearance around the nut and body in the lid notch
 # touch button (TTP223 module, about 15 x 11 mm) behind a thinned spot of
 # the top rim; it senses a finger through the plastic

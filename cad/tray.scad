@@ -266,8 +266,8 @@ module box_lid() {
         // notch for the jack nut and body, open on the jack side
         translate([jack_notch[0], jack_notch[1] - 1, lid_z - eps])
             cube([jack_notch[2] - jack_notch[0], jack_notch[3] - jack_notch[1] + 1, LID_T + 2 * eps]);
-        // name on the outside, readable from the back
-        translate([(x0 + x1) / 2, (y0 + y1) / 2, lid_z - eps]) linear_extrude(0.6 + eps)
+        // name on the outside, readable from the back, beside the jack notch
+        translate([(jack_notch[2] + x1) / 2, (jack_notch[3] + y1) / 2, lid_z - eps]) linear_extrude(0.6 + eps)
             mirror([1, 0, 0]) text("BallClock", size = 7, halign = "center", valign = "center",
                                     font = "Liberation Sans:style=Bold");
     }
