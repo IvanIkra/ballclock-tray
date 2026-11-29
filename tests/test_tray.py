@@ -44,6 +44,13 @@ class TrayTest(unittest.TestCase):
         self.assertGreaterEqual(x1, jx + tr.JACK_NUT_D / 2)
         self.assertGreaterEqual(y1 - y0, tr.BOX_WALL + tr.JACK_BODY_L)
 
+    def test_lid_name_too_long_is_reported(self):
+        from unittest import mock
+        from ballclock import tray as tr
+        with mock.patch.object(tr, "LID_TEXT", "BALLCLOCKBALL"):
+            problems = tray_problems(Layout(Params(ball_d=40.0)))
+        self.assertTrue(any(p.startswith("lid name:") for p in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()

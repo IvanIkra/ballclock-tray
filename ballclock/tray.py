@@ -74,6 +74,22 @@ JACK_NUT_D = 14.0  # hex nut and ground lug inside, across the corners
 # 26.7 mm overall, minus 2.6 of flange and 4.4 of rim and box wall
 JACK_BODY_L = 20.0  # nut, body and pin tab behind the wall
 JACK_GAP = 1.0  # clearance around the nut and body in the lid notch
+# name on the lid in the 3x5 style of the clock digits (firmware font.h),
+# each pixel a round dot like the balls
+LID_TEXT = "BALLCLOCK"
+LID_DOT_PITCH = 1.4
+LID_DOT_D = 1.1
+LID_DOT_DEPTH = 0.6
+# letters for the name, same format as font.h: one byte per column, bit 0 is
+# the top row
+LID_GLYPHS = {
+    "A": (0x1F, 0x05, 0x1F),
+    "B": (0x1F, 0x15, 0x0A),
+    "C": (0x1F, 0x11, 0x11),
+    "K": (0x1F, 0x04, 0x1B),
+    "L": (0x1F, 0x10, 0x10),
+    "O": (0x1F, 0x11, 0x1F),
+}
 # touch button (TTP223 module, about 15 x 11 mm) behind a thinned spot of
 # the top rim; it senses a finger through the plastic
 TOUCH_W = 17.0  # pocket along the rim
@@ -305,6 +321,24 @@ class Tray:
         y0 = self.box[1]
         r = JACK_NUT_D / 2 + JACK_GAP
         return (jx - r, y0, jx + r, y0 + BOX_WALL + JACK_BODY_L + JACK_GAP)
+
+    def lid_text_dots(self) -> list[tuple[float, float]]:
+        """Dots of the lid name (x, y), centred beside the jack notch and
+        mirrored, since the lid is read from the back."""
+        _, _, x1, y1 = self.box
+        nx1, ny1 = self.jack_notch()[2], self.jack_notch()[3]
+        cx, cy = (nx1 + x1) / 2, (ny1 + y1) / 2
+        cols = 4 * len(LID_TEXT) - 1
+        out = []
+        for i, ch in enumerate(LID_TEXT):
+            for j, bits in enumerate(LID_GLYPHS[ch]):
+                col = 4 * i + j
+                for row in range(5):
+                    if bits >> row & 1:
+                        u = (col - (cols - 1) / 2) * LID_DOT_PITCH
+                        v = (2 - row) * LID_DOT_PITCH
+                        out.append((cx - u, cy + v))
+        return out
 
     def arrows(self) -> list[tuple[float, float, int]]:
         """Strip direction marks on the groove roof, under the tape:
