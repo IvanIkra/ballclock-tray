@@ -41,8 +41,8 @@ class LayoutTest(unittest.TestCase):
 
     def test_offsets(self):
         balls = Layout().balls
-        self.assertLessEqual(max(b.offset_len for b in balls), 10.85)
-        self.assertLessEqual(max(abs(b.offset[1]) for b in balls), 4.25)
+        self.assertLessEqual(max(b.offset_len for b in balls), 11.0)
+        self.assertLessEqual(max(abs(b.offset[1]) for b in balls), 4.5)
 
     def test_no_problems(self):
         for socket in "ABC":
@@ -56,10 +56,10 @@ class LayoutTest(unittest.TestCase):
         left, right = Layout(), Layout(Params(data_in="right"))
         self.assertEqual(left.xy_table(), [row[::-1] for row in right.xy_table()])
 
-    def test_ledmap(self):
-        m = Layout().ledmap()
-        self.assertEqual((m["width"], m["height"]), (39, 7))
-        self.assertEqual(sorted(v for v in m["map"] if v >= 0), list(range(128)))
+    def test_xy_table_covers_every_led(self):
+        t = Layout().xy_table()
+        self.assertEqual((len(t[0]), len(t)), (39, 7))
+        self.assertEqual(sorted(v for row in t for v in row if v), list(range(1, 129)))
 
     def test_outline_contains_balls(self):
         layout = Layout()

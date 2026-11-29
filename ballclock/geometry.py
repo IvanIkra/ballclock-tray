@@ -1,8 +1,7 @@
 """Single source of truth for the BallClock layout.
 
 Everything the CAD model and the firmware need comes from here: ball centres,
-the hexagonal outline, LED positions, strip order, groove lines and the WLED
-ledmap.
+the hexagonal outline, LED positions, strip order, and groove lines.
 
 The strip layout is a port of ``N()`` from ``BallClockGen.html`` in
 AlexGyver/BallClock (MIT). The generator draws the back of the clock with
@@ -27,7 +26,7 @@ MARGIN = 5.0  # the generator keeps a 5 mm margin around the outline
 
 @dataclass(frozen=True)
 class Params:
-    ball_d: float = 39.9  # measured ball diameter, mm
+    ball_d: float = 40.0  # measured ball diameter (39.6-40.0 measured), mm
     led_pitch: float = 33.15  # measured LED pitch (over 10 LEDs / 10), mm
     balls_w: int = 20  # balls in the middle row
     balls_h: int = 3  # rows above (and below) the middle row
@@ -232,11 +231,6 @@ class Layout:
             for y in range(s)
         ]
 
-    def ledmap(self) -> dict:
-        """WLED ledmap: virtual grid_w x grid_h, row-major from the top."""
-        flat = [v - 1 for row in self.xy_table() for v in row]
-        return {"n": "BallClock", "width": self.grid_w, "height": self.grid_h, "map": flat}
-
 
 def offset_convex(pts: list[tuple[float, float]], dist: float) -> list[tuple[float, float]]:
     """Offset a CCW convex polygon outwards by ``dist`` (negative = inwards)."""
@@ -254,16 +248,4 @@ def offset_convex(pts: list[tuple[float, float]], dist: float) -> list[tuple[flo
         cross = r[0] * s[1] - r[1] * s[0]
         t = ((q[0] - p[0]) * s[1] - (q[1] - p[1]) * s[0]) / cross
         out.append((p[0] + t * r[0], p[1] + t * r[1]))
-    return out
-
-
-def jumper_lengths(layout: Layout) -> list[float]:
-    """Strip length between the last LED of a column and the first of the
-    next one, along the groove path (vertical run + horizontal run)."""
-    out = []
-    balls = layout.balls
-    cols = layout.columns
-    for a, b in zip(cols, cols[1:]):
-        la, lb = balls[a.leds[-1]], balls[b.leds[0]]
-        out.append(abs(lb.led_x - la.led_x) + abs(lb.led_y - la.led_y))
     return out

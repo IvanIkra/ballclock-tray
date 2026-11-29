@@ -2,13 +2,13 @@ OPENSCAD ?= openscad
 PYTHON ?= python3
 BUILD := build
 STAGE1 := test jig_hole jig_cut
-# measured values (ball: ~39.6-40.0 measured, 40.0 chosen for margin); override: make BALL_D=40.1 LED_PITCH=33.2
+# measured values, the same as the Params defaults; override: make BALL_D=40.1 LED_PITCH=33.2
 BALL_D ?= 40.0
 LED_PITCH ?= 33.15
 SOCKET ?= A
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 stage2 previews data firmware-data firmware sim check overlap test clean
+.PHONY: all stage1 stage2 previews data firmware-data firmware sim docs check overlap test lint clean
 
 all: stage1 stage2 check
 
@@ -20,6 +20,12 @@ firmware-data:
 
 firmware: firmware-data
 	cd firmware/clock && pio run
+
+DOCS := wiring strip box_layout
+
+# drawings in docs/ (committed; a test checks they match the defaults)
+docs:
+	@for d in $(DOCS); do echo "  SVG docs/$$d.svg"; $(PYTHON) -m docs.$$d --ball-d $(BALL_D) --led-pitch $(LED_PITCH) docs/$$d.svg || exit 1; done
 
 SIM_SRC := firmware/clock/sim/sim.cpp $(addprefix firmware/clock/src/,fx.cpp grid.cpp backgrounds.cpp face.cpp)
 
@@ -60,6 +66,9 @@ check: overlap
 
 test:
 	$(PYTHON) -m unittest discover -s tests -v
+
+lint:
+	ruff check .
 
 clean:
 	rm -rf $(BUILD)

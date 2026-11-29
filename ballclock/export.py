@@ -1,8 +1,7 @@
-"""Export layout data for OpenSCAD and WLED."""
+"""Export layout data for OpenSCAD and the firmware."""
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 from .geometry import Layout, Params
@@ -29,7 +28,7 @@ TRAY = {
 
 # Strip column used for the mock-up: a full column from the middle of the
 # clock, LEDs 4..6 of 0..6: neighbouring balls with vertical offsets of
-# 1.4, 2.8 and 4.2 mm, so the worst case (10.8 mm off centre) is included.
+# about 1.5, 3 and 4.5 mm, so the worst case (11 mm off centre) is included.
 TEST_COLUMN = 10
 TEST_LEDS = (4, 5, 6)
 TEST_VARIANTS = ("A", "B", "C")
@@ -102,7 +101,6 @@ def write_all(out: Path, p: Params | None = None) -> Layout:
     out.mkdir(parents=True, exist_ok=True)
     (out / "layout.scad").write_text(scad_text(layout))
     (out / "tray.scad").write_text(tray_scad_text(layout))
-    (out / "ledmap.json").write_text(json.dumps(layout.ledmap(), separators=(",", ":")) + "\n")
     return layout
 
 
@@ -149,7 +147,7 @@ def tray_scad_text(layout: Layout) -> str:
     lines.append(f"sensor_xz = {_vec(t.sensor())};")
     lines.append("// strip direction marks: [x, y, +1 up / -1 down]")
     lines.append(f"arrows = {_vec(t.arrows())};")
-    fi, fo = t.frame_rings()
+    fi, _ = t.frame_rings()
     lines.append(f"frame_inner = {_vec(fi)};")
     lines.append(f"frame_cuts = {_vec(t.frame_cuts())};")
     lines.append(f"frame_pins = {_vec(t.frame_pins())};")

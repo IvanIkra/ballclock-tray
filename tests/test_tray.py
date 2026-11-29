@@ -30,6 +30,7 @@ class TrayTest(unittest.TestCase):
 
     def test_jack_nut_too_big_is_reported(self):
         from unittest import mock
+
         from ballclock import tray as tr
         with mock.patch.object(tr, "JACK_NUT_D", 17.0):
             problems = tray_problems(Layout(Params(ball_d=40.0)))
@@ -46,6 +47,7 @@ class TrayTest(unittest.TestCase):
 
     def test_lid_name_too_long_is_reported(self):
         from unittest import mock
+
         from ballclock import tray as tr
         with mock.patch.object(tr, "LID_TEXT", "BALLCLOCKBALL"):
             problems = tray_problems(Layout(Params(ball_d=40.0)))

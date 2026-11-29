@@ -53,7 +53,7 @@ def mesh_report(path: Path) -> tuple[bool, tuple[float, float, float]]:
                 lo[k] = min(lo[k], v[k])
                 hi[k] = max(hi[k], v[k])
     closed = all(c == 1 and edges.get((b, a)) == 1 for (a, b), c in edges.items())
-    return closed, tuple(h - l for h, l in zip(hi, lo))
+    return closed, tuple(a - b for a, b in zip(hi, lo))
 
 
 def layout_problems(layout: Layout) -> list[str]:

@@ -8,6 +8,7 @@ so everything on the back grows upwards and needs no supports.
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -205,6 +206,14 @@ class Tray:
             )
         return out
 
+    def jumper_wires(self) -> list[float]:
+        """Wire length of each jumper, pad to pad along its channel, mm."""
+        pads = self._pads()
+        return [
+            abs(pads[i][1] - c.a[1]) + math.dist(c.a, c.b) + abs(c.b[1] - pads[i + 1][0])
+            for i, c in enumerate(self.channels())
+        ]
+
     def grooves(self) -> list[Groove]:
         cols = self.layout.columns
         pads = self._pads()
@@ -246,7 +255,7 @@ class Tray:
                 x = self._gx_x(g - 1 if even else g - 2)
                 y = L.grid_to_xy(0, gy)[1]
                 pts += [(x, y - e), (x, y + e)]
-            line = [(pts[0][0], -50.0)] + pts + [(pts[-1][0], L.height + 50.0)]
+            line = [(pts[0][0], -50.0), *pts, (pts[-1][0], L.height + 50.0)]
             # Screws and dowels sit on cell corners: the point between three
             # sockets with the most plastic around it. Screws next to the
             # top and bottom rows, dowels at the middle row.
@@ -275,7 +284,7 @@ class Tray:
         return (x0, y0, x0 + 82.0, 56.0)
 
     def lid_bosses(self) -> list[tuple[float, float]]:
-        x0, y0, x1, y1 = self.box
+        _, y0, x1, y1 = self.box
         g = self.grooves()
         # one boss in the gap between grooves 2 and 3, one between 3 and the
         # right wall
@@ -310,7 +319,7 @@ class Tray:
         """Holes through the bottom rim: name -> (x, z centre). Only the
         power jack: firmware updates go over Wi-Fi and the button is a touch
         pad in the top rim."""
-        x0, _, x1, _ = self.box
+        x0, _, _, _ = self.box
         return {
             "jack": (x0 + 16.0, -RIM_H / 2),
         }
@@ -348,7 +357,7 @@ class Tray:
         for g, col in zip(self.grooves(), self.layout.columns):
             ys = [self.layout.balls[i].led_y for i in col.leds]
             s = 1 if col.upward else -1
-            mids = [(a + b) / 2 for a, b in zip(ys, ys[1:])]
+            mids = [(a + b) / 2 for a, b in itertools.pairwise(ys)]
             if not mids:
                 mids = [ys[0] - s * (WIN / 2 + 1.5 + ARROW_L / 2)]
             picks = sorted({len(mids) // 3, (2 * len(mids)) // 3}) if len(mids) > 2 else [0]
