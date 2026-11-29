@@ -108,6 +108,8 @@
 <rect x="1185" y="340" width="30" height="24" rx="3" fill="#fff" stroke="#999"/>
 <text x="1200" y="280" font-size="15" text-anchor="middle" fill="#c2410c" font-weight="bold" dominant-baseline="central">LED strip</text>
 <text x="1200" y="400" font-size="12" text-anchor="middle" fill="#c2410c" font-weight="normal" dominant-baseline="central">WS2812</text>
+<text x="1140" y="268" font-size="12" text-anchor="end" fill="#555" font-weight="normal" dominant-baseline="central">+5 V and GND reach the strip</text>
+<text x="1140" y="285" font-size="12" text-anchor="end" fill="#555" font-weight="normal" dominant-baseline="central">through two buses on the back</text>
 <text x="1158" y="380" font-size="12" text-anchor="start" fill="#2b9348" font-weight="bold" dominant-baseline="central">DIN</text>
 <text x="1206" y="262" font-size="11" text-anchor="start" fill="#d62828" font-weight="normal" dominant-baseline="central">+5V</text>
 <text x="1206" y="418" font-size="11" text-anchor="start" fill="#222222" font-weight="normal" dominant-baseline="central">GND</text>

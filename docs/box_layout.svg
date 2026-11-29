@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1440" viewBox="0 0 1400 1440" font-family="Helvetica, Arial, sans-serif">
+<rect width="1400" height="1440" fill="#fff"/>
+<text x="40.0" y="30.0" font-size="18" text-anchor="start" fill="#222" font-weight="bold" dominant-baseline="central">The back of the clock (lying face down), about 1:0.7</text>
+<polygon points="1283.3,256.5 1179.8,435.7 220.8,435.7 117.2,256.5 220.8,77.2 1179.8,77.2" fill="#f4f4f2" stroke="#888" stroke-width="2"/>
+<line x1="1264.4" y1="230.2" x2="1264.4" y2="282.0" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="1206.5" y1="134.1" x2="1206.5" y2="378.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="1148.7" y1="86.1" x2="1148.7" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="1090.8" y1="86.1" x2="1090.8" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="1033.0" y1="86.1" x2="1033.0" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="975.1" y1="86.1" x2="975.1" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="917.3" y1="86.1" x2="917.3" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="859.4" y1="86.1" x2="859.4" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="801.6" y1="86.1" x2="801.6" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="743.7" y1="86.1" x2="743.7" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="685.9" y1="86.1" x2="685.9" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="628.0" y1="86.1" x2="628.0" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="570.1" y1="86.1" x2="570.1" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="512.3" y1="86.1" x2="512.3" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="454.4" y1="86.1" x2="454.4" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="396.6" y1="86.1" x2="396.6" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="338.7" y1="86.1" x2="338.7" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="280.9" y1="86.1" x2="280.9" y2="426.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="223.0" y1="134.1" x2="223.0" y2="378.8" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<line x1="165.2" y1="182.2" x2="165.2" y2="330.0" stroke="#e8c9a6" stroke-width="9" stroke-linecap="round"/>
+<rect x="1049.9" y="361.7" width="118.9" height="77.7" fill="#dbe7f3" stroke="#1d4f7a" stroke-width="2.5"/>
+<text x="1109.3" y="461.5" font-size="14" text-anchor="middle" fill="#1d4f7a" font-weight="bold" dominant-baseline="central">box (enlarged below)</text>
+<circle cx="1125.4" cy="70.0" r="8" fill="#ffe066" stroke="#8a6d1d" stroke-width="2"/>
+<rect x="1069.9" y="64.0" width="24" height="12" rx="3" fill="#c92a2a"/>
+<text x="1139.4" y="50.0" font-size="13" text-anchor="start" fill="#555" font-weight="normal" dominant-baseline="central">photoresistor</text>
+<text x="1067.9" y="50.0" font-size="13" text-anchor="end" fill="#555" font-weight="normal" dominant-baseline="central">TTP223</text>
+<circle cx="1264.4" cy="282.0" r="7" fill="#2b9348"/>
+<text x="1254.4" y="260.0" font-size="13" text-anchor="end" fill="#2b9348" font-weight="bold" dominant-baseline="central">strip start (DIN)</text>
+<line x1="131.2" y1="280.5" x2="1269.4" y2="280.5" stroke="#d62828" stroke-width="3"/>
+<circle cx="1264.4" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="1206.5" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="1148.7" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="1090.8" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="1033.0" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="975.1" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="917.3" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="859.4" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="801.6" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="743.7" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="685.9" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="628.0" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="570.1" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="512.3" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="454.4" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="396.6" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="338.7" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="280.9" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="223.0" cy="280.5" r="4" fill="#d62828"/>
+<circle cx="165.2" cy="280.5" r="4" fill="#d62828"/>
+<text x="168.0" y="266.5" font-size="13" text-anchor="start" fill="#d62828" font-weight="bold" dominant-baseline="central">+5 V bus, 112 mm</text>
+<line x1="131.2" y1="232.4" x2="1269.4" y2="232.4" stroke="#222222" stroke-width="3"/>
+<circle cx="1264.4" cy="232.4" r="4" fill="#222222"/>
+<circle cx="1206.5" cy="232.4" r="4" fill="#222222"/>
+<circle cx="1148.7" cy="232.4" r="4" fill="#222222"/>
+<circle cx="1090.8" cy="232.4" r="4" fill="#222222"/>
+<circle cx="1033.0" cy="232.4" r="4" fill="#222222"/>
+<circle cx="975.1" cy="232.4" r="4" fill="#222222"/>
+<circle cx="917.3" cy="232.4" r="4" fill="#222222"/>
+<circle cx="859.4" cy="232.4" r="4" fill="#222222"/>
+<circle cx="801.6" cy="232.4" r="4" fill="#222222"/>
+<circle cx="743.7" cy="232.4" r="4" fill="#222222"/>
+<circle cx="685.9" cy="232.4" r="4" fill="#222222"/>
+<circle cx="628.0" cy="232.4" r="4" fill="#222222"/>
+<circle cx="570.1" cy="232.4" r="4" fill="#222222"/>
+<circle cx="512.3" cy="232.4" r="4" fill="#222222"/>
+<circle cx="454.4" cy="232.4" r="4" fill="#222222"/>
+<circle cx="396.6" cy="232.4" r="4" fill="#222222"/>
+<circle cx="338.7" cy="232.4" r="4" fill="#222222"/>
+<circle cx="280.9" cy="232.4" r="4" fill="#222222"/>
+<circle cx="223.0" cy="232.4" r="4" fill="#222222"/>
+<circle cx="165.2" cy="232.4" r="4" fill="#222222"/>
+<text x="168.0" y="218.4" font-size="13" text-anchor="start" fill="#222222" font-weight="bold" dominant-baseline="central">GND bus, 145 mm</text>
+<path d="M1148.6 361.7 L1148.6 305.2 L1264.4 305.2 L1264.4 282.0" fill="none" stroke="#2b9348" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<path d="M1095.8 361.7 L1095.8 84.0 L1125.4 84.0 L1125.4 78.0" fill="none" stroke="#1971c2" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<path d="M1090.8 361.7 L1090.8 84.0 L1081.9 84.0 L1081.9 76.0" fill="none" stroke="#7b2cbf" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<path d="M1051.5 426.8 L1043.8 426.8 L1043.8 280.5" fill="none" stroke="#d62828" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<path d="M1051.5 429.8 L1047.4 429.8 L1047.4 232.4" fill="none" stroke="#222222" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<text x="1035.8" y="341.4" font-size="13" text-anchor="end" fill="#d62828" font-weight="bold" dominant-baseline="central">feed 0.5 mm²</text>
+<text x="70.0" y="502.9" font-size="14" text-anchor="start" fill="#444" font-weight="normal" dominant-baseline="central">Seen from the back, so mirrored: the box is at the lower right, the strip starts on the right. Dots: solder points.</text>
+<text x="40.0" y="565.0" font-size="18" text-anchor="start" fill="#222" font-weight="bold" dominant-baseline="central">Inside the box, lid off, 11:1 (grid 5 mm)</text>
+<rect x="300.0" y="640.0" width="902.0" height="589.6" fill="#9aa5b1"/>
+<rect x="322.0" y="662.0" width="858.0" height="545.6" fill="#fbfbf9"/>
+<line x1="366.0" y1="1207.6" x2="366.0" y2="662.0" stroke="#eee"/>
+<line x1="421.0" y1="1207.6" x2="421.0" y2="662.0" stroke="#eee"/>
+<line x1="476.0" y1="1207.6" x2="476.0" y2="662.0" stroke="#eee"/>
+<line x1="531.0" y1="1207.6" x2="531.0" y2="662.0" stroke="#eee"/>
+<line x1="586.0" y1="1207.6" x2="586.0" y2="662.0" stroke="#eee"/>
+<line x1="641.0" y1="1207.6" x2="641.0" y2="662.0" stroke="#eee"/>
+<line x1="696.0" y1="1207.6" x2="696.0" y2="662.0" stroke="#eee"/>
+<line x1="751.0" y1="1207.6" x2="751.0" y2="662.0" stroke="#eee"/>
+<line x1="806.0" y1="1207.6" x2="806.0" y2="662.0" stroke="#eee"/>
+<line x1="861.0" y1="1207.6" x2="861.0" y2="662.0" stroke="#eee"/>
+<line x1="916.0" y1="1207.6" x2="916.0" y2="662.0" stroke="#eee"/>
+<line x1="971.0" y1="1207.6" x2="971.0" y2="662.0" stroke="#eee"/>
+<line x1="1026.0" y1="1207.6" x2="1026.0" y2="662.0" stroke="#eee"/>
+<line x1="1081.0" y1="1207.6" x2="1081.0" y2="662.0" stroke="#eee"/>
+<line x1="1136.0" y1="1207.6" x2="1136.0" y2="662.0" stroke="#eee"/>
+<line x1="322.0" y1="1201.0" x2="1180.0" y2="1201.0" stroke="#eee"/>
+<line x1="322.0" y1="1146.0" x2="1180.0" y2="1146.0" stroke="#eee"/>
+<line x1="322.0" y1="1091.0" x2="1180.0" y2="1091.0" stroke="#eee"/>
+<line x1="322.0" y1="1036.0" x2="1180.0" y2="1036.0" stroke="#eee"/>
+<line x1="322.0" y1="981.0" x2="1180.0" y2="981.0" stroke="#eee"/>
+<line x1="322.0" y1="926.0" x2="1180.0" y2="926.0" stroke="#eee"/>
+<line x1="322.0" y1="871.0" x2="1180.0" y2="871.0" stroke="#eee"/>
+<line x1="322.0" y1="816.0" x2="1180.0" y2="816.0" stroke="#eee"/>
+<line x1="322.0" y1="761.0" x2="1180.0" y2="761.0" stroke="#eee"/>
+<line x1="322.0" y1="706.0" x2="1180.0" y2="706.0" stroke="#eee"/>
+<rect x="551.9" y="662.0" width="116.6" height="545.6" fill="#f6e3cf" stroke="#e0b98f" stroke-dasharray="6 4"/>
+<rect x="990.8" y="662.0" width="116.6" height="545.6" fill="#f6e3cf" stroke="#e0b98f" stroke-dasharray="6 4"/>
+<text x="610.2" y="1190.0" font-size="12" text-anchor="middle" fill="#b07a45" font-weight="normal" dominant-baseline="central">strip</text>
+<rect x="551.9" y="640.0" width="116.6" height="22.0" fill="#fbfbf9"/>
+<rect x="990.8" y="640.0" width="116.6" height="22.0" fill="#fbfbf9"/>
+<rect x="300.0" y="1089.9" width="22.0" height="88.0" fill="#fbfbf9"/>
+<rect x="1180.0" y="971.1" width="22.0" height="88.0" fill="#fbfbf9"/>
+<circle cx="830.2" cy="717.0" r="44.0" fill="#c8cdd2" stroke="#8a939c" stroke-width="1.5"/>
+<circle cx="830.2" cy="717.0" r="20.9" fill="#8a939c"/>
+<circle cx="437.5" cy="1009.6" r="44.0" fill="#c8cdd2" stroke="#8a939c" stroke-width="1.5"/>
+<circle cx="437.5" cy="1009.6" r="20.9" fill="#8a939c"/>
+<text x="437.5" y="1067.6" font-size="12" text-anchor="middle" fill="#666" font-weight="normal" dominant-baseline="central">lid boss</text>
+<rect x="949.0" y="1174.6" width="154.0" height="33.0" fill="#888" stroke="#555"/>
+<rect x="971.0" y="1036.0" width="110.0" height="138.6" fill="#444" rx="4"/>
+<rect x="984.2" y="1008.5" width="17.6" height="27.5" fill="#bbb" stroke="#555"/>
+<rect x="1050.2" y="1008.5" width="17.6" height="27.5" fill="#bbb" stroke="#555"/>
+<text x="1026.0" y="1097.5" font-size="13" text-anchor="middle" fill="#fff" font-weight="bold" dominant-baseline="central">jack</text>
+<text x="1026.0" y="1117.5" font-size="12" text-anchor="middle" fill="#ddd" font-weight="normal" dominant-baseline="central">DC 5.5</text>
+<text x="985.9" y="994.2" font-size="16" text-anchor="end" fill="#222222" font-weight="bold" dominant-baseline="central">−</text>
+<rect x="1097.5" y="915.0" width="55.0" height="82.5" fill="#f4d35e" stroke="#9c7c00" rx="6"/>
+<text x="1161.0" y="956.8" font-size="12" text-anchor="start" fill="#7a5c00" font-weight="bold" dominant-baseline="central">MF-R300</text>
+<rect x="487.0" y="725.8" width="281.6" height="376.2" fill="#1d4f7a" rx="6"/>
+<rect x="520.0" y="739.0" width="215.6" height="165.0" fill="#cfd8dc" stroke="#90a4ae"/>
+<text x="627.8" y="811.5" font-size="13" text-anchor="middle" fill="#37474f" font-weight="bold" dominant-baseline="central">ESP-12</text>
+<text x="627.8" y="833.5" font-size="11" text-anchor="middle" fill="#37474f" font-weight="normal" dominant-baseline="central">antenna up</text>
+<rect x="564.0" y="1074.5" width="127.6" height="27.5" fill="#aaa"/>
+<circle cx="504.6" cy="816.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="816.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="504.6" cy="844.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="514.6" y="844.0" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">A0</text>
+<circle cx="751.0" cy="844.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="741.0" y="844.0" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">RX</text>
+<circle cx="504.6" cy="872.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="872.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="504.6" cy="899.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="899.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="741.0" y="899.9" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">D2</text>
+<circle cx="504.6" cy="927.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="927.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="504.6" cy="955.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="955.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="504.6" cy="983.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="751.0" cy="983.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="741.0" y="983.8" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">G</text>
+<circle cx="504.6" cy="1011.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="514.6" y="1011.7" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">3V3</text>
+<circle cx="751.0" cy="1011.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="741.0" y="1011.7" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">5V</text>
+<text x="627.8" y="981.0" font-size="14" text-anchor="middle" fill="#fff" font-weight="bold" dominant-baseline="central">D1 mini</text>
+<rect x="995.2" y="673.0" width="61.6" height="209.0" fill="#2d2d2d" rx="1"/>
+<path d="M1012.0 673.0 A14 14 0 0 0 1040.0 673.0" fill="#fbfbf9"/>
+<rect x="974.3" y="689.3" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="689.3" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="717.2" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="717.2" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="745.2" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="745.2" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="773.1" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="773.1" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="801.0" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="801.0" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="829.0" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="829.0" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="974.3" y="856.9" width="19.8" height="8.8" fill="#bbb"/>
+<rect x="1057.9" y="856.9" width="19.8" height="8.8" fill="#bbb"/>
+<text x="1026.0" y="777.5" font-size="12" fill="#fff" font-weight="bold" text-anchor="middle" dominant-baseline="central" transform="rotate(-90 1026.0 777.5)">74AHCT125</text>
+<text x="1002.2" y="693.7" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">1</text>
+<rect x="806.0" y="959.0" width="88.0" height="132.0" fill="#264653" rx="6"/>
+<rect x="876.4" y="959.0" width="17.6" height="132.0" fill="#8ab"/>
+<text x="844.0" y="1025.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="bold" dominant-baseline="central">1000</text>
+<text x="822.5" y="941.4" font-size="15" text-anchor="middle" fill="#d62828" font-weight="bold" dominant-baseline="central">+</text>
+<rect x="350.6" y="849.0" width="30.8" height="88.0" fill="#f1e3c6" stroke="#8a6d1d" rx="3"/>
+<text x="396.8" y="945.8" font-size="12" text-anchor="start" fill="#555" font-weight="normal" dominant-baseline="central">10k</text>
+<rect x="933.6" y="673.0" width="30.8" height="66.0" fill="#f1e3c6" stroke="#8a6d1d" rx="3"/>
+<text x="922.6" y="706.0" font-size="12" text-anchor="end" fill="#555" font-weight="normal" dominant-baseline="central">330</text>
+<path d="M993.0 1008.5 L951.2 1008.5 L951.2 1168.0 L311.0 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M993.0 1008.5 L951.2 1008.5 L951.2 1168.0 L311.0 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="951.2" cy="1008.5" r="5" fill="#222222"/>
+<path d="M878.6 1091.0 L878.6 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M878.6 1091.0 L878.6 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="878.6" cy="1168.0" r="5" fill="#222222"/>
+<path d="M984.2 693.7 L971.0 693.7 L971.0 861.3" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M984.2 693.7 L971.0 693.7 L971.0 861.3" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="971.0" cy="777.5" r="5" fill="#222222"/>
+<circle cx="971.0" cy="805.4" r="5" fill="#222222"/>
+<circle cx="971.0" cy="861.3" r="5" fill="#222222"/>
+<path d="M971.0 861.3 L951.2 861.3 L951.2 1008.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M971.0 861.3 L951.2 861.3 L951.2 1008.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M751.0 983.8 L795.0 983.8 L795.0 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M751.0 983.8 L795.0 983.8 L795.0 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="795.0" cy="1168.0" r="5" fill="#222222"/>
+<path d="M366.0 937.0 L366.0 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M366.0 937.0 L366.0 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="366.0" cy="1168.0" r="5" fill="#222222"/>
+<path d="M1059.0 1008.5 L1125.0 1008.5 L1125.0 997.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M1059.0 1008.5 L1125.0 1008.5 L1125.0 997.5" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1125.0 915.0 L1125.0 898.5 L1163.5 898.5 L1163.5 693.7 L1067.8 693.7" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M1125.0 915.0 L1125.0 898.5 L1163.5 898.5 L1163.5 693.7 L1067.8 693.7" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1067.8 693.7 L1081.0 693.7 L1081.0 833.4" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M1067.8 693.7 L1081.0 693.7 L1081.0 833.4" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1081.0" cy="721.6" r="5" fill="#d62828"/>
+<circle cx="1081.0" cy="749.6" r="5" fill="#d62828"/>
+<circle cx="1081.0" cy="805.4" r="5" fill="#d62828"/>
+<circle cx="1081.0" cy="833.4" r="5" fill="#d62828"/>
+<path d="M1125.0 898.5 L779.6 898.5 L779.6 1124.0 L311.0 1124.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M1125.0 898.5 L779.6 898.5 L779.6 1124.0 L311.0 1124.0" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1125.0" cy="898.5" r="5" fill="#d62828"/>
+<path d="M751.0 1011.7 L779.6 1011.7" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M751.0 1011.7 L779.6 1011.7" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="779.6" cy="1011.7" r="5" fill="#d62828"/>
+<path d="M822.5 1091.0 L822.5 1124.0 L779.6 1124.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M822.5 1091.0 L822.5 1124.0 L779.6 1124.0" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="779.6" cy="1124.0" r="5" fill="#d62828"/>
+<path d="M751.0 844.0 L872.0 844.0 L872.0 721.6 L984.2 721.6" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M751.0 844.0 L872.0 844.0 L872.0 721.6 L984.2 721.6" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M984.2 749.6 L949.0 749.6 L949.0 739.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M984.2 749.6 L949.0 749.6 L949.0 739.0" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M949.0 673.0 L949.0 662.0 L1037.0 662.0 L1037.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M949.0 673.0 L949.0 662.0 L1037.0 662.0 L1037.0 634.5" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M504.6 844.0 L388.0 844.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M504.6 844.0 L388.0 844.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="388.0" cy="844.0" r="5" fill="#1971c2"/>
+<path d="M388.0 844.0 L388.0 684.0 L569.5 684.0 L569.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M388.0 844.0 L388.0 684.0 L569.5 684.0 L569.5 634.5" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M504.6 1011.7 L470.5 1011.7 L470.5 959.0 L481.5 959.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M504.6 1011.7 L470.5 1011.7 L470.5 959.0 L481.5 959.0" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M481.5 959.0 L481.5 673.0 L597.0 673.0 L597.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M481.5 959.0 L481.5 673.0 L597.0 673.0 L597.0 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M751.0 899.9 L782.9 899.4 L782.9 689.5 L652.0 689.5 L652.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M751.0 899.9 L782.9 899.4 L782.9 689.5 L652.0 689.5 L652.0 634.5" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M333.0 1168.0 L333.0 678.5 L542.0 678.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M333.0 1168.0 L333.0 678.5 L542.0 678.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M542.0 678.5 L542.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M542.0 678.5 L542.0 634.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="333.0" cy="1168.0" r="5" fill="#222222"/>
+<path d="M481.5 673.0 L624.5 673.0 L624.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M481.5 673.0 L624.5 673.0 L624.5 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="481.5" cy="959.0" r="5" fill="#e67700"/>
+<text x="297.0" y="1146.0" font-size="13" text-anchor="end" fill="#d62828" font-weight="bold" dominant-baseline="central">to the buses: +5 V, GND</text>
+<text x="608.0" y="603.5" font-size="13" text-anchor="middle" fill="#1971c2" font-weight="bold" dominant-baseline="central">to the sensors: photoresistor (3V3, A0), TTP223 (OUT, 3V3, GND)</text>
+<text x="1037.0" y="603.5" font-size="13" text-anchor="start" fill="#2b9348" font-weight="bold" dominant-baseline="central">DIN to the strip start</text>
+<text x="40.0" y="1279.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">Two grooves with the strip run under the box floor: lay the parts on top and tape the bottom of the D1 mini.</text>
+<text x="40.0" y="1301.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">11 mm under the lid: no pin headers on the D1 mini, solder the wires into its holes; lay the capacitor and the</text>
+<text x="40.0" y="1323.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">fuse on their side. Flash the D1 mini before mounting it: its USB faces a wall, later updates go over Wi-Fi.</text>
+<text x="40.0" y="1345.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">The photoresistor and the TTP223 sit in the top rim, about 20 cm away; the 10k resistor stays in the box.</text>
+<text x="40.0" y="1367.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">Spare 74AHCT125 pins as in docs/wiring.svg: left row 1-4-5-7 to GND, right row 14-13-12-10-9 to +5 V.</text>
+</svg>

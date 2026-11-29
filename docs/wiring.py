@@ -108,6 +108,8 @@ for y in (300, 340):
     add(f'<rect x="1185" y="{y}" width="30" height="24" rx="3" fill="#fff" stroke="#999"/>')
 text(1200, 280, "LED strip", 15, "middle", "#c2410c", "bold")
 text(1200, 400, "WS2812", 12, "middle", "#c2410c")
+text(1140, 268, "+5 V and GND reach the strip", 12, "end", "#555")
+text(1140, 285, "through two buses on the back", 12, "end", "#555")
 text(1158, 380, "DIN", 12, "start", GRN, "bold")
 text(1206, 262, "+5V", 11, "start", RED)
 text(1206, 418, "GND", 11, "start", BLK)

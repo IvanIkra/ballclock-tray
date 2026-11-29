@@ -196,8 +196,22 @@ not cover the strip.
    serpentine from the box.
 4. Solder the jumpers (+5 V, data, GND) in the channels; lengths are printed by
    `make data`.
-5. Run 0.5 mm² power wires from the box to the far end of the strip.
-6. Wire the box, test, then glue the balls with a drop of hot glue each.
+5. Feed power to every piece from two buses across the back, so each column
+   gets +5 V and GND at both ends (jumpers) and in the middle, about every
+   third LED. Every piece has cut pads on the same two lines, y = 112 mm
+   and 145 mm in the model (between LEDs 3–4 and 4–5 of a 7-LED column;
+   the ends of the 1-LED piece), and the strip lies with its
+   back up, so the pads are reachable. Run one wire across at 112 mm and
+   solder it to the +5 V pad of every piece, and one at 145 mm to the GND
+   pads. With insulated wire, strip a 2–3 mm window right over the pad (or
+   chain short pieces pad to pad), so the wire never touches the middle data
+   pad. The pieces alternate direction, so the +5 V pad changes sides from
+   column to column: check the print on every pad. Feed the buses from the
+   box with a 0.5 mm² pair through the side wall notch, between two grooves.
+   Lay the buses along the real pads rather than the nominal heights: the
+   strip pitch drifts about 1 mm over 7 LEDs.
+6. Wire the box (see the [box layout](#wiring)), test, then glue the balls
+   with a drop of hot glue each.
 7. Glue the front frame on with filament pins in the holes along the plate
    border.
 
@@ -265,6 +279,14 @@ after the update.
 The D1 mini and the 74AHCT125 are drawn from the top with their real pin
 order (chip notch on the left). Regenerate the picture with
 `python3 docs/wiring.py docs/wiring.svg`.
+
+![Box layout and wire runs](docs/box_layout.svg)
+
+Where the parts sit in the box and how the wires run on the back, seen from
+the back with the clock face down (so left and right are mirrored). The box
+walls, jack, lid bosses, grooves and notches come from `ballclock/tray.py`;
+part sizes are typical, so check yours against the box before soldering.
+Regenerate with `python3 docs/box_layout.py docs/box_layout.svg`.
 
 | Pin | To |
 | --- | --- |
