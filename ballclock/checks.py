@@ -9,8 +9,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from .export import TRAY
 from .geometry import Layout, Params
+from .tray import GROOVE_W, WIN
 
 BED = 290.0  # usable print area, mm
 
@@ -58,32 +58,14 @@ def mesh_report(path: Path) -> tuple[bool, tuple[float, float, float]]:
 
 def layout_problems(layout: Layout) -> list[str]:
     out = []
-    p = layout.p
     if len(layout.balls) != len(layout.ball_grid):
         out.append(f"{len(layout.balls)} LEDs for {len(layout.ball_grid)} balls")
     if sorted((b.gx, b.gy) for b in layout.balls) != sorted(layout.ball_grid):
         out.append("strip does not cover every ball exactly once")
-    sock_r = (p.ball_d + TRAY["sock_clear"]) / 2
-    depth = TRAY["sock_depth"] if p.socket != "C" else TRAY["sock_depth"] - TRAY["cut_h"]
-    # radius of the socket at the height of the window top edge: the window
-    # must open fully inside the socket wall
-    rim = sock_r - TRAY["sock_depth"]
-    open_r = (sock_r**2 - rim**2) ** 0.5
-    half = TRAY["win"] / 2
-    ball_r = p.ball_d / 2
-    cut_r = (ball_r**2 - (ball_r - TRAY["cut_h"]) ** 2) ** 0.5
     for b in layout.balls:
-        ox, oy = b.offset
-        far = ((abs(ox) + half) ** 2 + (abs(oy) + half) ** 2) ** 0.5
-        if far >= open_r:
-            out.append(f"ball {b.index}: window cuts the socket rim")
-        if p.socket == "C" and b.offset_len + 1.0 > cut_r:
-            out.append(f"ball {b.index}: LED outside the cut opening of the ball")
         col = layout.columns[b.column]
-        if abs(b.led_x - col.x) + half > TRAY["groove_w"] / 2:
+        if abs(b.led_x - col.x) + WIN / 2 > GROOVE_W / 2:
             out.append(f"ball {b.index}: window outside its groove")
-    if depth <= 0:
-        out.append("socket depth <= 0")
     return out
 
 

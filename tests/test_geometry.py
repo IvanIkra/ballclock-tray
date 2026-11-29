@@ -1,7 +1,6 @@
 import unittest
 
 from ballclock.checks import layout_problems
-from ballclock.export import test_piece
 from ballclock.geometry import Layout, Params
 
 # xyToLed from AlexGyver/BallClock firmware/src/matrix.cpp (MIT), the
@@ -45,8 +44,7 @@ class LayoutTest(unittest.TestCase):
         self.assertLessEqual(max(abs(b.offset[1]) for b in balls), 4.5)
 
     def test_no_problems(self):
-        for socket in "ABC":
-            self.assertEqual(layout_problems(Layout(Params(socket=socket))), [])
+        self.assertEqual(layout_problems(Layout()), [])
 
     def test_measured_values_keep_counts(self):
         layout = Layout(Params(ball_d=40.2, led_pitch=33.3))
@@ -71,11 +69,6 @@ class LayoutTest(unittest.TestCase):
                 # signed distance to the edge, positive inside (CCW polygon)
                 dist = (ex * (b.y - y0) - ey * (b.x - x0)) / (ex * ex + ey * ey) ** 0.5
                 self.assertGreaterEqual(dist, r - 1e-6)
-
-    def test_piece_is_one_column(self):
-        cells = test_piece(Layout())
-        self.assertEqual([c["variant"] for c in cells], ["A", "B", "C"])
-        self.assertEqual({round(c["led"][0], 6) for c in cells}, {0.0})
 
 
 if __name__ == "__main__":

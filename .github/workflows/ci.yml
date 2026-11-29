@@ -21,9 +21,6 @@ jobs:
 
   firmware:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        project: [clock, mockup-test]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,6 +29,6 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.platformio
-          key: pio-${{ matrix.project }}-${{ hashFiles(format('firmware/{0}/platformio.ini', matrix.project)) }}
+          key: pio-${{ hashFiles('firmware/clock/platformio.ini') }}
       - run: pip install platformio
-      - run: pio run -d firmware/${{ matrix.project }}
+      - run: pio run -d firmware/clock

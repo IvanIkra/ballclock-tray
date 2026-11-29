@@ -1,19 +1,17 @@
 OPENSCAD ?= openscad
 PYTHON ?= python3
 BUILD := build
-STAGE1 := test jig_hole jig_cut
 # measured values, the same as the Params defaults; override: make BALL_D=40.1 LED_PITCH=33.2
 BALL_D ?= 40.0
 LED_PITCH ?= 33.15
-SOCKET ?= A
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 stage2 previews data firmware-data firmware sim docs card check overlap test lint clean
+.PHONY: all stl previews data firmware-data firmware sim docs card check overlap test lint clean
 
-all: stage1 stage2 check
+all: stl check
 
 data:
-	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) --socket $(SOCKET) $(BUILD)
+	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) $(BUILD)
 
 firmware-data:
 	$(PYTHON) -m ballclock --ball-d $(BALL_D) --led-pitch $(LED_PITCH) --firmware-header firmware/clock/src/layout.h $(BUILD)
@@ -45,10 +43,7 @@ sim:
 	$(BUILD)/sim/sim $(BUILD)/sim
 	$(PYTHON) firmware/clock/sim/ppm2png.py $(BUILD)/sim
 
-stage1: data
-	@for f in $(STAGE1); do echo "  STL $$f"; $(SCAD) --export-format binstl -q -o $(BUILD)/$$f.stl cad/$$f.scad || exit 1; done
-
-stage2: data
+stl: data
 	@for k in 1 2 3 4; do echo "  STL tile_$$k"; $(SCAD) --export-format binstl -q -D k=$$((k-1)) -o $(BUILD)/tile_$$k.stl cad/tile.scad || exit 1; done
 	@echo "  STL box_lid"; $(SCAD) --export-format binstl -q -o $(BUILD)/box_lid.stl cad/box_lid.scad
 	@for i in 1 2 3 4; do echo "  STL frame_$$i"; $(SCAD) --export-format binstl -q -D i=$$((i-1)) -o $(BUILD)/frame_$$i.stl cad/frame.scad || exit 1; done

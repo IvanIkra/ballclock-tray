@@ -30,12 +30,9 @@ class Params:
     led_pitch: float = 33.15  # measured LED pitch (over 10 LEDs / 10), mm
     balls_w: int = 20  # balls in the middle row
     balls_h: int = 3  # rows above (and below) the middle row
-    socket: str = "A"  # ball variant: A (whole), B (hole), C (cut)
     data_in: str = "left"  # strip input side, seen from the front
 
     def __post_init__(self) -> None:
-        if self.socket not in ("A", "B", "C"):
-            raise ValueError("socket must be A, B or C")
         if self.data_in not in ("left", "right"):
             raise ValueError("data_in must be 'left' or 'right'")
 

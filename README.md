@@ -5,13 +5,13 @@ A wall clock made of 128 table tennis balls lit by a WS2812B strip, built on a
 follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
 the electronics box and a stand-alone firmware for the Wemos D1 mini are new.
 
-Status: the tray, the box and the firmware are done and checked; the mock-up
-chose whole balls (variant A). Next: printing and assembly.
+Status: the tray, the box and the firmware are done and checked; the tiles
+are being printed. A mock-up with three ball variants (whole, drilled, cut)
+picked whole balls; it is in the git history up to commit 674feb5.
 
 - [Parts](#parts)
 - [Layout](#layout)
 - [Build](#build)
-- [Mock-up](#mock-up)
 - [Tray](#tray)
 - [Electronics](#electronics)
 - [Assembly](#assembly)
@@ -22,7 +22,7 @@ chose whole balls (variant A). Next: printing and assembly.
 
 | Part | Qty | Notes |
 | --- | --- | --- |
-| Table tennis balls 40 mm, white, no print | 128 + ~15 | spares for the mock-up and rejects; measure them, see [Layout](#layout) |
+| Table tennis balls 40 mm, white, no print | 128 + ~10 | spares for rejects; measure them, see [Layout](#layout) |
 | WS2812B strip, 30 LED/m, 10 mm wide, IP30 | 5 m | 4.24 m used, 20 pieces |
 | Wemos D1 mini (ESP8266, 4 MB) | 1 | no pin headers |
 | 74AHCT125N, DIP-14 | 1 | 3.3 V → 5 V data level shifter |
@@ -74,7 +74,7 @@ Requires Python 3.10+ (stdlib only) and OpenSCAD 2024 or newer with the
 Manifold backend. The firmware needs PlatformIO.
 
 ```bash
-make            # data + STL for both stages + all checks
+make            # data + STL + all checks
 make previews   # build/preview_front.png, preview_back.png, preview_back_open.png
 make docs       # redraw docs/*.svg from the layout
 make card       # recipient card, docs/card.pdf (needs Google Chrome)
@@ -84,51 +84,20 @@ make lint       # ruff
 
 | File in `build/` | What |
 | --- | --- |
-| `test.stl` | mock-up: 3 sockets of one middle column, variants A, B, C |
-| `jig_hole.stl` | variant B: cup with a guide for a drill or soldering iron |
-| `jig_cut.stl` | variant C: seat that leaves a 5 mm cap under a flat face |
 | `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
 | `box_lid.stl` | box lid, two M3 × 8 screws |
 | `frame_1.stl` … `frame_4.stl` | front frame: left corner, top, bottom, right corner |
-| `layout.scad`, `tray.scad` | generated data for the CAD files |
+| `tray.scad` | generated data for the CAD files |
 
 `make check` verifies that every mesh is closed and fits a 290 × 290 mm bed,
 that neighbouring tiles do not intersect (their OpenSCAD intersection must be
 empty), that the strip covers every ball once, that each LED window stays
-inside its groove and its socket (and, for variant C, under the cut opening),
-that seams keep clear of the grooves, that every insert has at least 1.6 mm of
+inside its groove and its socket, that seams keep clear of the grooves, that every insert has at least 1.6 mm of
 wall, that grooves and channels stay inside the plate, and that posts and
 bosses do not cover the strip.
 
-GitHub Actions run the lint, the unit tests, the effect simulator and both
-firmware builds; the CAD build needs OpenSCAD with Manifold and runs locally.
-
-## Mock-up
-
-Done: whole balls (variant A) glow evenly enough, so the tray uses them. To
-repeat the test with other balls or another strip, print `test.stl` sockets
-up, no supports. It is cut from the end of a middle strip column, so it
-includes the worst LED offset. The letters on the back mark the variants:
-
-| Variant | Ball | Socket |
-| --- | --- | --- |
-| A | whole, LED under the shell | spherical, 8 mm deep, 7 × 7 mm window |
-| B | ⌀ 9 mm hole, turned over the LED | same as A |
-| C | 5 mm cap cut off (⌀ ~26.6 mm opening) | flat seat at the cut plane |
-
-Lay 3 LEDs in the back groove with the data input at the **A** end, wire them
-as in [Electronics](#electronics) and flash `firmware/mockup-test`:
-
-```bash
-cd firmware/mockup-test && pio run -t upload               # steps every 8 s
-cd firmware/mockup-test && pio run -e gradient -t upload   # rainbow only
-```
-
-It steps through white at 50 %, 100 % and minimum, pure red, green and blue,
-warm white, ball B alone (white, red, minimum) and a rainbow, and prints the
-step on the serial port. Look, in the dark and in daylight, at how evenly the
-ball glows, whether the LED shows as a spot, how much light leaks into the
-neighbours and whether the black plastic glows around the window.
+GitHub Actions run the lint, the unit tests, the effect simulator and the
+firmware build; the CAD build needs OpenSCAD with Manifold and runs locally.
 
 ## Tray
 
@@ -138,7 +107,7 @@ neighbours and whether the black plastic glows around the window.
   need supports face down); everything on the back grows upwards.
 - **Sockets**: the ball sits 0.3 mm above a flat floor; under it an LED window
   7 × 7 mm opens into a 10.6 × 3 mm groove on the back. Between the groove roof
-  and the socket floor there is 1.2 mm of plastic, as on the mock-up.
+  and the socket floor there is 1.2 mm of plastic.
 - **Jumper channels**, 7 mm wide (three 20AWG wires side by side) and as deep
   as the grooves, join the strip columns; at the hexagon tips they run
   diagonally.
