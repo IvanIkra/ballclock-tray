@@ -8,7 +8,7 @@ LED_PITCH ?= 33.15
 SOCKET ?= A
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stage1 stage2 previews data firmware-data firmware sim docs check overlap test lint clean
+.PHONY: all stage1 stage2 previews data firmware-data firmware sim docs card check overlap test lint clean
 
 all: stage1 stage2 check
 
@@ -26,6 +26,15 @@ DOCS := wiring strip box_layout
 # drawings in docs/ (committed; a test checks they match the defaults)
 docs:
 	@for d in $(DOCS); do echo "  SVG docs/$$d.svg"; $(PYTHON) -m docs.$$d --ball-d $(BALL_D) --led-pitch $(LED_PITCH) docs/$$d.svg || exit 1; done
+
+CHROME ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+# recipient card: A6 page printed to docs/card.pdf by headless Chrome
+card:
+	@mkdir -p $(BUILD)
+	$(PYTHON) -m docs.card $(BUILD)/card.html
+	"$(CHROME)" --headless --disable-gpu --no-pdf-header-footer --print-to-pdf=docs/card.pdf $(abspath $(BUILD))/card.html 2>/dev/null
+	@ls -l docs/card.pdf
 
 SIM_SRC := firmware/clock/sim/sim.cpp $(addprefix firmware/clock/src/,fx.cpp grid.cpp backgrounds.cpp face.cpp)
 

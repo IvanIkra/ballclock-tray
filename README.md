@@ -3,66 +3,112 @@
 A wall clock made of 128 table tennis balls lit by a WS2812B strip, built on a
 3D-printed tray instead of glued balls on HDF. The shape and the strip layout
 follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
-electronics and firmware (WLED + a clock usermod) are new.
+the electronics box and a stand-alone firmware for the Wemos D1 mini are new.
 
-Status: **stage 2** — tray tiles, electronics box and clock firmware for
-whole balls (variant A, chosen on the mock-up).
+Status: the tray, the box and the firmware are done and checked; the mock-up
+chose whole balls (variant A). Next: printing and assembly.
+
+- [Parts](#parts)
+- [Layout](#layout)
+- [Build](#build)
+- [Mock-up](#mock-up)
+- [Tray](#tray)
+- [Electronics](#electronics)
+- [Assembly](#assembly)
+- [Clock firmware](#clock-firmware)
+- [Recipient card](#recipient-card)
+
+## Parts
+
+| Part | Qty | Notes |
+| --- | --- | --- |
+| Table tennis balls 40 mm, white, no print | 128 + ~15 | spares for the mock-up and rejects; measure them, see [Layout](#layout) |
+| WS2812B strip, 30 LED/m, 10 mm wide, IP30 | 5 m | 4.24 m used, 20 pieces |
+| Wemos D1 mini (ESP8266, 4 MB) | 1 | no pin headers |
+| 74AHCT125N, DIP-14 | 1 | 3.3 V → 5 V data level shifter |
+| Resistor 330 Ω | 1 | in the data line |
+| Photoresistor + resistor 10 kΩ | 1 + 1 | light sensor |
+| TTP223 touch module | 1 | about 15 × 11 mm, bridge pad A |
+| Capacitor 1000 µF 10 V, 105 °C, 8 × 12 mm | 1 | |
+| PTC fuse MF-R300 (3 A hold) | 1 | right after the jack |
+| Wall adapter 5 V 4 A, plug 5.5 × 2.5 | 1 | no mains inside the clock |
+| Panel DC jack 5.5 × 2.5, M11 thread | 1 | sizes in `JACK_*`, `ballclock/tray.py` |
+| Heat-set inserts M3, ⌀4 × 5 mm | 8 + spares | measure, set `INSERT_D` |
+| Screws M3 × 8, socket head (DIN 912) | 8 | 6 for the seams, 2 for the lid |
+| Wire 0.5 mm², red and black | ~0.5 m each | power feed from the box to the buses |
+| Wire 20AWG, three colours | ~3 m | jumpers, three per channel |
+| Thin insulated wire | ~3 m | the two buses and the sensor wires |
+| Hot glue, 1.75 mm filament offcuts | | balls; pins for the front frame |
+| Black matte PETG | ~1 kg | PLA works too; PETG takes the hot glue and the strip heat better |
 
 ## Layout
 
-`ballclock/geometry.py` is the single source of truth for the model and the
-firmware: ball centres, the hexagonal outline, LED positions, strip order and
-the WLED ledmap. The strip layout is a port of `N()` from
+`ballclock/geometry.py` is the single source of truth for the model, the
+drawings and the firmware: ball centres, the hexagonal outline, LED positions,
+strip order and the LED tables. The strip layout is a port of `N()` from
 `BallClockGen.html`; the unit tests check it against `xyToLed` in the original
 firmware.
 
-- 7 rows of 17-18-19-20-19-18-17 balls, ~814 × 257 mm
+- 7 rows of 17-18-19-20-19-18-17 balls, ~816 × 258 mm
 - 30 LED/m strip in 20 vertical columns, serpentine: 1, 5, 7 × 17, 3 LEDs
-- an LED is up to 10.8 mm off its ball centre (±10 mm horizontally, ±4.2 mm
+- an LED is up to 11 mm off its ball centre (±10 mm horizontally, ±4.5 mm
   vertically), because the strip pitch (33.15 mm) differs from the ball pitch
 
-**Measure before printing anything.** 39.9 mm is the old celluloid ball size;
-most modern plastic "40+" balls are larger, and the socket is only 0.6 mm
-wider than the ball. Measure several balls with a caliper and the length of
-10 LED pitches on your strip, then build with those values:
+**Measure before printing anything.** The defaults are 40.0 mm balls (39.6–40.0
+measured, the largest taken) and a 33.15 mm LED pitch. Modern plastic "40+"
+balls vary, and the socket is only 0.6 mm wider than the ball. Measure several
+balls with a caliper and the length of 10 LED pitches on your strip, then build
+with those values:
 
 ```bash
 make BALL_D=40.2 LED_PITCH=33.2
 ```
 
 The LED count per column stays 1, 5, 7 × 17, 3; a test covers that. The
-build prints the largest LED offset for your values.
+build prints the largest LED offset and the jumper wire lengths for your
+values.
 
 ## Build
 
 Requires Python 3.10+ (stdlib only) and OpenSCAD 2024 or newer with the
-Manifold backend.
+Manifold backend. The firmware needs PlatformIO.
 
 ```bash
-make          # data + STL + checks
-make test     # unit tests
+make            # data + STL for both stages + all checks
+make previews   # build/preview_front.png, preview_back.png, preview_back_open.png
+make docs       # redraw docs/*.svg from the layout
+make card       # recipient card, docs/card.pdf (needs Google Chrome)
+make test       # unit tests (they also check that docs/ and layout.h are current)
+make lint       # ruff
 ```
 
-Outputs in `build/`:
-
-| File | What |
+| File in `build/` | What |
 | --- | --- |
 | `test.stl` | mock-up: 3 sockets of one middle column, variants A, B, C |
 | `jig_hole.stl` | variant B: cup with a guide for a drill or soldering iron |
 | `jig_cut.stl` | variant C: seat that leaves a 5 mm cap under a flat face |
-| `layout.scad` | generated layout data for the CAD files |
-| `ledmap.json` | WLED ledmap, 39 × 7 virtual grid |
-| `wled-test/` | WLED `cfg.json` and `presets.json` for the mock-up |
+| `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
+| `box_lid.stl` | box lid, two M3 × 8 screws |
+| `frame_1.stl` … `frame_4.stl` | front frame: left corner, top, bottom, right corner |
+| `layout.scad`, `tray.scad` | generated data for the CAD files |
 
 `make check` verifies that every mesh is closed and fits a 290 × 290 mm bed,
-that the strip covers every ball once, that each LED window stays inside its
-groove and its socket, and (for variant C) that the LED is under the cut opening.
+that neighbouring tiles do not intersect (their OpenSCAD intersection must be
+empty), that the strip covers every ball once, that each LED window stays
+inside its groove and its socket (and, for variant C, under the cut opening),
+that seams keep clear of the grooves, that every insert has at least 1.6 mm of
+wall, that grooves and channels stay inside the plate, and that posts and
+bosses do not cover the strip.
 
-## Stage 1: mock-up
+GitHub Actions run the lint, the unit tests, the effect simulator and both
+firmware builds; the CAD build needs OpenSCAD with Manifold and runs locally.
 
-Print `test.stl` sockets up, no supports, black PETG. It is cut from the end
-of a middle strip column, so it includes the worst LED offset (10.8 mm). The
-letters on the back mark the variants:
+## Mock-up
+
+Done: whole balls (variant A) glow evenly enough, so the tray uses them. To
+repeat the test with other balls or another strip, print `test.stl` sockets
+up, no supports. It is cut from the end of a middle strip column, so it
+includes the worst LED offset. The letters on the back mark the variants:
 
 | Variant | Ball | Socket |
 | --- | --- | --- |
@@ -70,52 +116,21 @@ letters on the back mark the variants:
 | B | ⌀ 9 mm hole, turned over the LED | same as A |
 | C | 5 mm cap cut off (⌀ ~26.6 mm opening) | flat seat at the cut plane |
 
-1. Cut 3 LEDs off the strip. Lay them in the back groove, LEDs facing the
-   windows, data input at the **A** end.
-2. Wire a Wemos D1 mini. 74AHCT125: VCC to 5 V, GND to GND, **1OE to GND**
-   (the enable is active low), 1A from GPIO3 (RX), 1Y through 330 Ω to the
-   strip DIN. The spare buffers only need fixed levels: tie the whole top row
-   (pins 9, 10, 12, 13 with VCC 14) to 5 V and the bottom row (pins 1, 4, 5
-   with GND 7) to GND; leave the outputs 6, 8, 11 open. The strip gets 5 V and
-   GND straight from the supply; the board shares GND. See the
-   [wiring diagram](#wiring).
-3. Flash stock WLED for ESP8266 (`WLED_x.y.z_ESP8266.bin`) via
-   [install.wled.me](https://install.wled.me) or esptool:
-
-   ```bash
-   esptool.py --port <port> write_flash 0x0 WLED_ESP8266.bin
-   ```
-
-4. Stock WLED starts its own `WLED-AP` access point (password `wled1234`).
-   Join it, open `http://4.3.2.1/edit`, upload `build/wled-test/cfg.json` and
-   `presets.json`, then reboot (`http://4.3.2.1/reset`). From now on the
-   access point is `BallClock-Setup` with the same password.
-5. Prepare one ball per variant (jigs for B and C), glue them with a drop of hot
-   glue and go through the presets: white at 50 %, 100 % and minimum, pure
-   red/green/blue, warm white, ball B alone (its neighbours are explicitly black), rainbow.
-
-What to look at, in the dark and in daylight:
-
-- does the ball glow evenly, or is the off-centre LED visible as a spot
-- is a whole ball bright enough in daylight
-- how much light leaks into unlit neighbours
-- does the black plastic glow around the window
-- fit: gap, wobble, hot glue hold, ball deformation from the glue
-- the strip sits in the groove, LEDs line up with the windows
-- for B and C: time per ball and neatness (× 128)
-
-## Stage 2: tray
+Lay 3 LEDs in the back groove with the data input at the **A** end, wire them
+as in [Electronics](#electronics) and flash `firmware/mockup-test`:
 
 ```bash
-make            # STL for both stages + all checks
-make previews   # build/preview_front.png, preview_back.png, preview_back_open.png
+cd firmware/mockup-test && pio run -t upload               # steps every 8 s
+cd firmware/mockup-test && pio run -e gradient -t upload   # rainbow only
 ```
 
-| File | What |
-| --- | --- |
-| `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
-| `box_lid.stl` | box lid, two M3 × 8 screws |
-| `frame_1.stl` … `frame_4.stl` | front frame: left corner, top, bottom, right corner |
+It steps through white at 50 %, 100 % and minimum, pure red, green and blue,
+warm white, ball B alone (white, red, minimum) and a rainbow, and prints the
+step on the serial port. Look, in the dark and in daylight, at how evenly the
+ball glows, whether the LED shows as a spot, how much light leaks into the
+neighbours and whether the black plastic glows around the window.
+
+## Tray
 
 ### Design
 
@@ -131,25 +146,28 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   stay off the wall; the plate edge is 5 mm wider than the balls.
 - **Seams** follow the hexagonal cell edges between sockets and never cross a
   groove. Neighbouring tiles overlap along the seam (the right tile holds the
-  front 6.5 mm, the left one the back part), with two dowels and two M3 × 8
-  screws (socket head, DIN 912) into heat-set inserts M3, ⌀4 × 5 mm, per seam. Screws and
-  dowels sit at the corners between three sockets, where the plastic is
-  thickest. Gap 0.2 mm.
-- **Electronics box** is part of tile 1 at the lower left (the strip input):
-  only the power jack in the bottom rim (firmware updates go over Wi-Fi, USB
-  is reachable with the lid off). The jack is a panel DC 5.5 × 2.5 with an M11
-  thread, centred in the rim; the box is only 11 mm deep under the lid, so the
-  jack nut and body pass through a notch in the lid, wire notches in the walls right above the grooves and channels that already pass under them (one opening per crossing), lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
-  the heads clear the wall.
+  front 6.5 mm, the left one the back part), with two printed dowels and two
+  M3 × 8 screws into heat-set inserts per seam. Screws and dowels sit at the
+  corners between three sockets, where the plastic is thickest. Gap 0.2 mm.
+- **Electronics box** is part of tile 1 at the lower left (the strip input),
+  11 mm deep under the lid:
+  - only the power jack goes through the bottom rim: firmware updates go over
+    Wi-Fi, and USB is reachable with the lid off. The jack is a panel DC
+    5.5 × 2.5 with an M11 thread, centred in the rim; its nut and body pass
+    through a notch in the lid;
+  - wire notches at the foot of the walls sit right above the grooves and
+    channels that already pass under them, so each crossing makes one opening;
+  - the lid sits on two M3 × 8 screws into inserts, 1 mm below the rim so the
+    heads clear the wall, and carries the name in the clock's 3 × 5 dots.
 - **Strip direction arrows** are engraved into the groove roof, under the
   tape, following the serpentine from the box, like the arrows on the original
   template.
 - **Insert marks**: a small triangle next to every heat-set insert hole points
-  at it, so it is clear where the inserts go.
+  at it.
 - **Light sensor** hole ⌀5 mm in the top rim, pointing up.
 - **Touch button** in the top rim next to it: a pocket on the inside for a
-  TTP223 module (about 15 × 11 mm, pad towards the wall) leaves 1.2 mm of
-  plastic; a ring on the outside shows where to touch.
+  TTP223 module (pad towards the wall) leaves 1.2 mm of plastic; a ring on the
+  outside shows where to touch.
 - **Front frame** around the balls, 12 mm tall (up to their equator), like the
   rails of the original. Tiles print face down, so the frame is four separate
   parts: two corner pieces and a top and a bottom straight. Its joints sit
@@ -164,10 +182,10 @@ the jack in use (M11 thread, 12.4 mm flange, 26.7 mm overall); change them if
 yours differs. Mount the jack from the outside, flange on the rim, and turn
 the ground lug along the wall, not towards the lid.
 
-### Threaded insert guide
+### Threaded inserts
 
-Every hole that takes a heat-set insert (M3, ⌀4 × 5 mm) has a small triangle
-next to it, pointing at the hole. Press the inserts before joining the tiles.
+Every hole that takes an insert has a triangle next to it. Press the inserts
+before joining the tiles.
 
 | Part | Inserts | Where |
 | --- | --- | --- |
@@ -177,15 +195,43 @@ next to it, pointing at the hole. Press the inserts before joining the tiles.
 | `tile_4` | 2 | tongue on the left seam, top and bottom |
 | **Total** | **8** | |
 
-### Checks
+## Electronics
 
-`make check` also verifies that the tiles fit the bed and do not intersect
-each other (OpenSCAD intersection of neighbours must be empty), that seams
-keep clear of the grooves, that every insert has at least 1.6 mm of wall,
-that grooves and channels stay inside the plate, and that posts and bosses do
-not cover the strip.
+| D1 mini pin | To |
+| --- | --- |
+| RX (GPIO3) | 74AHCT125 1A; 1Y → 330 Ω → strip DIN; 1OE to GND (the enable is active low) |
+| D2 (GPIO4) | TTP223 output (module on 3.3 V and GND); bridge its pad A so the output goes low on touch, like a button to GND |
+| A0 | photoresistor to 3.3 V, and 10 kΩ to GND |
+| 5V, G | +5 V and GND after the fuse |
 
-### Assembly order
+The spare buffers of the 74AHCT125 only need fixed levels: tie the whole top
+row (pins 9, 10, 12, 13 with VCC 14) to 5 V and the bottom row (pins 1, 4, 5
+with GND 7) to GND; leave the outputs 6, 8, 11 open. The strip gets 5 V and
+GND straight from the supply through two buses on the back; the board shares
+GND.
+
+![Wiring diagram](docs/wiring.svg)
+
+The D1 mini and the 74AHCT125 are drawn from the top with their real pin
+order (chip notch on the left).
+
+![Box layout and wire runs](docs/box_layout.svg)
+
+Where the parts sit in the box and how the wires run on the back, seen from
+the back with the clock face down (so left and right are mirrored). The plate,
+grooves, box walls, jack, lid bosses, notches and bus heights come from the
+model; part sizes are typical, so check yours against the box before
+soldering.
+
+![Strip serpentine](docs/strip.svg)
+
+The 20 strip pieces in their grooves, seen from the back, with the LED order
+and the jumper wire lengths pad to pad.
+
+All three drawings are generated by `docs/*.py` for the current ball size and
+LED pitch: `make docs`.
+
+## Assembly
 
 1. Press the inserts: 2 per seam into the right tile's tongue, 2 into the lid
    bosses.
@@ -193,37 +239,41 @@ not cover the strip.
    the back.
 3. Cut the strip into 20 pieces along the cut marks (1, 5, 7 × 17, 3 LEDs)
    and lay them in the grooves, LEDs into the windows, arrows following the
-   serpentine from the box.
-4. Solder the jumpers (+5 V, data, GND) in the channels; lengths are printed by
-   `make data`.
+   serpentine from the box (see the [strip drawing](#electronics)).
+4. Solder the jumpers (+5 V, data, GND) in the channels; the lengths are on
+   the strip drawing and printed by `make data`.
 5. Feed power to every piece from two buses across the back, so each column
    gets +5 V and GND at both ends (jumpers) and in the middle, about every
-   third LED. Every piece has cut pads on the same two lines, y = 112 mm
-   and 145 mm in the model (between LEDs 3–4 and 4–5 of a 7-LED column;
-   the ends of the 1-LED piece), and the strip lies with its
-   back up, so the pads are reachable. Run one wire across at 112 mm and
-   solder it to the +5 V pad of every piece, and one at 145 mm to the GND
-   pads. With insulated wire, strip a 2–3 mm window right over the pad (or
-   chain short pieces pad to pad), so the wire never touches the middle data
-   pad. The pieces alternate direction, so the +5 V pad changes sides from
-   column to column: check the print on every pad. Feed the buses from the
-   box with a 0.5 mm² pair through the side wall notch, between two grooves.
-   Lay the buses along the real pads rather than the nominal heights: the
-   strip pitch drifts about 1 mm over 7 LEDs.
-6. Wire the box (see the [box layout](#wiring)), test, then glue the balls
-   with a drop of hot glue each.
+   third LED. Every piece has cut pads on the same two lines, about 112 mm
+   and 145 mm from the bottom edge in the model (between LEDs 3–4 and 4–5 of
+   a 7-LED column; the ends of the 1-LED piece; the box drawing gives the
+   exact values), and the strip lies with its back up, so the pads are
+   reachable.
+   - Run one wire across on the lower line and solder it to the +5 V pad of
+     every piece, and one on the upper line to the GND pads.
+   - With insulated wire, strip a 2–3 mm window right over the pad (or chain
+     short pieces pad to pad), so the wire never touches the middle data pad.
+   - The pieces alternate direction, so the +5 V pad changes sides from column
+     to column: check the print on every pad.
+   - Feed the buses from the box with a 0.5 mm² pair through the side wall
+     notch, between two grooves.
+   - Lay the buses along the real pads rather than the nominal heights: the
+     strip pitch drifts about 1 mm over 7 LEDs.
+6. Flash the D1 mini over USB, then wire the box (see the
+   [box layout](#electronics)), test, and glue the balls with a drop of hot
+   glue each.
 7. Glue the front frame on with filament pins in the holes along the plate
    border.
 
 ## Clock firmware
 
-`firmware/clock` is a small stand-alone firmware for the D1 mini (no WLED):
+`firmware/clock` is a small stand-alone firmware for the D1 mini:
 
 - **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
   point; a phone that joins it gets a captive portal to pick the home network.
   Blue pulsing dashes on the clock mean "set up Wi-Fi", white dashes mean
   "waiting for the time".
-- **Time** from NTP, time zone `MSK-3` (Moscow) by default, POSIX format.
+- **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP): every
   option below, scenes, location, time zone. Firmware updates at `/update`
   (upload a `.bin`).
@@ -268,32 +318,14 @@ The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
 temperature, the hourly animations, the night mode) and writes contact sheets
-to `build/sim/*.png`: several frames of one scenario under each other. The
-settings layout changed in this version, so the clock starts with defaults
-after the update.
+to `build/sim/*.png`: several frames of one scenario under each other.
 
-### Wiring
+## Recipient card
 
-![Wiring diagram](docs/wiring.svg)
-
-The D1 mini and the 74AHCT125 are drawn from the top with their real pin
-order (chip notch on the left). Regenerate the picture with
-`python3 docs/wiring.py docs/wiring.svg`.
-
-![Box layout and wire runs](docs/box_layout.svg)
-
-Where the parts sit in the box and how the wires run on the back, seen from
-the back with the clock face down (so left and right are mirrored). The box
-walls, jack, lid bosses, grooves and notches come from `ballclock/tray.py`;
-part sizes are typical, so check yours against the box before soldering.
-Regenerate with `python3 docs/box_layout.py docs/box_layout.svg`.
-
-| Pin | To |
-| --- | --- |
-| RX (GPIO3) | 74AHCT125 1A; 1Y → 330 Ω → strip DIN |
-| D2 (GPIO4) | touch module TTP223 output (VCC 3.3 V, GND); bridge its pad A so the output goes low on touch, like a button to GND |
-| A0 | photoresistor → 3.3 V, and 10 kΩ → GND |
-| 5V, G | +5 V and GND after the fuse |
+`docs/card.pdf` is an A6 card to put in the box with the clock: how to plug it
+in, join the setup network (QR code), open the settings page and use the
+button. `make card` redraws it from `docs/card.py` (printing to PDF needs
+Google Chrome).
 
 ## Credits
 
