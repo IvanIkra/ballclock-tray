@@ -65,7 +65,13 @@ LID_HEAD_H = 2.5  # counterbore for the lid screws (head 3, sticks out 0.5)
 LID_BOSS_R = 4.0
 LID_INSERT_DEPTH = 7.0  # M3 x 8 from the counterbore reaches 6.5 into the boss
 SENSOR_D = 5.0
-JACK_D = 8.2  # panel DC jack thread, measure yours
+# panel DC jack 5.5 x 2.5, M11 thread (10.74 measured); it sits in the middle
+# of the bottom rim and its nut and body pass through a notch in the lid,
+# since the box is only 11 mm deep under the lid
+JACK_D = 11.2  # hole for the thread
+JACK_NUT_D = 14.0  # nut, across the corners if hex; measure yours
+JACK_BODY_L = 16.0  # body and solder tabs behind the wall; measure yours
+JACK_GAP = 1.0  # clearance around the nut and body in the lid notch
 # touch button (TTP223 module, about 15 x 11 mm) behind a thinned spot of
 # the top rim; it senses a finger through the plastic
 TOUCH_W = 17.0  # pocket along the rim
@@ -287,10 +293,16 @@ class Tray:
         power jack: firmware updates go over Wi-Fi and the button is a touch
         pad in the top rim."""
         x0, _, x1, _ = self.box
-        zc = -(RIM_H - LID_RECESS - LID_T) / 2
         return {
-            "jack": (x0 + 16.0, zc),
+            "jack": (x0 + 16.0, -RIM_H / 2),
         }
+
+    def jack_notch(self) -> tuple[float, float, float, float]:
+        """Notch in the lid for the jack nut and body: (x0, y0, x1, y1)."""
+        jx = self.box_holes()["jack"][0]
+        y0 = self.box[1]
+        r = JACK_NUT_D / 2 + JACK_GAP
+        return (jx - r, y0, jx + r, y0 + BOX_WALL + JACK_BODY_L + JACK_GAP)
 
     def arrows(self) -> list[tuple[float, float, int]]:
         """Strip direction marks on the groove roof, under the tape:

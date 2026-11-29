@@ -28,6 +28,22 @@ class TrayTest(unittest.TestCase):
         tray = Tray(Layout(Params(ball_d=40.0)))
         self.assertAlmostEqual(tray.ball_z - tray.R, 4.5)
 
+    def test_jack_nut_too_big_is_reported(self):
+        from unittest import mock
+        from ballclock import tray as tr
+        with mock.patch.object(tr, "JACK_NUT_D", 17.0):
+            problems = tray_problems(Layout(Params(ball_d=40.0)))
+        self.assertIn("jack: nut does not fit between the plate and the wall", problems)
+
+    def test_lid_notch_clears_the_jack_nut(self):
+        from ballclock import tray as tr
+        tray = Tray(Layout(Params(ball_d=40.0)))
+        jx = tray.box_holes()["jack"][0]
+        x0, y0, x1, y1 = tray.jack_notch()
+        self.assertLessEqual(x0, jx - tr.JACK_NUT_D / 2)
+        self.assertGreaterEqual(x1, jx + tr.JACK_NUT_D / 2)
+        self.assertGreaterEqual(y1 - y0, tr.BOX_WALL + tr.JACK_BODY_L)
+
 
 if __name__ == "__main__":
     unittest.main()

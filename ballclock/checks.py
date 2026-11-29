@@ -216,6 +216,20 @@ def tray_problems(layout: Layout) -> list[str]:
     for p in t.lid_bosses():
         if clear_of_strip(p, tr.LID_BOSS_R) < 0.5:
             out.append(f"lid boss at {p[0]:.1f},{p[1]:.1f} covers the strip")
+    # power jack: plastic around the hole in the rim, the nut between the
+    # plate and the wall, the lid notch clear of the side wall and bosses
+    if tr.RIM_H / 2 - tr.JACK_D / 2 < tr.MIN_WALL:
+        out.append("jack: rim wall around the hole too thin")
+    if tr.JACK_NUT_D / 2 > tr.RIM_H / 2 - 0.5:
+        out.append("jack: nut does not fit between the plate and the wall")
+    nx0, ny0, nx1, ny1 = t.jack_notch()
+    if nx0 < bx0 + tr.BOX_WALL + 0.5 or nx1 > bx1 - tr.BOX_WALL - 0.5:
+        out.append("jack: lid notch runs into a side wall")
+    if ny1 > by1 - tr.BOX_WALL - 5.0:
+        out.append("jack: lid notch cuts the lid in two")
+    for p in t.lid_bosses():
+        if tr.rect_point_dist((nx0, ny0, nx1, ny1), p) < tr.LID_BOSS_R + 1.0:
+            out.append(f"jack: lid notch cuts the lid boss at {p[0]:.1f},{p[1]:.1f}")
     if tr.LID_BOSS_R - tr.INSERT_OD / 2 < tr.MIN_INSERT_WALL:
         out.append("lid bosses: insert wall too thin")
     tri_r = tr.MARK_SIDE / math.sqrt(3)

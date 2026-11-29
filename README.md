@@ -134,7 +134,9 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   thickest. Gap 0.2 mm.
 - **Electronics box** is part of tile 1 at the lower left (the strip input):
   only the power jack in the bottom rim (firmware updates go over Wi-Fi, USB
-  is reachable with the lid off), wire notches in the walls right above the grooves and channels that already pass under them (one opening per crossing), lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
+  is reachable with the lid off). The jack is a panel DC 5.5 × 2.5 with an M11
+  thread, centred in the rim; the box is only 11 mm deep under the lid, so the
+  jack nut and body pass through a notch in the lid, wire notches in the walls right above the grooves and channels that already pass under them (one opening per crossing), lid on two M3 × 8 screws into inserts, recessed 1 mm below the rim so
   the heads clear the wall.
 - **Strip direction arrows** are engraved into the groove roof, under the
   tape, following the serpentine from the box, like the arrows on the original
@@ -153,8 +155,9 @@ make previews   # build/preview_front.png, preview_back.png, preview_back_open.p
   parts) and glue.
 - **Hanging**: two keyhole posts; the build prints their spacing.
 
-Measure the DC jack thread and the heat-set inserts you bought and set
-`JACK_D`, `INSERT_D` in `ballclock/tray.py` before printing.
+Measure the DC jack nut and body length and the heat-set inserts you bought
+and set `JACK_NUT_D`, `JACK_BODY_L`, `INSERT_D` in `ballclock/tray.py` before
+printing (`JACK_D` already fits the measured M11 thread).
 
 ### Threaded insert guide
 
