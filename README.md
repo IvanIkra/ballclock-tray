@@ -74,8 +74,11 @@ letters on the back mark the variants:
    windows, data input at the **A** end.
 2. Wire a Wemos D1 mini. 74AHCT125: VCC to 5 V, GND to GND, **1OE to GND**
    (the enable is active low), 1A from GPIO3 (RX), 1Y through 330 Ω to the
-   strip DIN. Tie the unused inputs 2A–4A to GND and their OE pins to 5 V.
-   The strip gets 5 V and GND straight from the supply; the board shares GND.
+   strip DIN. The spare buffers only need fixed levels: tie the whole top row
+   (pins 9, 10, 12, 13 with VCC 14) to 5 V and the bottom row (pins 1, 4, 5
+   with GND 7) to GND; leave the outputs 6, 8, 11 open. The strip gets 5 V and
+   GND straight from the supply; the board shares GND. See the
+   [wiring diagram](#wiring).
 3. Flash stock WLED for ESP8266 (`WLED_x.y.z_ESP8266.bin`) via
    [install.wled.me](https://install.wled.me) or esptool:
 
@@ -255,7 +258,13 @@ to `build/sim/*.png`: several frames of one scenario under each other. The
 settings layout changed in this version, so the clock starts with defaults
 after the update.
 
-Wiring on the D1 mini:
+### Wiring
+
+![Wiring diagram](docs/wiring.svg)
+
+The D1 mini and the 74AHCT125 are drawn from the top with their real pin
+order (chip notch on the left). Regenerate the picture with
+`python3 docs/wiring.py docs/wiring.svg`.
 
 | Pin | To |
 | --- | --- |
