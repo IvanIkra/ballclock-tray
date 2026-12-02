@@ -45,6 +45,7 @@ static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
 static constexpr uint32_t kWeatherEveryMs = 15UL * 60 * 1000;
 static constexpr uint32_t kWeatherRetryMs = 60UL * 1000;
+static constexpr uint32_t kWifiRetryMs = 15000;
 static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
 NeoPixelBus<NeoGrbFeature, NeoEsp32Rmt0Ws2812xMethod> strip(LED_COUNT, kStripPin);
@@ -63,6 +64,7 @@ uint32_t weatherAt = 0;   // last successful fetch
 uint32_t weatherTryAt = 0;
 bool weatherDue = true;
 uint8_t playlistScene = 0;
+uint32_t wifiRetries = 0;  // since boot, shown on /api/state
 uint32_t playlistAt = 0;
 
 // --- settings -------------------------------------------------------------------
@@ -255,6 +257,12 @@ static void sendState() {
     }
     j += F("\"scenes\":");
     j += cfg.sceneMask;
+    j += F(",\"rssi\":");
+    j += WiFi.RSSI();
+    j += F(",\"uptime\":");
+    j += millis() / 1000;
+    j += F(",\"wifiRetries\":");
+    j += wifiRetries;
     j += F(",\"light\":");
     j += int(lightLevel);
     j += F(",\"lat\":");
@@ -354,6 +362,36 @@ static void startOnline() {
     Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
 }
 
+// --- Wi-Fi events -------------------------------------------------------------------
+
+// Reconnects on its own after any drop: in tests the core did not recover
+// from every disconnect, and WiFiManager does not retry once it has returned.
+static void pollWifi() {
+    static uint32_t lostAt = 0, retryAt = 0;
+    const uint32_t now = millis();
+    if (wm.getConfigPortalActive() || WiFi.status() == WL_CONNECTED) {
+        lostAt = 0;
+        return;
+    }
+    if (!lostAt) lostAt = retryAt = now;
+    if (now - lostAt >= kWifiRetryMs && now - retryAt >= kWifiRetryMs) {
+        retryAt = now;
+        wifiRetries++;
+        Serial.printf("wifi: retry %u\n", wifiRetries);
+        WiFi.disconnect();
+        WiFi.begin();  // the saved network
+    }
+}
+
+static void logWifi(WiFiEvent_t event, WiFiEventInfo_t info) {
+    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
+        Serial.printf("wifi: disconnected, reason %d\n", info.wifi_sta_disconnected.reason);
+    else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP)
+        Serial.printf("wifi: got %s, rssi %d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    else if (event == ARDUINO_EVENT_WIFI_STA_LOST_IP)
+        Serial.println("wifi: lost IP");
+}
+
 // --- button ---------------------------------------------------------------------------
 
 static void nextBackground() {
@@ -409,6 +447,7 @@ void setup() {
     strip.Begin();
     strip.Show();
 
+    WiFi.onEvent(logWifi);
     WiFi.setHostname(kHostname);  // before the mode, or the ESP32 ignores it
     WiFi.mode(WIFI_STA);
     // Full power (20 dBm) is not needed indoors and heats the small board
@@ -417,6 +456,10 @@ void setup() {
     wm.setConfigPortalBlocking(false);
     wm.setConfigPortalTimeout(0);
     wm.setTitle("BallClock");
+    // With a saved network the clock never falls back to setup mode on its
+    // own: after a power cut it may boot before the router, so it keeps
+    // retrying (pollWifi). Setup mode needs no saved network or a long press.
+    if (wm.getWiFiIsSaved()) wm.setEnableConfigPortal(false);
     if (wm.autoConnect(kApName)) startOnline();
 }
 
@@ -425,6 +468,7 @@ void loop() {
     const uint32_t now = millis();
 
     wm.process();
+    pollWifi();
     if (!online && WiFi.status() == WL_CONNECTED && !wm.getConfigPortalActive()) startOnline();
     if (online) server.handleClient();
     pollButton();
