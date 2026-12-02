@@ -60,21 +60,20 @@ def render(_layout=None) -> str:
     text(72, 200, "\u2212", 20, fill=BLK, weight="bold")
     dot(60, BOT, BLK)
 
-    # ---- Wemos D1 mini, top view, rotated: antenna left, USB right ----
+    # ---- ESP32-S3 SuperMini, top view, rotated: antenna left, USB right ----
     bx0, by0, bx1, by1 = 300, 290, 640, 430
     add(f'<rect x="{bx0}" y="{by0}" width="{bx1-bx0}" height="{by1-by0}" rx="10" fill="#1d4f7a"/>')
     add(f'<rect x="{bx1-6}" y="335" width="26" height="50" rx="4" fill="#aaa"/>')
-    text(bx1 + 7, 322, "USB", 13, "middle", "#555")
-    add(f'<rect x="{bx0+30}" y="330" width="120" height="60" rx="4" fill="#cfd8dc" stroke="#90a4ae"/>')
-    text(bx0 + 90, 350, "ESP-12", 13, "middle", "#37474f")
-    text(bx0 + 90, 370, "antenna", 12, "middle", "#37474f")
-    text(530, 352, "Wemos D1 mini", 16, "middle", "#fff", "bold")
-    text(530, 372, "top view", 12, "middle", "#cfe")
-    top_pins = ["RST", "A0", "D0", "D5", "D6", "D7", "D8", "3V3"]
-    bot_pins = ["TX", "RX", "D1", "D2", "D3", "D4", "G", "5V"]
+    text(bx1 + 12, 322, "USB", 13, "middle", "#555")
+    add(f'<rect x="{bx0+14}" y="335" width="40" height="50" rx="4" fill="#cfd8dc" stroke="#90a4ae"/>')
+    text(bx0 + 34, 360, "ant.", 12, "middle", "#37474f")
+    text(480, 352, "ESP32-S3 SuperMini", 16, "middle", "#fff", "bold")
+    text(480, 372, "top view, numbers are GPIOs", 12, "middle", "#cfe")
+    top_pins = ["7", "6", "5", "4", "3", "2", "1", "RX", "TX"]
+    bot_pins = ["8", "9", "10", "11", "12", "13", "3V3", "G", "5V"]
     px = {}
     for i, (t, b) in enumerate(zip(top_pins, bot_pins)):
-        x = 330 + 40 * i
+        x = 330 + 36 * i
         pad(x, by0 + 12)
         pad(x, by1 - 12)
         text(x, by0 + 30, t, 11, "middle", "#fff", "bold")
@@ -116,16 +115,15 @@ def render(_layout=None) -> str:
     text(1206, 418, "GND", 11, "start", BLK)
 
     # ---- TTP223 ----
-    tx0, ty0, tx1, ty1 = 420, 520, 540, 600
+    tx0, ty0, tx1, ty1 = 270, 560, 390, 640
     add(f'<rect x="{tx0}" y="{ty0}" width="{tx1-tx0}" height="{ty1-ty0}" rx="8" fill="#c92a2a"/>')
-    add('<circle cx="510" cy="548" r="14" fill="none" stroke="#fff" stroke-width="2"/>')
-    text(452, 555, "TTP223", 13, "middle", "#fff", "bold")
-    text(410, 612, "touch sensor:", 13, "end", "#555")
-    text(410, 630, "bridge", 13, "end", "#555")
-    text(410, 648, "pad A", 13, "end", "#555")
-    text(450, 532, "OUT", 10, "middle", "#fff")
-    text(428, 582, "VCC", 10, "start", "#fff")
-    text(500, 590, "GND", 10, "middle", "#fff")
+    add('<circle cx="350" cy="606" r="14" fill="none" stroke="#fff" stroke-width="2"/>')
+    text(305, 606, "TTP223", 13, "middle", "#fff", "bold")
+    text(260, 596, "touch sensor:", 13, "end", "#555")
+    text(260, 614, "bridge pad A", 13, "end", "#555")
+    text(330, 572, "OUT", 10, "middle", "#fff")
+    text(386, 590, "VCC", 10, "end", "#fff")
+    text(300, 628, "GND", 10, "middle", "#fff")
 
     # ---- wires ----
     # +5V; spare 74AHCT125 inputs and enables on the top row go to +5V
@@ -147,34 +145,34 @@ def render(_layout=None) -> str:
     wire([(x5_, y5_), (x5_, 470)], BLK); dot(960, 470, BLK)
     wire([chip[7], (1040, BOT)], BLK); dot(1040, BOT, BLK); dot(1040, 470, BLK)
     wire([(1200, sy1), (1200, BOT)], BLK); dot(1200, BOT, BLK)
-    wire([(500, ty1), (500, BOT)], BLK); dot(500, BOT, BLK)
+    wire([(300, ty1), (300, BOT)], BLK); dot(300, BOT, BLK)
 
-    # 3V3
-    x3, y3 = px["t3V3"]
-    wire([(x3, y3), (x3, 150), (260, 150), (260, 582), (tx0, 582)], ORG)
+    # 3V3 to the photoresistor and the touch sensor
+    x3, y3 = px["b3V3"]
+    wire([(x3, y3), (x3, 470), (420, 470), (420, 590), (tx1, 590)], ORG)
+    dot(480, 470, ORG)
 
-    # A0 + LDR + 10k
-    xa, ya = px["tA0"]
-    wire([(xa, ya), (xa, 220)], BLU)
-    wire([(xa, 220), (xa, 150)], ORG); dot(xa, 150, ORG)
-    wire([(xa, 220), (225, 220), (225, 560)], BLU)
-    wire([(225, 616), (225, BOT)], BLK); dot(225, BOT, BLK)
-    dot(xa, 220, BLU)
-    add(f'<rect x="{xa-10}" y="160" width="20" height="44" rx="6" fill="#f8f0d8" stroke="#8a6d1d" stroke-width="1.5"/>')
-    add(f'<path d="M{xa-6} 168 L{xa+6} 174 L{xa-6} 180 L{xa+6} 186 L{xa-6} 192 L{xa+6} 198" fill="none" stroke="#c0392b" stroke-width="1.5"/>')
-    text(xa + 18, 182, "photoresistor", 13, fill="#555")
-    add('<rect x="215" y="560" width="20" height="56" rx="4" fill="#f1e3c6" stroke="#8a6d1d" stroke-width="1.5"/>')
-    for yy in (572, 584, 596):
-        add(f'<line x1="215" y1="{yy}" x2="235" y2="{yy}" stroke="#8b4513" stroke-width="3"/>')
-    text(207, 588, "10 kΩ", 13, "end", "#555")
+    # GPIO9 + photoresistor + 10k
+    xl, yl = px["b9"]
+    wire([(480, 526), (480, 565)], BLU)
+    wire([(xl, yl), (xl, 545), (480, 545)], BLU); dot(480, 545, BLU)
+    wire([(480, 621), (480, BOT)], BLK); dot(480, BOT, BLK)
+    add('<rect x="470" y="482" width="20" height="44" rx="6" fill="#f8f0d8" stroke="#8a6d1d" stroke-width="1.5"/>')
+    add('<path d="M474 490 L486 496 L474 502 L486 508 L474 514 L486 520" fill="none" stroke="#c0392b" stroke-width="1.5"/>')
+    add(f'<line x1="480" y1="470" x2="480" y2="482" stroke="{ORG}" stroke-width="3.5"/>')
+    text(498, 504, "photoresistor", 13, fill="#555")
+    add('<rect x="470" y="565" width="20" height="56" rx="4" fill="#f1e3c6" stroke="#8a6d1d" stroke-width="1.5"/>')
+    for yy in (577, 589, 601):
+        add(f'<line x1="470" y1="{yy}" x2="490" y2="{yy}" stroke="#8b4513" stroke-width="3"/>')
+    text(498, 593, "10 kΩ", 13, "start", "#555")
 
-    # D2 -> TTP OUT
-    xd, yd = px["bD2"]
+    # GPIO8 -> TTP OUT
+    xd, yd = px["b8"]
     wire([(xd, yd), (xd, ty0)], BLU)
 
-    # RX -> 1A
-    xr, yr = px["bRX"]
-    wire([(xr, yr), (xr, 500), (840, 500), chip[2]], GRN)
+    # GPIO4 -> 1A
+    xr, yr = px["t4"]
+    wire([(xr, yr), (xr, 250), (720, 250), (720, 500), (840, 500), chip[2]], GRN)
 
     # 1Y -> 330R -> DIN
     wire([chip[3], (880, 540), (1120, 540), (1120, 380), (sx0, 380)], GRN)
@@ -196,7 +194,7 @@ def render(_layout=None) -> str:
 
     # ---- legend ----
     ly = 760
-    items = [(RED, "+5 V (after the fuse)"), (BLK, "GND"), (ORG, "3.3 V from the D1 mini"),
+    items = [(RED, "+5 V (after the fuse)"), (BLK, "GND"), (ORG, "3.3 V from the board"),
              (GRN, "strip data"), (BLU, "sensors")]
     x = 40
     for c, s in items:

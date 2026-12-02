@@ -3,7 +3,8 @@
 A wall clock made of 128 table tennis balls lit by a WS2812B strip, built on a
 3D-printed tray instead of glued balls on HDF. The shape and the strip layout
 follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
-the electronics box and a stand-alone firmware for the Wemos D1 mini are new.
+the electronics box and a stand-alone firmware for the ESP32-S3 SuperMini are
+new.
 
 Status: the tray, the box and the firmware are done and checked; the tiles
 are being printed. A mock-up with three ball variants (whole, drilled, cut)
@@ -24,7 +25,7 @@ picked whole balls; it is in the git history up to commit 674feb5.
 | --- | --- | --- |
 | Table tennis balls 40 mm, white, no print | 128 + ~10 | spares for rejects; measure them, see [Layout](#layout) |
 | WS2812B strip, 30 LED/m, 10 mm wide, IP30 | 5 m | 4.24 m used, 20 pieces |
-| Wemos D1 mini (ESP8266, 4 MB) | 1 | no pin headers |
+| ESP32-S3 SuperMini (4 MB flash) | 1 + 1 | no pin headers; a spare, clone boards vary |
 | 74AHCT125N, DIP-14 | 1 | 3.3 V → 5 V data level shifter |
 | Resistor 330 Ω | 1 | in the data line |
 | Photoresistor + resistor 10 kΩ | 1 + 1 | light sensor |
@@ -166,12 +167,12 @@ before joining the tiles.
 
 ## Electronics
 
-| D1 mini pin | To |
+| SuperMini pin | To |
 | --- | --- |
-| RX (GPIO3) | 74AHCT125 1A; 1Y → 330 Ω → strip DIN; 1OE to GND (the enable is active low) |
-| D2 (GPIO4) | TTP223 output (module on 3.3 V and GND); bridge its pad A so the output goes low on touch, like a button to GND |
-| A0 | photoresistor to 3.3 V, and 10 kΩ to GND |
-| 5V, G | +5 V and GND after the fuse |
+| GPIO4 | 74AHCT125 1A; 1Y → 330 Ω → strip DIN; 1OE to GND (the enable is active low) |
+| GPIO8 | TTP223 output (module on 3.3 V and GND); bridge its pad A so the output goes low on touch, like a button to GND |
+| GPIO9 (ADC1) | photoresistor to 3.3 V, and 10 kΩ to GND |
+| 5V, GND | +5 V and GND after the fuse |
 
 The spare buffers of the 74AHCT125 only need fixed levels: tie the whole top
 row (pins 9, 10, 12, 13 with VCC 14) to 5 V and the bottom row (pins 1, 4, 5
@@ -181,8 +182,9 @@ GND.
 
 ![Wiring diagram](docs/wiring.svg)
 
-The D1 mini and the 74AHCT125 are drawn from the top with their real pin
-order (chip notch on the left).
+The SuperMini and the 74AHCT125 are drawn from the top with their real pin
+order (chip notch on the left). Check the pin labels on your SuperMini before
+soldering: clones differ.
 
 ![Box layout and wire runs](docs/box_layout.svg)
 
@@ -228,7 +230,7 @@ LED pitch: `make docs`.
      notch, between two grooves.
    - Lay the buses along the real pads rather than the nominal heights: the
      strip pitch drifts about 1 mm over 7 LEDs.
-6. Flash the D1 mini over USB, then wire the box (see the
+6. Flash the SuperMini over USB, then wire the box (see the
    [box layout](#electronics)), test, and glue the balls with a drop of hot
    glue each.
 7. Glue the front frame on with filament pins in the holes along the plate
@@ -236,7 +238,7 @@ LED pitch: `make docs`.
 
 ## Clock firmware
 
-`firmware/clock` is a small stand-alone firmware for the D1 mini:
+`firmware/clock` is a small stand-alone firmware for the ESP32-S3 SuperMini:
 
 - **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
   point; a phone that joins it gets a captive portal to pick the home network.
@@ -274,14 +276,19 @@ LED pitch: `make docs`.
   into setup.
 - **Auto brightness** from the light sensor; a software current limit keeps the
   strip under 2.5 A whatever is shown.
-- **Strip** on GPIO3 (RX) through the ESP8266 DMA driver, so Wi-Fi does not
-  disturb the LED timing.
+- **Strip** on GPIO4 through the ESP32 RMT peripheral, which times the bits in
+  hardware, so Wi-Fi does not disturb the LEDs.
 
 ```bash
 make firmware                                  # regenerate LED tables, build
 cd firmware/clock && pio run -t upload         # flash over USB
 make sim                                       # preview the effects, see below
 ```
+
+The SuperMini has no USB-serial chip: the USB-C port goes straight to the
+ESP32-S3. If the first upload does not find the port, hold BOOT while plugging
+the board in. After that, updates go over Wi-Fi: open `/update` and upload
+`firmware/clock/.pio/build/supermini_s3/firmware.bin`.
 
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of

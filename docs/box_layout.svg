@@ -130,34 +130,36 @@
 <text x="985.9" y="994.2" font-size="16" text-anchor="end" fill="#222222" font-weight="bold" dominant-baseline="central">−</text>
 <rect x="1097.5" y="915.0" width="55.0" height="82.5" fill="#f4d35e" stroke="#9c7c00" rx="6"/>
 <text x="1161.0" y="956.8" font-size="12" text-anchor="start" fill="#7a5c00" font-weight="bold" dominant-baseline="central">MF-R300</text>
-<rect x="487.0" y="725.8" width="281.6" height="376.2" fill="#1d4f7a" rx="6"/>
-<rect x="520.0" y="739.0" width="215.6" height="165.0" fill="#cfd8dc" stroke="#90a4ae"/>
-<text x="627.8" y="811.5" font-size="13" text-anchor="middle" fill="#37474f" font-weight="bold" dominant-baseline="central">ESP-12</text>
-<text x="627.8" y="833.5" font-size="11" text-anchor="middle" fill="#37474f" font-weight="normal" dominant-baseline="central">antenna up</text>
-<rect x="564.0" y="1074.5" width="127.6" height="27.5" fill="#aaa"/>
-<circle cx="504.6" cy="816.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="816.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="504.6" cy="844.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="514.6" y="844.0" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">A0</text>
-<circle cx="751.0" cy="844.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="741.0" y="844.0" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">RX</text>
-<circle cx="504.6" cy="872.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="872.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="504.6" cy="899.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="899.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="741.0" y="899.9" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">D2</text>
-<circle cx="504.6" cy="927.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="927.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="504.6" cy="955.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="955.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="504.6" cy="983.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<circle cx="751.0" cy="983.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="741.0" y="983.8" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">G</text>
-<circle cx="504.6" cy="1011.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="514.6" y="1011.7" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">3V3</text>
-<circle cx="751.0" cy="1011.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
-<text x="741.0" y="1011.7" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">5V</text>
-<text x="627.8" y="981.0" font-size="14" text-anchor="middle" fill="#fff" font-weight="bold" dominant-baseline="central">D1 mini</text>
+<rect x="553.0" y="843.5" width="198.0" height="258.5" fill="#1d4f7a" rx="6"/>
+<rect x="591.5" y="1080.0" width="77.0" height="22.0" fill="#aaa"/>
+<rect x="613.5" y="851.2" width="104.5" height="44.0" fill="#cfd8dc" stroke="#90a4ae"/>
+<text x="665.8" y="873.2" font-size="11" text-anchor="middle" fill="#37474f" font-weight="normal" dominant-baseline="central">antenna up</text>
+<circle cx="568.4" cy="1076.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="578.4" y="1076.7" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">5V</text>
+<circle cx="735.6" cy="1076.7" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="1048.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="578.4" y="1048.8" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">GND</text>
+<circle cx="735.6" cy="1048.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="1020.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="578.4" y="1020.8" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">3V3</text>
+<circle cx="735.6" cy="1020.8" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="992.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="735.6" cy="992.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="964.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="735.6" cy="964.9" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="937.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="735.6" cy="937.0" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="725.6" y="937.0" font-size="11" text-anchor="end" fill="#fff" font-weight="bold" dominant-baseline="central">IO4</text>
+<circle cx="568.4" cy="909.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="735.6" cy="909.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="881.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="578.4" y="881.1" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">IO9</text>
+<circle cx="735.6" cy="881.1" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<circle cx="568.4" cy="853.2" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="578.4" y="853.2" font-size="11" text-anchor="start" fill="#fff" font-weight="bold" dominant-baseline="central">IO8</text>
+<circle cx="735.6" cy="853.2" r="6" fill="#e9c46a" stroke="#8a6d1d"/>
+<text x="648.0" y="971.0" font-size="13" text-anchor="middle" fill="#fff" font-weight="bold" dominant-baseline="central">ESP32-S3</text>
+<text x="648.0" y="991.0" font-size="12" text-anchor="middle" fill="#cfe" font-weight="normal" dominant-baseline="central">SuperMini</text>
 <rect x="995.2" y="673.0" width="61.6" height="209.0" fill="#2d2d2d" rx="1"/>
 <path d="M1012.0 673.0 A14 14 0 0 0 1040.0 673.0" fill="#fbfbf9"/>
 <rect x="974.3" y="689.3" width="19.8" height="8.8" fill="#bbb"/>
@@ -197,9 +199,9 @@
 <circle cx="971.0" cy="861.3" r="5" fill="#222222"/>
 <path d="M971.0 861.3 L951.2 861.3 L951.2 1008.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M971.0 861.3 L951.2 861.3 L951.2 1008.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M751.0 983.8 L795.0 983.8 L795.0 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M751.0 983.8 L795.0 983.8 L795.0 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="795.0" cy="1168.0" r="5" fill="#222222"/>
+<path d="M568.4 1048.8 L492.5 1048.8 L492.5 1091.0 L366.0 1091.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M568.4 1048.8 L492.5 1048.8 L492.5 1091.0 L366.0 1091.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="366.0" cy="1091.0" r="5" fill="#222222"/>
 <path d="M366.0 937.0 L366.0 1168.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M366.0 937.0 L366.0 1168.0" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="366.0" cy="1168.0" r="5" fill="#222222"/>
@@ -216,43 +218,39 @@
 <path d="M1125.0 898.5 L779.6 898.5 L779.6 1124.0 L311.0 1124.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M1125.0 898.5 L779.6 898.5 L779.6 1124.0 L311.0 1124.0" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1125.0" cy="898.5" r="5" fill="#d62828"/>
-<path d="M751.0 1011.7 L779.6 1011.7" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M751.0 1011.7 L779.6 1011.7" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="779.6" cy="1011.7" r="5" fill="#d62828"/>
+<path d="M568.4 1076.7 L525.5 1076.7 L525.5 1124.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M568.4 1076.7 L525.5 1076.7 L525.5 1124.0" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="525.5" cy="1124.0" r="5" fill="#d62828"/>
 <path d="M822.5 1091.0 L822.5 1124.0 L779.6 1124.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M822.5 1091.0 L822.5 1124.0 L779.6 1124.0" fill="none" stroke="#d62828" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="779.6" cy="1124.0" r="5" fill="#d62828"/>
-<path d="M751.0 844.0 L872.0 844.0 L872.0 721.6 L984.2 721.6" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M751.0 844.0 L872.0 844.0 L872.0 721.6 L984.2 721.6" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M735.6 937.0 L757.6 937.0 L757.6 832.5 L872.0 832.5 L872.0 721.6 L984.2 721.6" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M735.6 937.0 L757.6 937.0 L757.6 832.5 L872.0 832.5 L872.0 721.6 L984.2 721.6" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M984.2 749.6 L949.0 749.6 L949.0 739.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M984.2 749.6 L949.0 749.6 L949.0 739.0" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M949.0 673.0 L949.0 662.0 L1037.0 662.0 L1037.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
 <path d="M949.0 673.0 L949.0 662.0 L1037.0 662.0 L1037.0 634.5" fill="none" stroke="#2b9348" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M504.6 844.0 L388.0 844.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M504.6 844.0 L388.0 844.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="388.0" cy="844.0" r="5" fill="#1971c2"/>
-<path d="M388.0 844.0 L388.0 684.0 L569.5 684.0 L569.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M388.0 844.0 L388.0 684.0 L569.5 684.0 L569.5 634.5" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M504.6 1011.7 L470.5 1011.7 L470.5 959.0 L481.5 959.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M504.6 1011.7 L470.5 1011.7 L470.5 959.0 L481.5 959.0" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M481.5 959.0 L481.5 673.0 L597.0 673.0 L597.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M481.5 959.0 L481.5 673.0 L597.0 673.0 L597.0 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M751.0 899.9 L782.9 899.4 L782.9 689.5 L652.0 689.5 L652.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M751.0 899.9 L782.9 899.4 L782.9 689.5 L652.0 689.5 L652.0 634.5" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M333.0 1168.0 L333.0 678.5 L542.0 678.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M333.0 1168.0 L333.0 678.5 L542.0 678.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<path d="M542.0 678.5 L542.0 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M542.0 678.5 L542.0 634.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M333.0 1168.0 L333.0 670.8 L558.5 670.8 L558.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M333.0 1168.0 L333.0 670.8 L558.5 670.8 L558.5 634.5" fill="none" stroke="#222222" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="333.0" cy="1168.0" r="5" fill="#222222"/>
-<path d="M481.5 673.0 L624.5 673.0 L624.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
-<path d="M481.5 673.0 L624.5 673.0 L624.5 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="481.5" cy="959.0" r="5" fill="#e67700"/>
+<path d="M568.4 1020.8 L513.4 1020.8 L513.4 686.2 L602.5 686.2 L602.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M568.4 1020.8 L513.4 1020.8 L513.4 686.2 L602.5 686.2 L602.5 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M580.5 686.2 L580.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M580.5 686.2 L580.5 634.5" fill="none" stroke="#e67700" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="580.5" cy="686.2" r="5" fill="#e67700"/>
+<path d="M568.4 881.1 L528.8 881.1 L528.8 701.6 L624.5 701.6 L624.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M568.4 881.1 L528.8 881.1 L528.8 701.6 L624.5 701.6 L624.5 634.5" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M528.8 816.0 L388.0 816.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M528.8 816.0 L388.0 816.0 L388.0 849.0 L366.0 849.0" fill="none" stroke="#1971c2" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="528.8" cy="816.0" r="5" fill="#1971c2"/>
+<path d="M568.4 853.2 L543.1 853.2 L543.1 717.0 L646.5 717.0 L646.5 634.5" fill="none" stroke="#fff" stroke-width="8.5" stroke-linejoin="round"/>
+<path d="M568.4 853.2 L543.1 853.2 L543.1 717.0 L646.5 717.0 L646.5 634.5" fill="none" stroke="#7b2cbf" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="297.0" y="1146.0" font-size="13" text-anchor="end" fill="#d62828" font-weight="bold" dominant-baseline="central">to the buses: +5 V, GND</text>
-<text x="608.0" y="603.5" font-size="13" text-anchor="middle" fill="#1971c2" font-weight="bold" dominant-baseline="central">to the sensors: photoresistor (3V3, A0), TTP223 (OUT, 3V3, GND)</text>
+<text x="608.0" y="603.5" font-size="13" text-anchor="middle" fill="#1971c2" font-weight="bold" dominant-baseline="central">to the sensors: photoresistor (3V3, IO9), TTP223 (GND, 3V3, OUT to IO8)</text>
 <text x="1037.0" y="603.5" font-size="13" text-anchor="start" fill="#2b9348" font-weight="bold" dominant-baseline="central">DIN to the strip start</text>
-<text x="40.0" y="1279.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">Two grooves with the strip run under the box floor: lay the parts on top and tape the bottom of the D1 mini.</text>
-<text x="40.0" y="1301.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">11 mm under the lid: no pin headers on the D1 mini, solder the wires into its holes; lay the capacitor and the</text>
-<text x="40.0" y="1323.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">fuse on their side. Flash the D1 mini before mounting it: its USB faces a wall, later updates go over Wi-Fi.</text>
+<text x="40.0" y="1279.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">Two grooves with the strip run under the box floor: lay the parts on top and tape the bottom of the board.</text>
+<text x="40.0" y="1301.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">11 mm under the lid: no pin headers on the board, solder the wires into its holes; lay the capacitor and the</text>
+<text x="40.0" y="1323.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">fuse on their side. Flash the board before mounting it: its USB faces a wall, later updates go over Wi-Fi.</text>
 <text x="40.0" y="1345.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">The photoresistor and the TTP223 sit in the top rim, about 20 cm away; the 10k resistor stays in the box.</text>
 <text x="40.0" y="1367.6" font-size="14" text-anchor="start" fill="#333" font-weight="normal" dominant-baseline="central">Spare 74AHCT125 pins as in docs/wiring.svg: left row 1-4-5-7 to GND, right row 14-13-12-10-9 to +5 V.</text>
 </svg>

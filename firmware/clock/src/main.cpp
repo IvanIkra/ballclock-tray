@@ -1,16 +1,16 @@
-// BallClock: 128 table tennis balls on a WS2812B strip, Wemos D1 mini.
+// BallClock: 128 table tennis balls on a WS2812B strip, ESP32-S3 SuperMini.
 //
 // - Wi-Fi setup: on first start (or after a long button press) the clock
 //   opens the "BallClock-Setup" access point with a captive portal.
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
-// - Button on D2: short press = next scene (or next background when no
+// - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background, hold 5 s = forget Wi-Fi.
-// - Light sensor on A0 for auto brightness and the night mode.
+// - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
-// - Strip data on GPIO3 (RX) through the ESP8266 DMA driver, so Wi-Fi
-//   interrupts do not disturb the LED timing.
+// - Strip data on GPIO4 through the RMT peripheral, which times the bits in
+//   hardware, so Wi-Fi does not disturb the LEDs.
 //
 // Rendering lives in engine.h and builds on a desktop too (see sim/).
 // Digit layout, fonts, palettes, the gradient and noise backgrounds follow
@@ -18,11 +18,11 @@
 
 #include <Arduino.h>
 #include <EEPROM.h>
-#include <ESP8266HTTPClient.h>
-#include <ESP8266HTTPUpdateServer.h>
-#include <ESP8266WebServer.h>
-#include <ESP8266WiFi.h>
-#include <ESP8266mDNS.h>
+#include <ESPmDNS.h>
+#include <HTTPClient.h>
+#include <HTTPUpdateServer.h>
+#include <WebServer.h>
+#include <WiFi.h>
 #include <NeoPixelBus.h>
 #include <WiFiManager.h>
 #include <sys/time.h>
@@ -34,8 +34,9 @@
 #include "palettes.h"
 #include "settings.h"
 
-static constexpr uint8_t kButtonPin = D2;  // to GND, internal pull-up
-static constexpr uint8_t kLightPin = A0;   // LDR to 3.3 V, 10k to GND
+static constexpr uint8_t kStripPin = 4;   // to the 74AHCT125, then DIN
+static constexpr uint8_t kButtonPin = 8;  // to GND, internal pull-up
+static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
 static constexpr uint32_t kLongPressMs = 5000;
@@ -46,9 +47,9 @@ static constexpr uint32_t kWeatherEveryMs = 15UL * 60 * 1000;
 static constexpr uint32_t kWeatherRetryMs = 60UL * 1000;
 static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
-NeoPixelBus<NeoGrbFeature, NeoEsp8266Dma800KbpsMethod> strip(LED_COUNT);
-ESP8266WebServer server(80);
-ESP8266HTTPUpdateServer updater;
+NeoPixelBus<NeoGrbFeature, NeoEsp32Rmt0Ws2812xMethod> strip(LED_COUNT, kStripPin);
+WebServer server(80);
+HTTPUpdateServer updater;
 WiFiManager wm;
 
 Settings cfg;
@@ -335,7 +336,7 @@ static void handleScene() {
 
 static void startOnline() {
     online = true;
-    configTime(cfg.tz, "pool.ntp.org", "time.google.com");
+    configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
     MDNS.begin(kHostname);
     MDNS.addService("http", "tcp", 80);
     server.on("/", [] { server.send_P(200, "text/html", kPage); });
@@ -395,18 +396,20 @@ static void pollButton() {
 // --- main ---------------------------------------------------------------------------------
 
 void setup() {
-    Serial.begin(115200, SERIAL_8N1, SERIAL_TX_ONLY);  // RX is the LED pin
+    Serial.begin(115200);
     pinMode(kButtonPin, INPUT_PULLUP);
+    analogReadResolution(10);  // 0..1023, the scale the engine expects
+    analogSetPinAttenuation(kLightPin, ADC_11db);  // up to about 3.1 V
     loadSettings();
     setenv("TZ", cfg.tz, 1);
     tzset();
-    engineBegin(ESP.getChipId() ^ RANDOM_REG32);
+    engineBegin(uint32_t(ESP.getEfuseMac()) ^ esp_random());
 
     strip.Begin();
     strip.Show();
 
+    WiFi.setHostname(kHostname);  // before the mode, or the ESP32 ignores it
     WiFi.mode(WIFI_STA);
-    WiFi.hostname(kHostname);
     wm.setConfigPortalBlocking(false);
     wm.setConfigPortalTimeout(0);
     wm.setTitle("BallClock");
@@ -419,10 +422,7 @@ void loop() {
 
     wm.process();
     if (!online && WiFi.status() == WL_CONNECTED && !wm.getConfigPortalActive()) startOnline();
-    if (online) {
-        server.handleClient();
-        MDNS.update();
-    }
+    if (online) server.handleClient();
     pollButton();
     pollPlaylist();
     pollWeather();

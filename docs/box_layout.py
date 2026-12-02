@@ -3,7 +3,7 @@
 
 The plate, grooves, box walls, jack, lid bosses, notches and power bus
 heights come from ``ballclock`` for the given ball size; part sizes are
-typical (D1 mini 34.2 x 25.6 mm, DIP-14, capacitor 8 x 12 mm) and are placed
+typical (ESP32-S3 SuperMini 23.5 x 18 mm, DIP-14, capacitor 8 x 12 mm) and are placed
 by hand inside the box.
 
 Usage: python3 -m docs.box_layout [--ball-d MM] [--led-pitch MM] docs/box_layout.svg
@@ -187,26 +187,27 @@ def render(layout: Layout) -> str:
     q = p(fx, 27.2)
     text(q[0] + 36, q[1], "MF-R300", 12, "start", "#7a5c00", "bold")
 
-    # D1 mini, antenna up
-    rect(101, 14, 126.6, 48.2, fill="#1d4f7a", rx="6")
-    rect(104, 32, 123.6, 47, fill="#cfd8dc", stroke="#90a4ae")
-    q = p(113.8, 39.5)
-    text(q[0], q[1] - 10, "ESP-12", 13, "middle", "#37474f", "bold")
-    text(q[0], q[1] + 12, "antenna up", 11, "middle", "#37474f")
-    rect(108, 14, 119.6, 16.5, fill="#aaa")
-    left = ["RST", "A0", "D0", "D5", "D6", "D7", "D8", "3V3"]
-    right = ["TX", "RX", "D1", "D2", "D3", "D4", "G", "5V"]
+    # ESP32-S3 SuperMini, USB down, antenna up. The header pitch is 2.54 mm
+    # and the rows are 15.2 mm apart; the left row holds the power pins.
+    rect(107, 14, 125, 37.5, fill="#1d4f7a", rx="6")
+    rect(110.5, 14, 117.5, 16, fill="#aaa")
+    rect(112.5, 32.8, 122, 36.8, fill="#cfd8dc", stroke="#90a4ae")
+    text(p(117.25, 34.8)[0], p(117.25, 34.8)[1], "antenna up", 11, "middle", "#37474f")
+    left = ["5V", "GND", "3V3", "13", "12", "11", "10", "9", "8"]
+    right = ["TX", "RX", "1", "2", "3", "4", "5", "6", "7"]
     pin = {}
-    for i in range(8):
-        y = 39.99 - 2.54 * i
-        for x, name, sd in ((102.6, left[i], 1), (125.0, right[i], -1)):
+    for i in range(9):
+        y = 16.3 + 2.54 * i
+        for x, name, sd in ((108.4, left[i], 1), (123.6, "IO" + right[i], -1)):
             c = p(x, y)
             add(f'<circle cx="{c[0]:.1f}" cy="{c[1]:.1f}" r="6" fill="#e9c46a" stroke="#8a6d1d"/>')
             pin[name] = (x, y)
-            if name in ("A0", "3V3", "RX", "D2", "G", "5V"):
-                text(c[0] + 10 * sd, c[1], name, 11, "start" if sd > 0 else "end", "#fff", "bold")
-    q = p(113.8, 25)
-    text(q[0], q[1], "D1 mini", 14, "middle", "#fff", "bold")
+            if name in ("5V", "GND", "3V3", "9", "8", "IO4"):
+                label = name if name[0] in "5G3I" else "IO" + name
+                text(c[0] + 10 * sd, c[1], label, 11, "start" if sd > 0 else "end", "#fff", "bold")
+    q = p(116, 25)
+    text(q[0] - 4, q[1] - 10, "ESP32-S3", 13, "middle", "#fff", "bold")
+    text(q[0] - 4, q[1] + 10, "SuperMini", 12, "middle", "#cfe")
 
     # 74AHCT125, notch up: left column 1..7 top-down, right 14..8 top-down
     rect(147.2, 34, 152.8, 53, fill="#2d2d2d", rx="1")
@@ -241,7 +242,7 @@ def render(layout: Layout) -> str:
 
     # ---- wires ----
     xl = iw0 - 1.0  # exit through the left wall notch
-    # GND: jack lug, feed to the buses, chip column 1-4-5-7, D1 G, cap -, 10k
+    # GND: jack lug, feed to the buses, chip column 1-4-5-7, board GND, cap -, 10k
     wire([(jm, 22.5), (143.2, 22.5), (143.2, 8), (xl, 8)], BLK)
     dot(143.2, 22.5, BLK)
     wire([(136.6, 15), (136.6, 8)], BLK)
@@ -250,11 +251,11 @@ def render(layout: Layout) -> str:
     for n in (4, 5, 7):
         dot(145, chip[n][1], BLK)
     wire([(145, 35.88), (143.2, 35.88), (143.2, 22.5)], BLK)
-    wire([pin["G"], (129, 22.21 + 2.54), (129, 8)], BLK)
-    dot(129, 8, BLK)
+    wire([pin["GND"], (101.5, pin["GND"][1]), (101.5, 15), (90, 15)], BLK)
+    dot(90, 15, BLK)
     wire([(90, 29), (90, 8)], BLK)
     dot(90, 8, BLK)
-    # +5V: jack lug, fuse, chip column 14-13-12-10-9, D1 5V, cap +, feed
+    # +5V: jack lug, fuse, chip column 14-13-12-10-9, board 5V, cap +, feed
     wire([(jp, 22.5), (fx, 22.5), (fx, 23.5)], RED)
     wire([(fx, 31), (fx, 32.5), (162.5, 32.5), (162.5, 51.12), chip[14]], RED)
     wire([chip[14], (155, 51.12), (155, 38.42)], RED)
@@ -262,32 +263,33 @@ def render(layout: Layout) -> str:
         dot(155, chip[n][1], RED)
     wire([(fx, 32.5), (127.6, 32.5), (127.6, 12), (xl, 12)], RED)
     dot(fx, 32.5, RED)
-    wire([pin["5V"], (127.6, 22.21)], RED)
-    dot(127.6, 22.21, RED)
+    wire([pin["5V"], (104.5, pin["5V"][1]), (104.5, 12)], RED)
+    dot(104.5, 12, RED)
     wire([(131.5, 15), (131.5, 12), (127.6, 12)], RED)
     dot(127.6, 12, RED)
-    # data: RX -> 1A, 1Y -> 330 -> up through the notch to the strip start
+    # data: IO4 -> 1A, 1Y -> 330 -> up through the notch to the strip start
     nd, ns = inside[1], inside[0]  # notch x' for DIN and for the sensors
     yt = y1 + 0.5
-    wire([pin["RX"], (136, 37.45), (136, 48.58), chip[2]], GRN)
+    wire([pin["IO4"], (125.6, 29.0), (125.6, 38.5), (136, 38.5), (136, 48.58), chip[2]], GRN)
     wire([chip[3], (143, 46.04), (143, 47)], GRN)
     wire([(143, 53), (143, 54), (nd - 1, 54), (nd - 1, yt)], GRN)
-    # light sensor: A0 node with 10k, two wires up to the photoresistor
-    wire([pin["A0"], (92, 37.45), (92, 37), (90, 37)], BLU)
-    dot(92, 37.45, BLU)
-    wire([(92, 37.45), (92, 52), (ns - 3.5, 52), (ns - 3.5, yt)], BLU)
-    wire([pin["3V3"], (99.5, 22.21), (99.5, 27), (100.5, 27)], ORG)
-    wire([(100.5, 27), (100.5, 53), (ns - 1, 53), (ns - 1, yt)], ORG)
-    # touch module: D2 and its own 3V3 / GND go up through the same notch
-    wire([pin["D2"], (127.9, 32.42), (127.9, 51.5), (ns + 4, 51.5), (ns + 4, yt)], PUR)
-    wire([(87.0, 8), (87.0, 52.5), (ns - 6, 52.5)], BLK)
-    wire([(ns - 6, 52.5), (ns - 6, yt)], BLK)
+    # five wires up through the sensor notch, nested so they do not cross:
+    # TTP223 GND, 3V3 twice (photoresistor, TTP223), IO9, IO8
+    s_gnd, s_3a, s_3b, s_l, s_b = ns - 4.5, ns - 2.5, ns - 0.5, ns + 1.5, ns + 3.5
+    wire([(87.0, 8), (87.0, 53.2), (s_gnd, 53.2), (s_gnd, yt)], BLK)
     dot(87.0, 8, BLK)
-    wire([(100.5, 53), (ns + 1.5, 53), (ns + 1.5, yt)], ORG)
-    dot(100.5, 27, ORG)
+    wire([pin["3V3"], (103.4, pin["3V3"][1]), (103.4, 51.8), (s_3b, 51.8), (s_3b, yt)], ORG)
+    wire([(s_3a, 51.8), (s_3a, yt)], ORG)
+    dot(s_3a, 51.8, ORG)
+    # light sensor: IO9 node with the 10k to GND (crosses 3V3, not joined)
+    wire([pin["9"], (104.8, pin["9"][1]), (104.8, 50.4), (s_l, 50.4), (s_l, yt)], BLU)
+    wire([(104.8, 40), (92, 40), (92, 37), (90, 37)], BLU)
+    dot(104.8, 40, BLU)
+    # touch module output
+    wire([pin["8"], (106.1, pin["8"][1]), (106.1, 49), (s_b, 49), (s_b, yt)], PUR)
 
     lab = [((L0 + 1, 10), "to the buses: +5 V, GND", "end", -14, RED),
-           ((ns, y1 + 1.5), "to the sensors: photoresistor (3V3, A0), TTP223 (OUT, 3V3, GND)",
+           ((ns, y1 + 1.5), "to the sensors: photoresistor (3V3, IO9), TTP223 (GND, 3V3, OUT to IO8)",
             "middle", -20, BLU),
            ((nd - 1, y1 + 1.5), "DIN to the strip start", "start", -20, GRN)]
     for (x, y), s, anc, off, col in lab:
@@ -296,9 +298,9 @@ def render(layout: Layout) -> str:
 
     ny = DY + (y1 - y0) * S + 50
     notes = [
-        "Two grooves with the strip run under the box floor: lay the parts on top and tape the bottom of the D1 mini.",
-        "11 mm under the lid: no pin headers on the D1 mini, solder the wires into its holes; lay the capacitor and the",
-        "fuse on their side. Flash the D1 mini before mounting it: its USB faces a wall, later updates go over Wi-Fi.",
+        "Two grooves with the strip run under the box floor: lay the parts on top and tape the bottom of the board.",
+        "11 mm under the lid: no pin headers on the board, solder the wires into its holes; lay the capacitor and the",
+        "fuse on their side. Flash the board before mounting it: its USB faces a wall, later updates go over Wi-Fi.",
         "The photoresistor and the TTP223 sit in the top rim, about 20 cm away; the 10k resistor stays in the box.",
         "Spare 74AHCT125 pins as in docs/wiring.svg: left row 1-4-5-7 to GND, right row 14-13-12-10-9 to +5 V.",
     ]
