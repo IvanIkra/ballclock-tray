@@ -336,6 +336,7 @@ static void handleScene() {
 
 static void startOnline() {
     online = true;
+    WiFi.setTxPower(WIFI_POWER_15dBm);  // the portal may have reset it
     configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
     MDNS.begin(kHostname);
     MDNS.addService("http", "tcp", 80);
@@ -410,6 +411,9 @@ void setup() {
 
     WiFi.setHostname(kHostname);  // before the mode, or the ESP32 ignores it
     WiFi.mode(WIFI_STA);
+    // Full power (20 dBm) is not needed indoors and heats the small board
+    // in its closed box; 15 dBm still covers a flat.
+    WiFi.setTxPower(WIFI_POWER_15dBm);
     wm.setConfigPortalBlocking(false);
     wm.setConfigPortalTimeout(0);
     wm.setTitle("BallClock");
@@ -439,4 +443,5 @@ void loop() {
         frameAt = now;
         renderFrame();
     }
+    delay(1);  // let the CPU idle between frames instead of spinning
 }
