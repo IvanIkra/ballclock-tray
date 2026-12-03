@@ -87,6 +87,7 @@ make lint       # ruff
 | --- | --- |
 | `tile_1.stl` … `tile_4.stl` | the tray in four tiles, left to right; tile 1 holds the electronics box |
 | `box_lid.stl` | box lid, two M3 × 8 screws |
+| `box_lid_solid.stl` | the same lid without the jack notch, for an adapter cable fed straight through the rim hole |
 | `frame_1.stl` … `frame_4.stl` | front frame: left corner, top, bottom, right corner |
 | `tray.scad` | generated data for the CAD files |
 

@@ -254,7 +254,9 @@ module frame_print(i) {
     translate([0, 0, -T]) frame_piece(i);
 }
 
-module box_lid() {
+// jack = false: a solid lid for a cable fed straight through the rim hole
+// instead of the panel jack
+module box_lid(jack = true) {
     x0 = box[0]; y0 = box[1]; x1 = box[2]; y1 = box[3];
     c = 0.3;
     difference() {
@@ -264,7 +266,7 @@ module box_lid() {
             cylinder(d = HEAD_D, h = LID_HEAD_H);
         }
         // notch for the jack nut and body, open on the jack side
-        translate([jack_notch[0], jack_notch[1] - 1, lid_z - eps])
+        if (jack) translate([jack_notch[0], jack_notch[1] - 1, lid_z - eps])
             cube([jack_notch[2] - jack_notch[0], jack_notch[3] - jack_notch[1] + 1, LID_T + 2 * eps]);
         // name on the outside in the clock's pixel font, one dot per pixel
         for (p = lid_text_dots) translate([p[0], p[1], lid_z - eps])
