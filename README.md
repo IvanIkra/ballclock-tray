@@ -31,8 +31,8 @@ picked whole balls; it is in the git history up to commit 674feb5.
 | Photoresistor + resistor 10 kΩ | 1 + 1 | light sensor |
 | TTP223 touch module | 1 | about 15 × 11 mm, pad A either way |
 | Capacitor 1000 µF 10 V, 105 °C, 8 × 12 mm | 1 | |
-| PTC fuse Bourns MF-R300 (3 A hold) | 1 | right after the jack; measure it before soldering: a genuine one is 0.02–0.05 Ω, a look-alike marked "UF300" measured 0.75 Ω and dropped 0.7 V at 1 A, enough to reset the board |
-| Wall adapter 5 V 4 A, plug 5.5 × 2.5 | 1 | no mains inside the clock |
+| PTC fuse MF-R300 (3 A hold) | 1 | right after the jack; measure it on its own before soldering, it should be 0.02–0.05 Ω |
+| Wall adapter 5 V 4 A, plug 5.5 × 2.5 | 1 | no mains inside the clock; a thin bench-supply lead with a loose plug can drop 0.7 V at 1 A and reset the board, so test with this adapter |
 | Panel DC jack 5.5 × 2.5, M11 thread | 1 | sizes in `JACK_*`, `ballclock/tray.py` |
 | Heat-set inserts M3, ⌀4 × 5 mm | 8 + spares | measure, set `INSERT_D` |
 | Screws M3 × 8, socket head (DIN 912) | 8 | 6 for the seams, 2 for the lid |
