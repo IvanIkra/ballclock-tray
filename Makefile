@@ -6,7 +6,7 @@ BALL_D ?= 40.0
 LED_PITCH ?= 33.15
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stl previews data firmware-data firmware sim docs card check overlap test lint clean
+.PHONY: all stl previews data firmware-data firmware sim mock docs card check overlap test lint clean
 
 all: stl check
 
@@ -42,6 +42,10 @@ sim:
 	$(CXX) -std=c++17 -O2 -Wall -Wextra -o $(BUILD)/sim/sim $(SIM_SRC)
 	$(BUILD)/sim/sim $(BUILD)/sim
 	$(PYTHON) firmware/clock/sim/ppm2png.py $(BUILD)/sim
+
+# the settings page without the clock: http://localhost:8765/
+mock:
+	$(PYTHON) firmware/clock/mock/clock_mock.py 8765
 
 stl: data
 	@for k in 1 2 3 4; do echo "  STL tile_$$k"; $(SCAD) --export-format binstl -q -D k=$$((k-1)) -o $(BUILD)/tile_$$k.stl cad/tile.scad || exit 1; done

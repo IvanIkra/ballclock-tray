@@ -1,0 +1,228 @@
+"""A stand-in for the clock's web server, to work on the settings page without
+the clock: `make mock`, then open http://localhost:8765/.
+
+It serves the page straight from src/page.h and reads the field names,
+limits and list names from the firmware headers, so it follows the firmware.
+The handlers copy main.cpp: form-encoded POSTs, every change answered with the
+full state, values clamped to the field limits.
+"""
+
+import json
+import re
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+SRC = Path(__file__).resolve().parent.parent / "src"
+
+
+def page_html() -> str:
+    text = (SRC / "page.h").read_text()
+    return text.split('R"HTML(', 1)[1].rsplit(')HTML"', 1)[0]
+
+
+def _enum_counts(text: str) -> dict[str, int]:
+    """Values of the k...Count enum members in settings.h."""
+    counts = {}
+    for body in re.findall(r"enum \w+ : uint8_t \{(.*?)\};", text, re.S):
+        names = [re.sub(r"//.*", "", n).strip() for n in re.sub(r"//[^\n]*", "", body).split(",")]
+        names = [n for n in names if n]
+        for i, n in enumerate(names):
+            counts[n] = i
+    return counts
+
+
+def _value(expr: str, consts: dict[str, int]) -> int:
+    expr = expr.strip()
+    m = re.fullmatch(r"(\w+)\s*-\s*(\d+)", expr)
+    if m:
+        return consts[m.group(1)] - int(m.group(2))
+    return consts[expr] if expr in consts else int(expr)
+
+
+def fields() -> dict[str, tuple[int, int]]:
+    """name -> (lo, hi) from kFields in settings.h."""
+    text = (SRC / "settings.h").read_text()
+    consts = _enum_counts(text)
+    out = {}
+    for name, lo, hi in re.findall(r'SF\("(\w+)",\s*[\w.]+,\s*([^,]+),\s*([^)]+)\)', text):
+        out[name] = (_value(lo, consts), _value(hi, consts))
+    return out
+
+
+def name_list(header: str, array: str) -> list[str]:
+    text = (SRC / header).read_text()
+    body = re.search(array + r"\[[^\]]*\] = \{(.*?)\};", text, re.S).group(1)
+    return re.findall(r'"([^"]*)"', body)
+
+
+def palettes() -> list[str]:
+    text = (SRC / "palettes.h").read_text()
+    body = re.search(r"kPalettes\[PALETTE_COUNT\]\[16\] = \{(.*?)\n\};", text, re.S).group(1)
+    rows = re.findall(r"\{([^}]*)\}", body)
+    return ["".join(v[2:] for v in re.findall(r"0x[0-9a-fA-F]{6}", row)).lower() for row in rows]
+
+
+def meta() -> dict:
+    return {
+        "palettes": palettes(),
+        "backs": name_list("settings.h", "kBackNames"),
+        "pals": name_list("palettes.h", "kPaletteNames"),
+        "fonts": name_list("font.h", "kFontNames"),
+        "styles": name_list("settings.h", "kStyleNames"),
+        "trans": name_list("settings.h", "kTransNames"),
+        "chimes": name_list("settings.h", "kChimeNames"),
+        "nights": name_list("settings.h", "kNightNames"),
+    }
+
+
+LOOK = ("back", "pal", "backBright", "speed", "scale", "angle", "font", "style", "trans", "r", "g", "b")
+
+# defaultSettings() in settings.h
+DEFAULTS = {
+    "back": 0, "pal": 0, "backBright": 160, "speed": 50, "scale": 50, "angle": 0, "font": 1, "style": 0,
+    "trans": 1, "r": 255, "g": 190, "b": 120, "playlist": 0, "ring": 0, "chime": 1, "tempEvery": 0,
+    "weatherOn": 0, "bright": 120, "autoBright": 1, "brightMin": 8, "brightMax": 200, "nightSrc": 1,
+    "nightFrom": 23, "nightTo": 7, "nightBright": 6, "nightLight": 12, "nr": 255, "ng": 20, "nb": 0,
+}
+
+
+class Clock:
+    def __init__(self):
+        self.limits = fields()
+        self.reset()
+        self.started = time.time()
+
+    def reset(self):
+        self.cfg = dict(DEFAULTS)
+        self.scenes = [None] * 8
+        self.lat, self.lon, self.tz = 55.75, 37.62, "MSK-3"
+        self.weather = None
+
+    def look(self):
+        return {k: self.cfg[k] for k in LOOK}
+
+    def state(self) -> dict:
+        s = dict(self.cfg)
+        look = self.look()
+        s["scenes"] = sum(1 << i for i, sc in enumerate(self.scenes) if sc)
+        s["scene"] = next((i for i, sc in enumerate(self.scenes) if sc == look), -1)
+        s["looks"] = [[sc[k] for k in LOOK] if sc else None for sc in self.scenes]
+        s.update(rssi=-68, uptime=int(time.time() - self.started), wifiRetries=0, light=540)
+        s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, ip="192.0.2.10")
+        s["time"] = time.strftime("%H:%M")
+        s["weather"] = self.weather
+        return s
+
+    def set(self, args: dict[str, str]):
+        for name, (lo, hi) in self.limits.items():
+            if name in args:
+                try:
+                    v = int(float(args[name]))
+                except ValueError:
+                    v = 0  # String.toInt() in the firmware
+                self.cfg[name] = max(lo, min(hi, v))
+        if self.cfg["brightMin"] > self.cfg["brightMax"]:
+            self.cfg["brightMin"], self.cfg["brightMax"] = self.cfg["brightMax"], self.cfg["brightMin"]
+        if "lat" in args:
+            self.lat = max(-90.0, min(90.0, float(args["lat"] or 0)))
+        if "lon" in args:
+            self.lon = max(-180.0, min(180.0, float(args["lon"] or 0)))
+        if self.cfg["weatherOn"] and not self.weather:
+            self.weather = {"temp": -3.5, "code": 71, "age": 2}
+        if not self.cfg["weatherOn"]:
+            self.weather = None
+        if "tz" in args:
+            tz = args["tz"].strip()
+            if 0 < len(tz) < 40 and '"' not in tz and "\\" not in tz:
+                self.tz = tz
+
+    def scene(self, args: dict[str, str]) -> bool:
+        try:
+            slot = int(args.get("slot", ""))
+        except ValueError:
+            slot = 0
+        if not 0 <= slot < 8:
+            return False
+        op = args.get("op")
+        if op == "save":
+            self.scenes[slot] = self.look()
+        elif op == "load" and self.scenes[slot]:
+            self.cfg.update(self.scenes[slot])
+        elif op == "clear":
+            self.scenes[slot] = None
+        return True
+
+
+CLOCK = Clock()
+DELAY = 0.15  # seconds per request, a slow Wi-Fi link; the second argument
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _send(self, code: int, body: bytes = b"", ctype: str = "application/json"):
+        self.send_response(code)
+        if body:
+            self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, obj):
+        self._send(200, json.dumps(obj).encode())
+
+    def _args(self) -> dict[str, str]:
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n).decode() if n else ""
+        q = parse_qs(urlparse(self.path).query)
+        q.update(parse_qs(body, keep_blank_values=True))
+        return {k: v[-1] for k, v in q.items()}
+
+    def do_GET(self):
+        time.sleep(DELAY)
+        path = urlparse(self.path).path
+        if path == "/":
+            self._send(200, page_html().encode(), "text/html; charset=utf-8")
+        elif path == "/api/meta":
+            self._json(meta())
+        elif path == "/api/state":
+            self._json(CLOCK.state())
+        elif path == "/update":
+            self._send(200, b"<p>Firmware upload page of the clock (not in the mock).</p>", "text/html")
+        else:
+            self._send(404, b"Not found", "text/plain")
+
+    def do_POST(self):
+        time.sleep(DELAY)
+        path = urlparse(self.path).path
+        args = self._args()
+        if path == "/api/set":
+            CLOCK.set(args)
+            self._json(CLOCK.state())
+        elif path == "/api/scene":
+            if CLOCK.scene(args):
+                self._json(CLOCK.state())
+            else:
+                self._send(400, b"bad slot", "text/plain")
+        elif path == "/api/chime":
+            self._send(204)
+        elif path == "/api/reset":
+            wifi = args.get("wifi") == "1"
+            CLOCK.reset()
+            self._send(204)
+            print("reset", "with Wi-Fi" if wifi else "settings only")
+        else:
+            self._send(404, b"Not found", "text/plain")
+
+    def log_message(self, fmt, *args):
+        if self.command == "POST":
+            sys.stderr.write(f"{self.command} {self.path}\n")
+
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
+    if len(sys.argv) > 2:
+        DELAY = float(sys.argv[2])
+    print(f"mock clock on http://localhost:{port}/")
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()

@@ -1,0 +1,94 @@
+"""The settings page (firmware/clock/src/page.h) against the firmware: every
+setting it sends must exist, and its label lists must match the firmware's
+lists in length, since the page addresses them by index."""
+
+import re
+import sys
+import unittest
+from pathlib import Path
+
+CLOCK = Path(__file__).resolve().parent.parent / "firmware" / "clock"
+sys.path.insert(0, str(CLOCK / "mock"))
+
+import clock_mock as mock  # noqa: E402
+
+PAGE = mock.page_html()
+SCRIPT = PAGE.split("<script>", 1)[1]
+
+
+def js_len(name: str) -> int:
+    body = re.search(r"const " + name + r"=\[(.*?)\];", SCRIPT, re.S).group(1)
+    if body.lstrip().startswith("["):  # a list of rows
+        return len(re.findall(r"^\s*\[|\],\s*\[", body, re.M))
+    return len(re.findall(r"'[^']*'", body))
+
+
+class PageTest(unittest.TestCase):
+    def test_sent_keys_are_firmware_fields(self):
+        fields = set(mock.fields())
+        sent = set(re.findall(r"set\(\{(\w+):", SCRIPT))
+        sent |= set(re.findall(r"slider\(\w+,'(\w+)'", SCRIPT))
+        sent |= {k for keys in re.findall(r"colors\([^)]*\[('[^)]*')\]\)", SCRIPT) for k in re.findall(r"'(\w+)'", keys)}
+        sent |= set(re.findall(r"chips\(\$\('\w+'\),\w+,'(\w+)'", SCRIPT))
+        extra = {"lat", "lon", "tz"}  # handled by name in handleSet()
+        self.assertGreater(len(sent), 20)
+        self.assertEqual(sent - fields - extra, set())
+
+    def test_label_lists_match_firmware(self):
+        m = mock.meta()
+        for page, firmware in (
+            ("BACKS", "backs"),
+            ("BACK_HINT", "backs"),
+            ("PALS", "pals"),
+            ("STYLES", "styles"),
+            ("FONTS", "fonts"),
+            ("TRANS", "trans"),
+            ("CHIMES", "chimes"),
+            ("NIGHTS", "nights"),
+        ):
+            with self.subTest(page):
+                self.assertEqual(js_len(page), len(m[firmware]))
+
+    def test_look_order_matches_struct(self):
+        text = (CLOCK / "src" / "settings.h").read_text()
+        struct = re.search(r"struct Look \{(.*?)\};", text, re.S).group(1)
+        members = []
+        for line in struct.splitlines():
+            m = re.match(r"\s*uint8_t ([\w, ]+);", line)
+            if m:
+                members += [n.strip() for n in m.group(1).split(",")]
+        page = re.findall(r"'(\w+)'", re.search(r"const LOOK=\[(.*?)\];", SCRIPT).group(1))
+        self.assertEqual(page, members)
+        self.assertEqual(list(mock.LOOK), members)
+
+    def test_zones_are_posix_rules(self):
+        body = re.search(r"const ZONES=\[(.*?)\n\];", SCRIPT, re.S).group(1)
+        rules = re.findall(r"^\['[^']*','([^']*)','([^']*)'\]", body, re.M)
+        self.assertGreater(len(rules), 15)
+        rule = re.compile(r"^(<[+-]\d{2,4}>|[A-Z]{3,4})-?\d{1,2}(:\d\d)?([A-Z]{3,4}(,M\d{1,2}\.\d\.\d(/-?\d+)?){2})?$")
+        iana = []
+        for posix, names in rules:
+            with self.subTest(posix):
+                self.assertRegex(posix, rule)
+                self.assertLess(len(posix), 40)  # Settings::tz
+            iana += names.split()
+        self.assertEqual(len(iana), len(set(iana)), "an IANA name in two rows")
+
+    def test_mock_defaults_cover_every_field(self):
+        self.assertEqual(set(mock.DEFAULTS), set(mock.fields()))
+
+    def test_page_has_no_external_files(self):
+        # the clock may sit on a network without internet; only the town
+        # search, which says so when it fails, goes out
+        urls = set(re.findall(r"https?://[\w.-]+", PAGE))
+        self.assertEqual(urls, {"https://geocoding-api.open-meteo.com", "http://ballclock.local"})
+        self.assertNotIn("<link", PAGE)
+        self.assertNotIn("src=", PAGE)
+
+    def test_raw_string_is_closed_once(self):
+        text = (CLOCK / "src" / "page.h").read_text()
+        self.assertEqual(text.count(')HTML"'), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -246,10 +246,23 @@ LED pitch: `make docs`.
   Blue pulsing dashes on the clock mean "set up Wi-Fi", white dashes mean
   "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
-- **Settings page** at `http://ballclock.local/` (or the clock's IP): every
-  option below, scenes, location, time zone, and two resets: settings only
-  (Wi-Fi stays) or full (also forgets Wi-Fi). Firmware updates at `/update`
-  (upload a `.bin`).
+- **Settings page** at `http://ballclock.local/` (or the clock's IP), made for
+  a phone and self-contained (no files from the internet):
+  - scenes as tiles with a small preview, the one on the clock outlined; tap
+    + to keep the current look, Edit to replace or delete;
+  - backgrounds, palettes as colour strips and digit colours as swatches;
+    only the controls the chosen background uses are shown;
+  - brightness, night mode, extras;
+  - time and place: search a town (open-meteo geocoding, from the phone) to
+    set the location and the time zone at once, or pick the zone from a list
+    or "this phone's time zone"; the POSIX rule stays editable;
+  - device: Wi-Fi signal, address, uptime, firmware update at `/update`
+    (upload a `.bin`) and two resets: settings only (Wi-Fi stays) or full
+    (also forgets Wi-Fi).
+
+  Changes go out one request at a time and merge while one is on the way, so
+  a weak link is not flooded; when the clock stops answering the page says
+  so and sends what is pending once it is back.
 - **Look** = background + palette + digit font and style + minute change, each
   picked on its own, as in AlexGyver's firmware:
   - backgrounds: none, gradient at any angle and Perlin noise (both from
@@ -301,6 +314,7 @@ LED pitch: `make docs`.
 make firmware                                  # regenerate LED tables, build
 cd firmware/clock && pio run -t upload         # flash over USB
 make sim                                       # preview the effects, see below
+make mock                                      # the settings page without the clock
 ```
 
 The SuperMini has no USB-serial chip: the USB-C port goes straight to the
@@ -318,6 +332,13 @@ ignores the settings, the LEDs read every bit as 1: the data high level is too
 low. With the clock powered, 74AHCT125 pin 3 and the strip DIN should both
 swing to about 5 V; a high near 2.7 V at DIN means the 10 kΩ sensor resistor
 sits in the data line in place of the 330 Ω one.
+
+**Settings page without the clock.** `make mock` serves the page from
+`src/page.h` at `http://localhost:8765/` with a stand-in for the clock's API
+(`firmware/clock/mock/clock_mock.py`), which takes the field names and limits
+from the firmware headers. `tests/test_page.py` checks that every setting the
+page sends exists in the firmware and that its label lists match the
+firmware's lists.
 
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of

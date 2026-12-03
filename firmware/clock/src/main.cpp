@@ -247,7 +247,7 @@ static void appendList(String& j, const char* key, const char* const* names, int
 
 static void sendMeta() {
     String j;
-    j.reserve(1200);
+    j.reserve(4600);
     j += '{';
     appendList(j, "backs", kBackNames, kBackCount);
     j += ',';
@@ -262,13 +262,25 @@ static void sendMeta() {
     appendList(j, "chimes", kChimeNames, kChimeCount);
     j += ',';
     appendList(j, "nights", kNightNames, kNightCount);
-    j += '}';
+    // palette colours for the swatches on the page: 16 x "rrggbb" each
+    j += F(",\"palettes\":[");
+    for (int p = 0; p < PALETTE_COUNT; p++) {
+        if (p) j += ',';
+        j += '"';
+        char hex[7];
+        for (int k = 0; k < 16; k++) {
+            snprintf(hex, sizeof(hex), "%06x", unsigned(kPalettes[p][k]));
+            j += hex;
+        }
+        j += '"';
+    }
+    j += F("]}");
     server.send(200, F("application/json"), j);
 }
 
 static void sendState() {
     String j;
-    j.reserve(900);
+    j.reserve(1400);
     j += '{';
     for (int i = 0; i < kFieldCount; i++) {
         j += '"';
@@ -279,6 +291,32 @@ static void sendState() {
     }
     j += F("\"scenes\":");
     j += cfg.sceneMask;
+    // the saved scene the clock shows now (-1: none matches) and every saved
+    // look as its 12 bytes in Look order, for the scene tiles on the page
+    static_assert(sizeof(Look) == 12, "Look is sent byte by byte");
+    int current = -1;
+    for (int s = 0; s < kSceneCount && current < 0; s++)
+        if ((cfg.sceneMask >> s & 1) && !memcmp(&cfg.scenes[s], &cfg.look, sizeof(Look))) current = s;
+    j += F(",\"scene\":");
+    j += current;
+    j += F(",\"looks\":[");
+    for (int s = 0; s < kSceneCount; s++) {
+        if (s) j += ',';
+        if (!(cfg.sceneMask >> s & 1)) {
+            j += F("null");
+            continue;
+        }
+        const uint8_t* b = reinterpret_cast<const uint8_t*>(&cfg.scenes[s]);
+        j += '[';
+        for (size_t k = 0; k < sizeof(Look); k++) {
+            if (k) j += ',';
+            j += b[k];
+        }
+        j += ']';
+    }
+    j += F("],\"ip\":\"");
+    j += WiFi.localIP().toString();
+    j += '"';
     j += F(",\"rssi\":");
     j += WiFi.RSSI();
     j += F(",\"uptime\":");
@@ -335,7 +373,8 @@ static void handleSet() {
     if (server.hasArg("tz")) {
         String tz = server.arg("tz");
         tz.trim();
-        if (tz.length() && tz.length() < sizeof(cfg.tz)) {
+        // goes into the JSON state as is, so no quotes or backslashes
+        if (tz.length() && tz.length() < sizeof(cfg.tz) && tz.indexOf('"') < 0 && tz.indexOf('\\') < 0) {
             strlcpy(cfg.tz, tz.c_str(), sizeof(cfg.tz));
             setenv("TZ", cfg.tz, 1);
             tzset();
