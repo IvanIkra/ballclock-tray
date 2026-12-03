@@ -71,4 +71,13 @@ void engineChimeNow(uint32_t ms);
 void engineShowText(const char* text, uint32_t ms);
 void engineHideText();
 bool engineTextOn();
+// Clears the frame and draws a short label (digits, '.', '-', I P R S T) in
+// the middle.
+void engineDrawLabel(Rgb* fb, const char* text, Rgb colour);
+// Button hold: a dark clock with a ring of edge balls filling clockwise from
+// the top middle up to `progress` (0..65535) and a label saying what letting
+// go does: "IP" in blue (the address scrolls) until kHoldIpUntil, then "RST"
+// in red (letting go cancels, a closed ring resets).
+static constexpr uint16_t kHoldIpUntil = 26214;  // 40 % of the ring
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms);
 bool engineIsNight(const Settings& cfg, const FrameInput& in);

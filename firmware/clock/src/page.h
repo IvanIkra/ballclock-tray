@@ -83,6 +83,11 @@ small{opacity:.6}
 <label>Time zone <input type="text" id="tz" size="12"></label>
 <small>POSIX format: MSK-3 is Moscow, UTC+3.</small>
 </fieldset>
+<fieldset><legend>Reset</legend>
+<div class="row"><button id="resetSettings">Reset settings</button><button id="resetAll">Full reset</button></div>
+<small id="resetNote">Reset settings: looks, scenes, night, weather and time zone go back to the defaults, Wi-Fi stays.
+Full reset: the same, and the clock forgets Wi-Fi and opens BallClock-Setup again.</small>
+</fieldset>
 <small>Firmware update: <a href="/update">/update</a></small>
 <script>
 const $=id=>document.getElementById(id);
@@ -127,6 +132,14 @@ $('scenes').onclick=e=>{const s=e.target.dataset.s;if(s!==undefined&&st.scenes>>
 $('save').onclick=()=>post('/api/scene',{op:'save',slot:$('slot').value});
 $('clear').onclick=()=>post('/api/scene',{op:'clear',slot:$('slot').value});
 $('chime').onclick=()=>fetch('/api/chime',{method:'POST'});
+async function reset(wifi){
+  if(!confirm(wifi?'Reset everything and forget Wi-Fi? The clock will need setting up again from the BallClock-Setup network.':'Reset all settings and saved scenes to the defaults? Wi-Fi stays.'))return;
+  await fetch('/api/reset',{method:'POST',body:new URLSearchParams({wifi:wifi?1:0})}).catch(()=>{});
+  $('resetNote').textContent=wifi?'Done. Join the BallClock-Setup network to set up Wi-Fi again.':'Done. The clock restarts; this page reloads in a few seconds.';
+  if(!wifi)setTimeout(()=>location.reload(),8000);
+}
+$('resetSettings').onclick=()=>reset(false);
+$('resetAll').onclick=()=>reset(true);
 fetch('/api/meta').then(r=>r.json()).then(m=>{
   for(const e of all('[data-list]'))e.innerHTML=m[e.dataset.list].map((n,i)=>`<option value="${i}">${n}</option>`).join('');
   return fetch('/api/state');

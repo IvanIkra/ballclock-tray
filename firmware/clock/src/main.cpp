@@ -5,9 +5,11 @@
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
 // - Button on GPIO8: short press = next scene (or next background when no
-//   scene is saved), double press = next background. A hold of 2 s starts a
-//   ring round the edge, blue turning red; letting go scrolls the clock's IP
-//   address, holding until the ring closes (12 s) forgets Wi-Fi.
+//   scene is saved), double press = next background. A hold of 2 s darkens
+//   the clock and fills a ring round the edge: letting go while it says "IP"
+//   (blue, up to 6 s) scrolls the clock's IP address; then it turns red and
+//   says "RST": letting go cancels, holding until the ring closes (12 s)
+//   forgets Wi-Fi.
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
@@ -141,15 +143,7 @@ static void renderFrame() {
         in.utc = tv.tv_sec;
     }
     const uint8_t bright = engineRender(cfg, in, fb);
-    if (holdRing && gRingLen) {
-        // clockwise from the top middle, the head ball fading in; blue while
-        // letting go only shows the address, then orange, red near the reset
-        static const Rgb kSafe{40, 140, 255}, kWarn{255, 120, 0}, kReset{255, 0, 0};
-        const Rgb c = holdRing < 32768 ? blend(kSafe, kWarn, holdRing >> 7) : blend(kWarn, kReset, (holdRing - 32768) >> 7);
-        const uint32_t pos = uint32_t(gRingLen) * holdRing / 256;  // 8.8 balls
-        for (int k = 0; k <= int(pos >> 8) && k < gRingLen; k++)
-            fb[gRing[k]] = k < int(pos >> 8) ? c : blend(fb[gRing[k]], c, pos & 255);
-    }
+    if (holdRing) engineDrawHold(fb, holdRing, in.ms);
     show(holdRing ? max8(bright, 60) : bright);
 }
 
@@ -382,6 +376,17 @@ static void startOnline() {
         engineChimeNow(millis());
         server.send(204);
     });
+    // wifi=1 also forgets the network; the clock restarts either way, so
+    // every setting takes effect from a clean start
+    server.on("/api/reset", HTTP_POST, [] {
+        const bool wifi = server.arg("wifi") == "1";
+        defaultSettings(cfg);
+        saveSettings();
+        server.send(204);
+        delay(300);  // let the reply go out
+        if (wifi) wm.resetSettings();
+        ESP.restart();
+    });
     updater.setup(&server, "/update");
     server.begin();
     Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
@@ -452,11 +457,11 @@ static void pollButton() {
         holdRing = held < kHoldMs ? 0 : uint16_t((held - kHoldMs) * 65535 / (kResetMs - kHoldMs));
     } else if (!pressed && down) {
         down = false;
-        const bool hold = holdRing;
+        const uint16_t hold = holdRing;
         holdRing = 0;
-        if (hold) {  // let go before the ring closed: show the address
+        if (hold) {  // let go before the ring closed: the address, or a cancelled reset
             pending = false;
-            showIp();
+            if (hold < kHoldIpUntil) showIp();
             return;
         }
         if (now - since < 40) return;  // bounce

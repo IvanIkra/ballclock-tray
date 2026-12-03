@@ -173,6 +173,17 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    // the button hold overlay at a few points of the ring
+    {
+        const std::vector<uint16_t> steps = {1500, 16000, 26000, 30000, 50000, 65000};
+        Image img(kFrameW, kFrameH * int(steps.size()));
+        static Rgb fb[LED_COUNT];
+        for (size_t k = 0; k < steps.size(); k++) {
+            engineDrawHold(fb, steps[k], 0);
+            drawFrame(img, int(k), fb, 255);
+        }
+        img.save(out + "/hold.ppm");
+    }
     printf("%zu scenarios written to %s\n", list.size(), out.c_str());
     return 0;
 }

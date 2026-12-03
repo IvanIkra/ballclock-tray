@@ -247,7 +247,8 @@ LED pitch: `make docs`.
   "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP): every
-  option below, scenes, location, time zone. Firmware updates at `/update`
+  option below, scenes, location, time zone, and two resets: settings only
+  (Wi-Fi stays) or full (also forgets Wi-Fi). Firmware updates at `/update`
   (upload a `.bin`).
 - **Look** = background + palette + digit font and style + minute change, each
   picked on its own, as in AlexGyver's firmware:
@@ -273,13 +274,15 @@ LED pitch: `make docs`.
 - **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
-  saved); double press — next background. Held for 2 s, it starts a ring of
-  edge balls clockwise from the top middle, blue turning orange and red:
-  - let go before the ring closes — the clock's IP address scrolls twice (a
-    press stops it), for phones and networks where `ballclock.local` does
+  saved); double press — next background. Held for 2 s, the clock goes dark
+  and a ring of edge balls fills clockwise from the top middle, with a label
+  in the middle saying what letting go does:
+  - "IP" in blue (2–6 s) — let go and the clock's IP address scrolls twice
+    (a press stops it), for phones and networks where `ballclock.local` does
     not open;
-  - hold until the ring closes (12 s) — a red flash, the clock forgets Wi-Fi
-    and restarts into setup. A stray touch never lasts that long.
+  - "RST" in red, pulsing (6–12 s) — let go to cancel; hold until the ring
+    closes and the clock flashes red, forgets Wi-Fi and restarts into setup.
+    A stray touch never lasts that long.
 
   The address also scrolls once after the Wi-Fi setup. Holding the pad while
   plugging in does nothing useful: the TTP223 calibrates at power-on.
@@ -313,8 +316,9 @@ sits in the data line in place of the 330 Ω one.
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
-temperature, the hourly animations, the night mode, the scrolling address) and writes contact sheets
-to `build/sim/*.png`: several frames of one scenario under each other.
+temperature, the hourly animations, the night mode, the scrolling address, the
+button hold ring) and writes contact sheets to `build/sim/*.png`: several
+frames of one scenario under each other.
 
 ## Recipient card
 

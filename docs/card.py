@@ -62,8 +62,8 @@ looks, scenes, night mode, weather, time zone.</li>
 <table>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
-<tr><td>Hold 2 s</td><td>a ring starts; let go: the settings address scrolls</td></tr>
-<tr><td>Keep holding</td><td>till the ring closes in red: forget Wi-Fi</td></tr>
+<tr><td>Hold 2 s</td><td>"IP" lights up; let go: the settings address scrolls</td></tr>
+<tr><td>Keep holding</td><td>"RST" in red; till the ring closes: forget Wi-Fi</td></tr>
 </table>
 <p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim
 digits stay on (change it in the settings).</p>

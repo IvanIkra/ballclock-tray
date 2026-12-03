@@ -215,26 +215,70 @@ static int textW = 0;
 static uint32_t textAt = 0;
 static bool textOn = false;
 
-void engineShowText(const char* text, uint32_t ms) {
+// Glyph columns for one character; anything unknown is a 2-column gap.
+static const uint8_t* charGlyph(char ch, int& w) {
     static const uint8_t dot[1] = {0x10};
-    textW = 0;
-    for (const char* p = text; *p; p++) {
-        const uint8_t* g = nullptr;
-        int w = 2;  // anything else is a gap
-        if (*p >= '0' && *p <= '9') g = kFonts[kFontPlain].glyph[*p - '0'], w = 3;
-        else if (*p == '.') g = dot, w = 1;
-        else if (*p == '-') g = kGlyphMinus, w = 3;
-        if (textW + w + 1 > kTextMaxCols) break;
-        for (int k = 0; k < w; k++) textCols[textW++] = g ? g[k] : 0;
-        textCols[textW++] = 0;
+    w = 3;
+    switch (ch) {
+        case '.': w = 1; return dot;
+        case '-': return kGlyphMinus;
+        case 'I': return kGlyphI;
+        case 'P': return kGlyphP;
+        case 'R': return kGlyphR;
+        case 'S': return kGlyphS;
+        case 'T': return kGlyphT;
+        default:
+            if (ch >= '0' && ch <= '9') return kFonts[kFontPlain].glyph[ch - '0'];
+            w = 2;
+            return nullptr;
     }
-    if (textW) textW--;  // no gap after the last glyph
+}
+
+// Lays a string out as glyph columns with a blank column between glyphs.
+static int layoutText(const char* text, uint8_t* cols, int maxCols) {
+    int n = 0;
+    for (const char* p = text; *p; p++) {
+        int w;
+        const uint8_t* g = charGlyph(*p, w);
+        if (n + w + 1 > maxCols) break;
+        for (int k = 0; k < w; k++) cols[n++] = g ? g[k] : 0;
+        cols[n++] = 0;
+    }
+    return n ? n - 1 : 0;  // no gap after the last glyph
+}
+
+void engineShowText(const char* text, uint32_t ms) {
+    textW = layoutText(text, textCols, kTextMaxCols);
     textAt = ms;
     textOn = textW > 0;
 }
 
+void engineDrawLabel(Rgb* fb, const char* text, Rgb colour) {
+    uint8_t cols[DIAG_W];
+    const int w = layoutText(text, cols, DIAG_W);
+    const int x0 = 1 + (18 - w) / 2;  // the span the time uses
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int j = 0; j < w; j++)
+        for (int r = 0; r < 5; r++) {
+            const int i = cols[j] >> r & 1 ? ledDiag(x0 + j, 1 + r) : -1;
+            if (i >= 0) fb[i] = colour;
+        }
+}
+
 void engineHideText() { textOn = false; }
 bool engineTextOn() { return textOn; }
+
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms) {
+    static const Rgb kIp{40, 140, 255}, kRst{255, 0, 0};
+    const bool ip = progress < kHoldIpUntil;
+    Rgb c = ip ? kIp : kRst;
+    if (!ip) c = scale(c, 150 + scale8(sin16(ms * 40) / 256 + 128, 105));  // a slow warning pulse
+    engineDrawLabel(fb, ip ? "IP" : "RST", c);
+    if (!gRingLen) return;
+    const uint32_t pos = uint32_t(gRingLen) * progress / 256;  // in 1/256 of a ball
+    for (int k = 0; k <= int(pos >> 8) && k < gRingLen; k++)
+        fb[gRing[k]] = k < int(pos >> 8) ? c : scale(c, pos & 255);  // the head fades in
+}
 
 // Text enters at the right edge and leaves at the left, one column per
 // 1 / kTextColsPerSec s. It steps rather than glides: blended in-between
