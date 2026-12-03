@@ -77,9 +77,10 @@ struct Settings {
     uint16_t maxMilliamps;
     float lat, lon;      // for the sun and the forecast
     char tz[40];         // POSIX TZ string
+    char place[48];      // town name shown on the page, UTF-8
 };
 
-static constexpr uint32_t kSettingsMagic = 0xBC1C0003;
+static constexpr uint32_t kSettingsMagic = 0xBC1C0004;
 
 inline Look defaultLook() {
     Look l{};
@@ -123,6 +124,7 @@ inline void defaultSettings(Settings& s) {
     s.lat = 55.75f;  // Moscow
     s.lon = 37.62f;
     strncpy(s.tz, "MSK-3", sizeof(s.tz) - 1);  // UTC+3, no DST
+    strncpy(s.place, "Moscow", sizeof(s.place) - 1);
 }
 
 // Fixes values that could come from an older or damaged flash image.

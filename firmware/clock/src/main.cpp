@@ -94,6 +94,7 @@ static void loadSettings() {
     }
     if (!(cfg.lat >= -90 && cfg.lat <= 90) || !(cfg.lon >= -180 && cfg.lon <= 180)) cfg.lat = cfg.lon = 0;
     cfg.tz[sizeof(cfg.tz) - 1] = 0;
+    cfg.place[sizeof(cfg.place) - 1] = 0;
 }
 
 static void saveLater() { saveAt = millis() + 3000; }
@@ -331,6 +332,8 @@ static void sendState() {
     j += String(cfg.lon, 3);
     j += F(",\"tz\":\"");
     j += cfg.tz;
+    j += F("\",\"place\":\"");
+    j += cfg.place;
     j += F("\",\"time\":\"");
     if (timeValid()) {
         time_t now = time(nullptr);
@@ -379,6 +382,14 @@ static void handleSet() {
             setenv("TZ", cfg.tz, 1);
             tzset();
         }
+    }
+    if (server.hasArg("place")) {
+        String p = server.arg("place");
+        p.trim();
+        // also goes into the JSON as is: no quotes, backslashes or control bytes
+        bool ok = p.length() < sizeof(cfg.place);
+        for (unsigned i = 0; ok && i < p.length(); i++) ok = uint8_t(p[i]) >= 0x20 && p[i] != '"' && p[i] != '\\';
+        if (ok) strlcpy(cfg.place, p.c_str(), sizeof(cfg.place));
     }
     saveLater();
     sendState();

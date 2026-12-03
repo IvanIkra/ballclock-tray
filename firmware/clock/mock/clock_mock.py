@@ -98,7 +98,7 @@ class Clock:
     def reset(self):
         self.cfg = dict(DEFAULTS)
         self.scenes = [None] * 8
-        self.lat, self.lon, self.tz = 55.75, 37.62, "MSK-3"
+        self.lat, self.lon, self.tz, self.place = 55.75, 37.62, "MSK-3", "Moscow"
         self.weather = None
 
     def look(self):
@@ -111,7 +111,7 @@ class Clock:
         s["scene"] = next((i for i, sc in enumerate(self.scenes) if sc == look), -1)
         s["looks"] = [[sc[k] for k in LOOK] if sc else None for sc in self.scenes]
         s.update(rssi=-68, uptime=int(time.time() - self.started), wifiRetries=0, light=540)
-        s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, ip="192.0.2.10")
+        s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, place=self.place, ip="192.0.2.10")
         s["time"] = time.strftime("%H:%M")
         s["weather"] = self.weather
         return s
@@ -138,6 +138,10 @@ class Clock:
             tz = args["tz"].strip()
             if 0 < len(tz) < 40 and '"' not in tz and "\\" not in tz:
                 self.tz = tz
+        if "place" in args:
+            p = args["place"].strip()
+            if len(p.encode()) < 48 and not any(c in p for c in '"\\') and all(ord(c) >= 0x20 for c in p):
+                self.place = p
 
     def scene(self, args: dict[str, str]) -> bool:
         try:

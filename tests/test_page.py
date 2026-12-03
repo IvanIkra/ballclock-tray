@@ -30,7 +30,7 @@ class PageTest(unittest.TestCase):
         sent |= set(re.findall(r"slider\(\w+,'(\w+)'", SCRIPT))
         sent |= {k for keys in re.findall(r"colors\([^)]*\[('[^)]*')\]\)", SCRIPT) for k in re.findall(r"'(\w+)'", keys)}
         sent |= set(re.findall(r"chips\(\$\('\w+'\),\w+,'(\w+)'", SCRIPT))
-        extra = {"lat", "lon", "tz"}  # handled by name in handleSet()
+        extra = {"lat", "lon", "tz", "place"}  # handled by name in handleSet()
         self.assertGreater(len(sent), 20)
         self.assertEqual(sent - fields - extra, set())
 

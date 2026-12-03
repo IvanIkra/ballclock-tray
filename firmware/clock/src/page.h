@@ -265,7 +265,9 @@ function zoneFor(iana){
   }
   return[label+' · '+city,rule];
 }
-const tzLabel=tz=>{const z=ZONES.find(z=>z[1]==tz);return z?z[0]:localStorage.getItem('tz@'+tz)||'Custom: '+tz};
+function ruleLabel(tz){const m=/^(?:<[^>]*>|[A-Za-z]+)([+-]?)(\d{1,2})(?::(\d\d))?/.exec(tz);if(!m)return'Custom: '+tz;
+  const off=(m[1]=='-'?1:-1)*(m[2]*60+(+m[3]||0));return'UTC'+utc(off)+(/,/.test(tz)?', with summer time':'')}
+const tzLabel=tz=>{const z=ZONES.find(z=>z[1]==tz);return z?z[0]:localStorage.getItem('tz@'+tz)||ruleLabel(tz)};
 const zoneName=tz=>tzLabel(tz).replace(/^Custom: /,'');
 const TZ_RULE=/^(<[+-]?\w{1,6}>|[A-Za-z]{3,6})[+-]?\d{1,2}(:\d\d){0,2}((<[+-]?\w{1,6}>|[A-Za-z]{3,6})([+-]?\d{1,2}(:\d\d){0,2})?(,(M\d{1,2}\.\d\.\d|J?\d{1,3})(\/[+-]?\d{1,3}(:\d\d){0,2})?){2})?$/;
 function setZone(z){localStorage.setItem('tz@'+z[1],z[0]);set({tz:z[1]})}
@@ -454,13 +456,13 @@ function renderNight(){
   if(st.nightSrc==1&&st.nightFrom==st.nightTo){if(!w)$('nightTime').after(h('p',{class:'note',id:'nightSame'},'From and to are the same hour, so the night never starts.'))}else if(w)w.remove();
   $('nightNow').textContent='Room light now: '+Math.round(st.light*100/1023)+'%, night below '+Math.round(st.nightLight*400/1023)+'%';
 }
-function placeText(){return st.placeName||(st.lat==55.75&&st.lon==37.62?'Moscow':st.lat.toFixed(2)+', '+st.lon.toFixed(2))}
+function placeText(){return st.place||st.lat.toFixed(2)+', '+st.lon.toFixed(2)}
+// The clock keeps the name in 48 bytes and sends it back in JSON as is.
+function fitName(n){n=n.replace(/["\\\x00-\x1f]/g,'').trim();const e=new TextEncoder();while(e.encode(n).length>47)n=n.slice(0,-1);return n}
 const WCODES={0:'clear',1:'mainly clear',2:'partly cloudy',3:'overcast',45:'fog',48:'fog',51:'drizzle',53:'drizzle',55:'drizzle',
 56:'freezing drizzle',57:'freezing drizzle',61:'rain',63:'rain',65:'heavy rain',66:'freezing rain',67:'freezing rain',71:'snow',73:'snow',
 75:'heavy snow',77:'snow grains',80:'showers',81:'showers',82:'heavy showers',85:'snow showers',86:'snow showers',95:'thunderstorm',96:'thunderstorm',99:'thunderstorm'};
 function renderPlace(){
-  const name=localStorage.getItem('place@'+st.lat.toFixed(3)+','+st.lon.toFixed(3));
-  st.placeName=name;
   $('place').textContent='Place: '+placeText();
   for(const o of[...$('tz').options])if(o.dataset.x&&o.value!=st.tz)o.remove();
   if(![...$('tz').options].some(o=>o.value==st.tz))$('tz').append(h('option',{value:st.tz,'data-x':'1'},tzLabel(st.tz)));
@@ -544,7 +546,7 @@ function build(){
     if(v.length<40&&TZ_RULE.test(v)){set({tz:v});toast('Time zone: '+zoneName(v))}
     else{e.target.value=st.tz;toast('Not a POSIX rule. Example: <+07>-7')}};
   for(const k of['lat','lon'])$(k).onchange=e=>{const v=parseFloat(e.target.value.replace(',','.')),lim=k=='lat'?90:180;
-    if(isFinite(v)&&Math.abs(v)<=lim)set({[k]:+v.toFixed(3)});else{e.target.value=st[k];toast((k=='lat'?'Latitude':'Longitude')+' is a number from −'+lim+' to '+lim)}};
+    if(isFinite(v)&&Math.abs(v)<=lim)set({[k]:+v.toFixed(3),place:''});else{e.target.value=st[k];toast((k=='lat'?'Latitude':'Longitude')+' is a number from −'+lim+' to '+lim)}};
   $('cityForm').onsubmit=findCity;
   $('resetSettings').onclick=()=>reset(false);
   $('resetAll').onclick=()=>reset(true);
@@ -567,10 +569,9 @@ async function findCity(e){
   }
 }
 function pickCity(c,name){
-  const lat=+c.latitude.toFixed(3),lon=+c.longitude.toFixed(3),p={lat,lon};
+  const lat=+c.latitude.toFixed(3),lon=+c.longitude.toFixed(3),p={lat,lon,place:fitName(name)};
   const z=c.timezone&&zoneFor(c.timezone);
   if(z&&z[1]!=st.tz){p.tz=z[1];localStorage.setItem('tz@'+z[1],z[0])}
-  localStorage.setItem('place@'+lat.toFixed(3)+','+lon.toFixed(3),name);
   set(p);$('cityResults').replaceChildren();$('city').value='';
   toast(p.tz?name+', time zone: '+z[0]:'Place: '+name);
 }
