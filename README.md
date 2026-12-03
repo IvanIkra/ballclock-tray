@@ -291,6 +291,17 @@ ESP32-S3. If the first upload does not find the port, hold BOOT while plugging
 the board in. After that, updates go over Wi-Fi: open `/update` and upload
 `firmware/clock/.pio/build/supermini_s3/firmware.bin`.
 
+**Strip test.** `pio run -d firmware/clock -e striptest` builds a small
+firmware that checks the data line on its own: every free GPIO sends a frame
+in which the first n LEDs light green (every fifth red), n being the GPIO
+number, so a working line on GPIO4 shows 4 lit LEDs and the rest dark. Upload
+`firmware/clock/.pio/build/striptest/firmware.bin` at `/update`, then the
+clock firmware back the same way. If the whole strip stays white instead and
+ignores the settings, the LEDs read every bit as 1: the data high level is too
+low. With the clock powered, 74AHCT125 pin 3 and the strip DIN should both
+swing to about 5 V; a high near 2.7 V at DIN means the 10 kΩ sensor resistor
+sits in the data line in place of the 330 Ω one.
+
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
