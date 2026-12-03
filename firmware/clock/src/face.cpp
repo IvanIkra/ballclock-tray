@@ -280,6 +280,14 @@ void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm) {
         fb[gRing[k]] = k < int(pos >> 8) ? c : scale(c, pos & 255);  // the head fades in
 }
 
+void engineDrawFill(Rgb* fb, uint16_t progress) {
+    static const Rgb kRst{255, 0, 0};
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    const uint32_t pos = uint32_t(LED_COUNT) * progress / 256;  // in 1/256 of a ball
+    for (int k = 0; k <= int(pos >> 8) && k < LED_COUNT; k++)
+        fb[gSand[k]] = k < int(pos >> 8) ? kRst : scale(kRst, pos & 255);
+}
+
 // Text enters at the right edge and leaves at the left, one column per
 // 1 / kTextColsPerSec s. It steps rather than glides: blended in-between
 // frames turn 3x5 digits on balls into a blur.

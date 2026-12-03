@@ -280,10 +280,12 @@ LED pitch: `make docs`.
   - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
     (a press stops it), for phones and networks where `ballclock.local` does
     not open;
-  - "RST" in red (from 3.5 s) — let go, or keep holding until the ring
-    closes at 4.5 s: "RST" blinks and the ring runs back over 5 s. One more
-    tap in that time flashes red, forgets Wi-Fi and restarts into setup; no
-    tap cancels. A stray touch does not do both.
+  - "RST" in red (from 3.5 s) — keep holding until the ring closes at 4.5 s
+    (letting go before that cancels). "RST" then blinks and the ring runs
+    back over 5 s: hold again within that time and the clock fills red from
+    the bottom over 3 s, then forgets Wi-Fi and restarts into setup. Letting
+    go during the fill, a tap or no second hold cancels, so a reset takes two
+    full holds.
 
   Nothing needs a longer hold: the TTP223 recalibrates after several seconds
   of touch and then reads as released.

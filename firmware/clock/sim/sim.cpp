@@ -175,13 +175,15 @@ int main(int argc, char** argv) {
     }
     // the button hold overlay at a few points of the ring
     {
-        // hold at 2.4, 3.2, 4.0 s, then waiting for the tap with 4 and 1.5 s left
-        const std::vector<uint16_t> steps = {10000, 31000, 52000, 52000, 19000};
+        // hold at 2.4, 3.2, 4.0 s, waiting for the second hold with 4 and
+        // 1.5 s left, the second hold at 1 and 2.5 s
+        const std::vector<uint16_t> steps = {10000, 31000, 52000, 52000, 19000, 21845, 54613};
         Image img(kFrameW, kFrameH * int(steps.size()));
         static Rgb fb[LED_COUNT];
         for (size_t k = 0; k < steps.size(); k++) {
             const bool confirm = k >= 3;
-            engineDrawHold(fb, confirm ? (k == 3 ? 52428 : 19660) : steps[k], 0, confirm);
+            if (k >= 5) engineDrawFill(fb, steps[k]);
+            else engineDrawHold(fb, confirm ? (k == 3 ? 52428 : 19660) : steps[k], 0, confirm);
             drawFrame(img, int(k), fb, 255);
         }
         img.save(out + "/hold.ppm");

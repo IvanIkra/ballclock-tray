@@ -77,8 +77,10 @@ void engineDrawLabel(Rgb* fb, const char* text, Rgb colour);
 // Button hold: a dark clock with a ring of edge balls filling clockwise from
 // the top middle up to `progress` (0..65535) and a label saying what letting
 // go does: "IP" in blue (the address scrolls) until kHoldIpUntil, then "RST"
-// in red (asks for a confirming tap). With `confirm` the label blinks and the
-// ring shows the time left for that tap.
+// in red. With `confirm` the label blinks and the ring shows the time left
+// to start the second, confirming hold.
 static constexpr uint16_t kHoldIpUntil = 39321;  // 60 % of the ring
 void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false);
+// The confirming hold: balls fill red from the bottom up to `progress`.
+void engineDrawFill(Rgb* fb, uint16_t progress);
 bool engineIsNight(const Settings& cfg, const FrameInput& in);
