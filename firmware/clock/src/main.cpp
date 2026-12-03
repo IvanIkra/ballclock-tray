@@ -6,7 +6,8 @@
 // - Settings page at http://ballclock.local/, firmware update at /update.
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background, hold 2 s = scroll the
-//   clock's IP address, hold 5 s = forget Wi-Fi.
+//   clock's IP address, hold 15 s = forget Wi-Fi (a red ring fills the edge
+//   from 5 s on; letting go earlier cancels).
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
@@ -41,7 +42,8 @@ static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
 static constexpr uint32_t kIpPressMs = 2000;
-static constexpr uint32_t kLongPressMs = 5000;
+static constexpr uint32_t kRingFromMs = 5000;    // the reset ring starts filling
+static constexpr uint32_t kLongPressMs = 15000;  // a stray touch never lasts this long
 static constexpr uint32_t kDoublePressMs = 350;
 static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
@@ -61,6 +63,7 @@ bool online = false;
 uint32_t saveAt = 0;  // deferred flash write
 float lightLevel = 512;
 uint8_t flashButton = 0;  // frames of button feedback
+uint8_t resetRing = 0;    // reset hold progress, 0..255
 Weather weather{false, 0, 0};
 uint32_t weatherAt = 0;   // last successful fetch
 uint32_t weatherTryAt = 0;
@@ -138,7 +141,12 @@ static void renderFrame() {
         in.milli = tv.tv_usec / 1000;
         in.utc = tv.tv_sec;
     }
-    show(engineRender(cfg, in, fb));
+    const uint8_t bright = engineRender(cfg, in, fb);
+    if (resetRing && gRingLen) {  // the reset hold fills the edge clockwise
+        const int n = (gRingLen * resetRing + 254) / 255;
+        for (int k = 0; k < n; k++) fb[gRing[k]] = Rgb{255, 0, 0};
+    }
+    show(resetRing ? max8(bright, 60) : bright);
 }
 
 // --- weather ----------------------------------------------------------------------
@@ -433,6 +441,7 @@ static void pollButton() {
         ipDone = true;
         showIp();
     } else if (pressed && down && !longDone && now - since > kLongPressMs) {
+        resetRing = 0;
         longDone = true;
         flashButton = 40;
         for (int i = 0; i < 40; i++) show(255), delay(20);
@@ -440,6 +449,8 @@ static void pollButton() {
         ESP.restart();
     } else if (!pressed && down) {
         down = false;
+        if (resetRing) engineHideText();  // a cancelled reset, not a look at the address
+        resetRing = 0;
         if (ipDone || longDone || now - since < 40) return;  // a hold or a bounce
         if (engineTextOn()) {  // a press while the address scrolls only stops it
             engineHideText();
@@ -454,6 +465,8 @@ static void pollButton() {
             releasedAt = now;
         }
     }
+    if (down && !longDone && now - since > kRingFromMs)
+        resetRing = (now - since - kRingFromMs) * 255 / (kLongPressMs - kRingFromMs);
     if (pending && !down && now - releasedAt >= kDoublePressMs) {
         pending = false;
         if (applyNextScene()) saveLater();

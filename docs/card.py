@@ -63,7 +63,7 @@ looks, scenes, night mode, weather, time zone.</li>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
 <tr><td>Hold 2 s</td><td>settings address, if the link fails</td></tr>
-<tr><td>Hold 5 s</td><td>forget Wi-Fi, set it up again (new router)</td></tr>
+<tr><td>Hold 15 s</td><td>till the red ring closes: forget Wi-Fi</td></tr>
 </table>
 <p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim
 digits stay on (change it in the settings).</p>
