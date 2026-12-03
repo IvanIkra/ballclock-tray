@@ -273,13 +273,16 @@ LED pitch: `make docs`.
 - **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
-  saved); double press — next background; hold 2 s — scroll the clock's IP
-  address twice (a press stops it), for phones and networks where
-  `ballclock.local` does not open; hold 15 s — forget Wi-Fi and restart into
-  setup: from 5 s on a red ring fills the edge, and letting go before it
-  closes cancels, so a stray touch cannot wipe the network. The address also
-  scrolls once after the Wi-Fi setup. Holding the pad while plugging in does
-  nothing useful: the TTP223 calibrates at power-on.
+  saved); double press — next background. Held for 2 s, it starts a ring of
+  edge balls clockwise from the top middle, blue turning orange and red:
+  - let go before the ring closes — the clock's IP address scrolls twice (a
+    press stops it), for phones and networks where `ballclock.local` does
+    not open;
+  - hold until the ring closes (12 s) — a red flash, the clock forgets Wi-Fi
+    and restarts into setup. A stray touch never lasts that long.
+
+  The address also scrolls once after the Wi-Fi setup. Holding the pad while
+  plugging in does nothing useful: the TTP223 calibrates at power-on.
 - **Auto brightness** from the light sensor; a software current limit keeps the
   strip under 2.5 A whatever is shown.
 - **Strip** on GPIO4 through the ESP32 RMT peripheral, which times the bits in

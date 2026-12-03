@@ -5,9 +5,9 @@
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
 // - Button on GPIO8: short press = next scene (or next background when no
-//   scene is saved), double press = next background, hold 2 s = scroll the
-//   clock's IP address, hold 15 s = forget Wi-Fi (a red ring fills the edge
-//   from 5 s on; letting go earlier cancels).
+//   scene is saved), double press = next background. A hold of 2 s starts a
+//   ring round the edge, blue turning red; letting go scrolls the clock's IP
+//   address, holding until the ring closes (12 s) forgets Wi-Fi.
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
@@ -41,9 +41,8 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr uint32_t kIpPressMs = 2000;
-static constexpr uint32_t kRingFromMs = 5000;    // the reset ring starts filling
-static constexpr uint32_t kLongPressMs = 15000;  // a stray touch never lasts this long
+static constexpr uint32_t kHoldMs = 2000;    // a hold, not a press: the ring starts
+static constexpr uint32_t kResetMs = 12000;  // the ring closes: forget Wi-Fi
 static constexpr uint32_t kDoublePressMs = 350;
 static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
@@ -63,7 +62,7 @@ bool online = false;
 uint32_t saveAt = 0;  // deferred flash write
 float lightLevel = 512;
 uint8_t flashButton = 0;  // frames of button feedback
-uint8_t resetRing = 0;    // reset hold progress, 0..255
+uint16_t holdRing = 0;    // ring progress while the button is held, 0..65535
 Weather weather{false, 0, 0};
 uint32_t weatherAt = 0;   // last successful fetch
 uint32_t weatherTryAt = 0;
@@ -101,7 +100,7 @@ static void saveSettings() {
 // Scales the frame by brightness, then down to the current limit.
 static void show(uint8_t bright) {
     if (flashButton) {
-        for (auto& c : fb) c = Rgb{40, 0, 0};
+        for (auto& c : fb) c = Rgb{120, 0, 0};
         flashButton--;
     }
     uint32_t sum = 0;
@@ -142,11 +141,16 @@ static void renderFrame() {
         in.utc = tv.tv_sec;
     }
     const uint8_t bright = engineRender(cfg, in, fb);
-    if (resetRing && gRingLen) {  // the reset hold fills the edge clockwise
-        const int n = (gRingLen * resetRing + 254) / 255;
-        for (int k = 0; k < n; k++) fb[gRing[k]] = Rgb{255, 0, 0};
+    if (holdRing && gRingLen) {
+        // clockwise from the top middle, the head ball fading in; blue while
+        // letting go only shows the address, then orange, red near the reset
+        static const Rgb kSafe{40, 140, 255}, kWarn{255, 120, 0}, kReset{255, 0, 0};
+        const Rgb c = holdRing < 32768 ? blend(kSafe, kWarn, holdRing >> 7) : blend(kWarn, kReset, (holdRing - 32768) >> 7);
+        const uint32_t pos = uint32_t(gRingLen) * holdRing / 256;  // 8.8 balls
+        for (int k = 0; k <= int(pos >> 8) && k < gRingLen; k++)
+            fb[gRing[k]] = k < int(pos >> 8) ? c : blend(fb[gRing[k]], c, pos & 255);
     }
-    show(resetRing ? max8(bright, 60) : bright);
+    show(holdRing ? max8(bright, 60) : bright);
 }
 
 // --- weather ----------------------------------------------------------------------
@@ -427,7 +431,7 @@ static int buttonIdle = HIGH;
 static void pollButton() {
     // armed after the first release since boot, so a stuck or misread
     // button never wipes the Wi-Fi settings
-    static bool down = false, ipDone = false, longDone = false, pending = false, armed = false;
+    static bool down = false, pending = false, armed = false;
     static uint32_t since = 0, releasedAt = 0;
     const bool pressed = digitalRead(kButtonPin) != buttonIdle;
     if (!pressed) armed = true;
@@ -436,22 +440,26 @@ static void pollButton() {
     if (pressed && !down) {
         down = true;
         since = now;
-        ipDone = longDone = false;
-    } else if (pressed && down && !ipDone && now - since > kIpPressMs) {
-        ipDone = true;
-        showIp();
-    } else if (pressed && down && !longDone && now - since > kLongPressMs) {
-        resetRing = 0;
-        longDone = true;
-        flashButton = 40;
-        for (int i = 0; i < 40; i++) show(255), delay(20);
-        wm.resetSettings();
-        ESP.restart();
+    } else if (pressed && down) {
+        const uint32_t held = now - since;
+        if (held >= kResetMs) {
+            holdRing = 0;
+            flashButton = 40;
+            for (int i = 0; i < 40; i++) show(255), delay(20);
+            wm.resetSettings();
+            ESP.restart();
+        }
+        holdRing = held < kHoldMs ? 0 : uint16_t((held - kHoldMs) * 65535 / (kResetMs - kHoldMs));
     } else if (!pressed && down) {
         down = false;
-        if (resetRing) engineHideText();  // a cancelled reset, not a look at the address
-        resetRing = 0;
-        if (ipDone || longDone || now - since < 40) return;  // a hold or a bounce
+        const bool hold = holdRing;
+        holdRing = 0;
+        if (hold) {  // let go before the ring closed: show the address
+            pending = false;
+            showIp();
+            return;
+        }
+        if (now - since < 40) return;  // bounce
         if (engineTextOn()) {  // a press while the address scrolls only stops it
             engineHideText();
             pending = false;
@@ -465,8 +473,6 @@ static void pollButton() {
             releasedAt = now;
         }
     }
-    if (down && !longDone && now - since > kRingFromMs)
-        resetRing = (now - since - kRingFromMs) * 255 / (kLongPressMs - kRingFromMs);
     if (pending && !down && now - releasedAt >= kDoublePressMs) {
         pending = false;
         if (applyNextScene()) saveLater();
