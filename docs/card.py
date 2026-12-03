@@ -37,7 +37,7 @@ ol {{ margin: 0; padding-left: 4.5mm; }}
 li {{ margin-bottom: 2mm; }}
 b {{ font-weight: 700; }}
 code {{ font: 8.4pt Menlo, monospace; }}
-.qr {{ display: flex; justify-content: space-around; margin: 1mm 0 3mm; }}
+.qr {{ display: flex; justify-content: space-around; margin: 0 0 1.5mm; }}
 figure {{ margin: 0; text-align: center; }}
 figcaption {{ font-size: 7.4pt; color: #444; margin-top: 0.5mm; }}
 h2 {{ font-size: 9.5pt; margin: 0 0 1.2mm; border-top: 0.3mm solid #111; padding-top: 2mm; }}
@@ -62,10 +62,11 @@ looks, scenes, night mode, weather, time zone.</li>
 <table>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
-<tr><td>Hold 5 s</td><td>forget Wi-Fi and start the setup again (moving house, new router)</td></tr>
+<tr><td>Hold 2 s</td><td>settings address, if the link fails</td></tr>
+<tr><td>Hold 5 s</td><td>forget Wi-Fi, set it up again (new router)</td></tr>
 </table>
-<p class="foot">Use only the 5 V adapter that came with it. Brightness follows the room light by
-itself; from 23:00 to 7:00 only dim digits stay on (change it in the settings).</p>
+<p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim
+digits stay on (change it in the settings).</p>
 </body></html>
 """
 

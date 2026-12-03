@@ -204,6 +204,58 @@ void engineChimeNow(uint32_t ms) {
     chimeOn = true;
 }
 
+// --- scrolling text -----------------------------------------------------------------
+
+static constexpr int kTextColsPerSec = 7;
+static constexpr int kTextPasses = 2;
+static constexpr int kTextMaxCols = 96;
+static const Rgb kTextInk{255, 220, 180};
+static uint8_t textCols[kTextMaxCols];  // glyph columns, bit 0 = top row
+static int textW = 0;
+static uint32_t textAt = 0;
+static bool textOn = false;
+
+void engineShowText(const char* text, uint32_t ms) {
+    static const uint8_t dot[1] = {0x10};
+    textW = 0;
+    for (const char* p = text; *p; p++) {
+        const uint8_t* g = nullptr;
+        int w = 2;  // anything else is a gap
+        if (*p >= '0' && *p <= '9') g = kFonts[kFontPlain].glyph[*p - '0'], w = 3;
+        else if (*p == '.') g = dot, w = 1;
+        else if (*p == '-') g = kGlyphMinus, w = 3;
+        if (textW + w + 1 > kTextMaxCols) break;
+        for (int k = 0; k < w; k++) textCols[textW++] = g ? g[k] : 0;
+        textCols[textW++] = 0;
+    }
+    if (textW) textW--;  // no gap after the last glyph
+    textAt = ms;
+    textOn = textW > 0;
+}
+
+void engineHideText() { textOn = false; }
+bool engineTextOn() { return textOn; }
+
+// Text enters at the right edge and leaves at the left, one column per
+// 1 / kTextColsPerSec s. It steps rather than glides: blended in-between
+// frames turn 3x5 digits on balls into a blur.
+static bool drawText(uint32_t ms, Rgb* fb) {
+    const int32_t pass = DIAG_W + textW;
+    const int32_t p = int32_t(uint64_t(ms - textAt) * kTextColsPerSec / 1000);
+    if (p >= pass * kTextPasses) {
+        textOn = false;
+        return false;
+    }
+    const int x0 = DIAG_W - p % pass;  // left edge of the text
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int j = 0; j < textW; j++)
+        for (int r = 0; r < 5; r++) {
+            const int i = textCols[j] >> r & 1 ? ledDiag(x0 + j, 1 + r) : -1;
+            if (i >= 0) fb[i] = kTextInk;
+        }
+    return true;
+}
+
 // --- main -------------------------------------------------------------------------------
 
 void engineBegin(uint32_t seed) {
@@ -211,7 +263,17 @@ void engineBegin(uint32_t seed) {
     gridBegin();
 }
 
+static uint8_t dayBright(const Settings& cfg, const FrameInput& in) {
+    if (cfg.autoBright) {
+        const uint32_t k = in.light > 1023 ? 1023 : in.light;
+        return cfg.brightMin + (int(cfg.brightMax) - cfg.brightMin) * int(k) / 1023;
+    }
+    return cfg.bright;
+}
+
 uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
+    if (textOn && drawText(in.ms, fb)) return max8(dayBright(cfg, in), 60);  // readable at night too
+
     if (!in.timeValid) {  // no Wi-Fi yet: pulsing blue dashes; no time yet: white dashes
         memset(fb, 0, sizeof(Rgb) * LED_COUNT);
         const uint8_t v = 90 + scale8(sin16(in.ms * 30) / 256 + 128, 128);
@@ -324,9 +386,5 @@ uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
     }
 
     if (night) return cfg.nightBright;
-    if (cfg.autoBright) {
-        const uint32_t k = in.light > 1023 ? 1023 : in.light;
-        return cfg.brightMin + (int(cfg.brightMax) - cfg.brightMin) * int(k) / 1023;
-    }
-    return cfg.bright;
+    return dayBright(cfg, in);
 }

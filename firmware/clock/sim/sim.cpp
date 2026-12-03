@@ -155,6 +155,8 @@ int main(int argc, char** argv) {
          [](Settings& c, FrameInput&) { c.chime = kChimeWave; }},
         {"chime_fireworks", look(kBackNone, 0), 12, 59, 59, {1300, 1800, 2600, 3800},
          [](Settings& c, FrameInput&) { c.chime = kChimeFireworks; }},
+        {"ip", look(kBackFire, 1), 12, 34, 0, {0, 1000, 2600, 4000, 5400, 6800, 8200, 10000},
+         [](Settings&, FrameInput&) { engineShowText("192.168.1.42", 1000000); }},
         {"night", look(kBackFire, 1), 23, 30, 0, {0}, [](Settings& c, FrameInput&) { c.nightSrc = kNightSchedule; }},
     };
     // each scenario in its own process: the effects keep state in statics

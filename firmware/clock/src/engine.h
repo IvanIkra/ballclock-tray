@@ -65,4 +65,10 @@ void engineBegin(uint32_t seed);
 // Renders one frame into fb and returns the brightness to show it with.
 uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb);
 void engineChimeNow(uint32_t ms);
+// Scrolls a line of digits, dots and dashes (an IP address) twice over a dark
+// clock, in place of everything else; an empty string or engineHideText()
+// stops it.
+void engineShowText(const char* text, uint32_t ms);
+void engineHideText();
+bool engineTextOn();
 bool engineIsNight(const Settings& cfg, const FrameInput& in);

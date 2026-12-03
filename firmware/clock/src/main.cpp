@@ -5,7 +5,8 @@
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
 // - Button on GPIO8: short press = next scene (or next background when no
-//   scene is saved), double press = next background, hold 5 s = forget Wi-Fi.
+//   scene is saved), double press = next background, hold 2 s = scroll the
+//   clock's IP address, hold 5 s = forget Wi-Fi.
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
@@ -39,6 +40,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
+static constexpr uint32_t kIpPressMs = 2000;
 static constexpr uint32_t kLongPressMs = 5000;
 static constexpr uint32_t kDoublePressMs = 350;
 static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
@@ -66,6 +68,7 @@ bool weatherDue = true;
 uint8_t playlistScene = 0;
 uint32_t wifiRetries = 0;  // since boot, shown on /api/state
 uint32_t playlistAt = 0;
+bool portalSeen = false;  // Wi-Fi was set up since boot: show the new address
 
 // --- settings -------------------------------------------------------------------
 
@@ -342,8 +345,18 @@ static void handleScene() {
     sendState();
 }
 
+// Scrolls the address to type in a browser where ballclock.local does not
+// open (some Android browsers, routers that drop multicast).
+static void showIp() {
+    String ip = "-";
+    if (WiFi.status() == WL_CONNECTED) ip = WiFi.localIP().toString();
+    else if (wm.getConfigPortalActive()) ip = WiFi.softAPIP().toString();
+    engineShowText(ip.c_str(), millis());
+}
+
 static void startOnline() {
     online = true;
+    if (portalSeen) showIp();
     WiFi.setTxPower(WIFI_POWER_15dBm);  // the portal may have reset it
     configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
     MDNS.begin(kHostname);
@@ -406,7 +419,7 @@ static int buttonIdle = HIGH;
 static void pollButton() {
     // armed after the first release since boot, so a stuck or misread
     // button never wipes the Wi-Fi settings
-    static bool down = false, longDone = false, pending = false, armed = false;
+    static bool down = false, ipDone = false, longDone = false, pending = false, armed = false;
     static uint32_t since = 0, releasedAt = 0;
     const bool pressed = digitalRead(kButtonPin) != buttonIdle;
     if (!pressed) armed = true;
@@ -415,7 +428,10 @@ static void pollButton() {
     if (pressed && !down) {
         down = true;
         since = now;
-        longDone = false;
+        ipDone = longDone = false;
+    } else if (pressed && down && !ipDone && now - since > kIpPressMs) {
+        ipDone = true;
+        showIp();
     } else if (pressed && down && !longDone && now - since > kLongPressMs) {
         longDone = true;
         flashButton = 40;
@@ -424,7 +440,12 @@ static void pollButton() {
         ESP.restart();
     } else if (!pressed && down) {
         down = false;
-        if (longDone || now - since < 40) return;  // bounce
+        if (ipDone || longDone || now - since < 40) return;  // a hold or a bounce
+        if (engineTextOn()) {  // a press while the address scrolls only stops it
+            engineHideText();
+            pending = false;
+            return;
+        }
         if (pending && now - releasedAt < kDoublePressMs) {
             pending = false;
             nextBackground();
@@ -478,6 +499,7 @@ void loop() {
     const uint32_t now = millis();
 
     wm.process();
+    if (wm.getConfigPortalActive()) portalSeen = true;
     pollWifi();
     if (!online && WiFi.status() == WL_CONNECTED && !wm.getConfigPortalActive()) startOnline();
     if (online) server.handleClient();

@@ -273,8 +273,10 @@ LED pitch: `make docs`.
 - **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
-  saved); double press — next background; hold 5 s — forget Wi-Fi and restart
-  into setup.
+  saved); double press — next background; hold 2 s — scroll the clock's IP
+  address twice (a press stops it), for phones and networks where
+  `ballclock.local` does not open; hold 5 s — forget Wi-Fi and restart into
+  setup. The address also scrolls once after the Wi-Fi setup.
 - **Auto brightness** from the light sensor; a software current limit keeps the
   strip under 2.5 A whatever is shown.
 - **Strip** on GPIO4 through the ESP32 RMT peripheral, which times the bits in
@@ -305,7 +307,7 @@ sits in the data line in place of the 330 Ω one.
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
-temperature, the hourly animations, the night mode) and writes contact sheets
+temperature, the hourly animations, the night mode, the scrolling address) and writes contact sheets
 to `build/sim/*.png`: several frames of one scenario under each other.
 
 ## Recipient card
