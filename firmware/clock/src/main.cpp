@@ -35,7 +35,7 @@
 #include "settings.h"
 
 static constexpr uint8_t kStripPin = 4;   // to the 74AHCT125, then DIN
-static constexpr uint8_t kButtonPin = 8;  // to GND, internal pull-up
+static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
@@ -399,10 +399,18 @@ static void nextBackground() {
     saveLater();
 }
 
+// Level read at boot: a TTP223 idles LOW unless its pad A is bridged, a
+// plain button to GND idles HIGH on the pull-up; the other level is a press.
+static int buttonIdle = HIGH;
+
 static void pollButton() {
-    static bool down = false, longDone = false, pending = false;
+    // armed after the first release since boot, so a stuck or misread
+    // button never wipes the Wi-Fi settings
+    static bool down = false, longDone = false, pending = false, armed = false;
     static uint32_t since = 0, releasedAt = 0;
-    const bool pressed = digitalRead(kButtonPin) == LOW;
+    const bool pressed = digitalRead(kButtonPin) != buttonIdle;
+    if (!pressed) armed = true;
+    if (!armed) return;
     const uint32_t now = millis();
     if (pressed && !down) {
         down = true;
@@ -437,6 +445,8 @@ static void pollButton() {
 void setup() {
     Serial.begin(115200);
     pinMode(kButtonPin, INPUT_PULLUP);
+    delay(5);
+    buttonIdle = digitalRead(kButtonPin);
     analogReadResolution(10);  // 0..1023, the scale the engine expects
     analogSetPinAttenuation(kLightPin, ADC_11db);  // up to about 3.1 V
     loadSettings();

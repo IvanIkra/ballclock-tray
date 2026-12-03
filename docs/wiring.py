@@ -120,7 +120,7 @@ def render(_layout=None) -> str:
     add('<circle cx="350" cy="606" r="14" fill="none" stroke="#fff" stroke-width="2"/>')
     text(305, 606, "TTP223", 13, "middle", "#fff", "bold")
     text(260, 596, "touch sensor:", 13, "end", "#555")
-    text(260, 614, "bridge pad A", 13, "end", "#555")
+    text(260, 614, "pad A either way", 13, "end", "#555")
     text(330, 572, "OUT", 10, "middle", "#fff")
     text(386, 590, "VCC", 10, "end", "#fff")
     text(300, 628, "GND", 10, "middle", "#fff")

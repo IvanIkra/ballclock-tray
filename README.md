@@ -29,7 +29,7 @@ picked whole balls; it is in the git history up to commit 674feb5.
 | 74AHCT125N, DIP-14 | 1 | 3.3 V → 5 V data level shifter |
 | Resistor 330 Ω | 1 | in the data line |
 | Photoresistor + resistor 10 kΩ | 1 + 1 | light sensor |
-| TTP223 touch module | 1 | about 15 × 11 mm, bridge pad A |
+| TTP223 touch module | 1 | about 15 × 11 mm, pad A either way |
 | Capacitor 1000 µF 10 V, 105 °C, 8 × 12 mm | 1 | |
 | PTC fuse MF-R300 (3 A hold) | 1 | right after the jack |
 | Wall adapter 5 V 4 A, plug 5.5 × 2.5 | 1 | no mains inside the clock |
@@ -170,7 +170,7 @@ before joining the tiles.
 | SuperMini pin | To |
 | --- | --- |
 | GPIO4 | 74AHCT125 1A; 1Y → 330 Ω → strip DIN; 1OE to GND (the enable is active low) |
-| GPIO8 | TTP223 output (module on 3.3 V and GND); bridge its pad A so the output goes low on touch, like a button to GND |
+| GPIO8 | TTP223 output (module on 3.3 V and GND); pad A may stay open or be bridged: the level at power-on counts as "not pressed", so do not touch the pad while plugging in |
 | GPIO9 (ADC1) | photoresistor to 3.3 V, and 10 kΩ to GND |
 | 5V, GND | +5 V and GND after the fuse |
 
