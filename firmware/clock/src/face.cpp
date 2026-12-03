@@ -268,12 +268,12 @@ void engineDrawLabel(Rgb* fb, const char* text, Rgb colour) {
 void engineHideText() { textOn = false; }
 bool engineTextOn() { return textOn; }
 
-void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms) {
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm) {
     static const Rgb kIp{40, 140, 255}, kRst{255, 0, 0};
-    const bool ip = progress < kHoldIpUntil;
-    Rgb c = ip ? kIp : kRst;
-    if (!ip) c = scale(c, 150 + scale8(sin16(ms * 40) / 256 + 128, 105));  // a slow warning pulse
-    engineDrawLabel(fb, ip ? "IP" : "RST", c);
+    const bool ip = !confirm && progress < kHoldIpUntil;
+    const Rgb c = ip ? kIp : kRst;
+    // waiting for the confirming tap: the label blinks, the ring stays lit
+    engineDrawLabel(fb, ip ? "IP" : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
     if (!gRingLen) return;
     const uint32_t pos = uint32_t(gRingLen) * progress / 256;  // in 1/256 of a ball
     for (int k = 0; k <= int(pos >> 8) && k < gRingLen; k++)

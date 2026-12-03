@@ -277,12 +277,16 @@ LED pitch: `make docs`.
   saved); double press — next background. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label
   in the middle saying what letting go does:
-  - "IP" in blue (2–6 s) — let go and the clock's IP address scrolls twice
+  - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
     (a press stops it), for phones and networks where `ballclock.local` does
     not open;
-  - "RST" in red, pulsing (6–12 s) — let go to cancel; hold until the ring
-    closes and the clock flashes red, forgets Wi-Fi and restarts into setup.
-    A stray touch never lasts that long.
+  - "RST" in red (from 3.5 s) — let go, or keep holding until the ring
+    closes at 4.5 s: "RST" blinks and the ring runs back over 5 s. One more
+    tap in that time flashes red, forgets Wi-Fi and restarts into setup; no
+    tap cancels. A stray touch does not do both.
+
+  Nothing needs a longer hold: the TTP223 recalibrates after several seconds
+  of touch and then reads as released.
 
   The address also scrolls once after the Wi-Fi setup. Holding the pad while
   plugging in does nothing useful: the TTP223 calibrates at power-on.

@@ -7,9 +7,10 @@
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background. A hold of 2 s darkens
 //   the clock and fills a ring round the edge: letting go while it says "IP"
-//   (blue, up to 6 s) scrolls the clock's IP address; then it turns red and
-//   says "RST": letting go cancels, holding until the ring closes (12 s)
-//   forgets Wi-Fi.
+//   (blue, up to 3.5 s) scrolls the clock's IP address; then it says "RST"
+//   in red, and letting go (or the ring closing at 4.5 s) asks for one more
+//   tap within 5 s to forget Wi-Fi. The TTP223 lets go by itself after some
+//   seconds of touch, so nothing needs a longer hold.
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
@@ -43,8 +44,9 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr uint32_t kHoldMs = 2000;    // a hold, not a press: the ring starts
-static constexpr uint32_t kResetMs = 12000;  // the ring closes: forget Wi-Fi
+static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
+static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
+static constexpr uint32_t kConfirmMs = 5000;  // time for the confirming tap
 static constexpr uint32_t kDoublePressMs = 350;
 static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
@@ -65,6 +67,7 @@ uint32_t saveAt = 0;  // deferred flash write
 float lightLevel = 512;
 uint8_t flashButton = 0;  // frames of button feedback
 uint16_t holdRing = 0;    // ring progress while the button is held, 0..65535
+uint32_t confirmUntil = 0;  // waiting for the reset tap until then, 0 = not
 Weather weather{false, 0, 0};
 uint32_t weatherAt = 0;   // last successful fetch
 uint32_t weatherTryAt = 0;
@@ -143,8 +146,13 @@ static void renderFrame() {
         in.utc = tv.tv_sec;
     }
     const uint8_t bright = engineRender(cfg, in, fb);
-    if (holdRing) engineDrawHold(fb, holdRing, in.ms);
-    show(holdRing ? max8(bright, 60) : bright);
+    if (confirmUntil) {
+        const int32_t left = int32_t(confirmUntil - in.ms);
+        engineDrawHold(fb, left > 0 ? uint16_t(uint64_t(left) * 65535 / kConfirmMs) : 0, in.ms, true);
+    } else if (holdRing) {
+        engineDrawHold(fb, holdRing, in.ms);
+    }
+    show(holdRing || confirmUntil ? max8(bright, 60) : bright);
 }
 
 // --- weather ----------------------------------------------------------------------
@@ -433,35 +441,51 @@ static void nextBackground() {
 // plain button to GND idles HIGH on the pull-up; the other level is a press.
 static int buttonIdle = HIGH;
 
+static void forgetWifi() {
+    flashButton = 40;
+    for (int i = 0; i < 40; i++) show(255), delay(20);
+    wm.resetSettings();
+    ESP.restart();
+}
+
 static void pollButton() {
     // armed after the first release since boot, so a stuck or misread
     // button never wipes the Wi-Fi settings
-    static bool down = false, pending = false, armed = false;
+    static bool down = false, pending = false, armed = false, held = false, confirmTap = false;
     static uint32_t since = 0, releasedAt = 0;
     const bool pressed = digitalRead(kButtonPin) != buttonIdle;
     if (!pressed) armed = true;
     if (!armed) return;
     const uint32_t now = millis();
+    if (confirmUntil && int32_t(now - confirmUntil) >= 0) confirmUntil = 0;  // no tap in time: cancelled
     if (pressed && !down) {
         down = true;
         since = now;
+        held = false;
+        confirmTap = confirmUntil != 0;
     } else if (pressed && down) {
-        const uint32_t held = now - since;
-        if (held >= kResetMs) {
+        const uint32_t t = now - since;
+        if (confirmTap || held) return;
+        if (t >= kRingMs) {  // the ring closed under the finger
+            held = true;
             holdRing = 0;
-            flashButton = 40;
-            for (int i = 0; i < 40; i++) show(255), delay(20);
-            wm.resetSettings();
-            ESP.restart();
+            confirmUntil = now + kConfirmMs;
+        } else {
+            holdRing = t < kHoldMs ? 0 : uint16_t((t - kHoldMs) * 65535 / (kRingMs - kHoldMs));
         }
-        holdRing = held < kHoldMs ? 0 : uint16_t((held - kHoldMs) * 65535 / (kResetMs - kHoldMs));
     } else if (!pressed && down) {
         down = false;
         const uint16_t hold = holdRing;
         holdRing = 0;
-        if (hold) {  // let go before the ring closed: the address, or a cancelled reset
+        if (confirmTap) {
+            if (now - since >= 40) forgetWifi();  // a real tap, not a glitch
+            return;
+        }
+        if (held) return;  // the ring already closed and asked for the tap
+        if (hold) {
             pending = false;
             if (hold < kHoldIpUntil) showIp();
+            else confirmUntil = now + kConfirmMs;
             return;
         }
         if (now - since < 40) return;  // bounce
