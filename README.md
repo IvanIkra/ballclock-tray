@@ -159,10 +159,10 @@ the ground lug along the wall, not towards the lid.
 
 The polarity symbol on the lid follows your adapter: most are centre
 positive; for a centre-negative one build with
-`make stl JACK_CENTRE_POSITIVE=false`. The lid labels use Futura, which comes
-with macOS; on other systems set `LID_BOLD` and `LID_MEDIUM` in
-`cad/tray.scad` to a geometric sans you have installed and check the lid in
-OpenSCAD, since a wider font can run into the notch or the screw heads.
+`make stl JACK_CENTRE_POSITIVE=false`. The lid labels are set in
+[Jost](https://github.com/indestructible-type/Jost), a free geometric sans
+kept in `cad/fonts/` under the SIL Open Font License, so the lid comes out
+the same on any system.
 
 ### Threaded inserts
 

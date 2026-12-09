@@ -255,13 +255,14 @@ module frame_print(i) {
 }
 
 // --- box lid labels ----------------------------------------------------------
-// Futura ships with macOS; elsewhere set a geometric sans you have installed
-// (e.g. -D 'LID_BOLD="Jost:style=Bold"'), then check the previews, since a
-// wider font may run into the notch or the screw heads. Small text is bold:
-// its strokes stay wider than a 0.4 mm nozzle from 2.4 mm up; the medium cut
-// is only used from 4 mm.
-LID_BOLD = "Futura:style=Bold";
-LID_MEDIUM = "Futura:style=Medium";
+// Jost (SIL Open Font License, cad/fonts/OFL.txt), a free geometric sans in
+// the spirit of Futura, ships with the repo so the lid looks the same on any
+// system. Small text is bold: its strokes stay wider than a 0.4 mm nozzle
+// from 2.4 mm up; the medium cut is only used from 4 mm.
+use <fonts/Jost-700-Bold.ttf>
+use <fonts/Jost-500-Medium.ttf>
+LID_BOLD = "Jost*:style=Bold";
+LID_MEDIUM = "Jost*:style=Medium";
 LID_LABEL_DEPTH = 0.6;
 LID_LINE = 0.6;  // rules and frames
 
