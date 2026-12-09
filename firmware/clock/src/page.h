@@ -286,7 +286,7 @@ let st=null,meta=null,editing=false,lastScene=-1;
 // --- talking to the clock --------------------------------------------------------
 // One request at a time; changes made meanwhile merge into the next one, so a
 // slow link never gets a pile of requests. Failed requests stay queued.
-const queue=[];let busy=false,offline=false,retryAt=0;
+const queue=[];let busy=false,offline=false,retryAt=0,uploading=false;
 function status(){
   const s=$('status');
   $('offline').classList.toggle('on',offline);
@@ -312,7 +312,7 @@ function send(url,params,merge){
 const set=p=>{Object.assign(st,p);render();send('/api/set',p,true)};
 async function pump(){
   status();
-  if(busy||!queue.length)return;
+  if(busy||!queue.length||uploading)return;  // the clock serves one request at a time
   busy=true;const job=queue[0];job.sent=true;status();
   try{
     const s=await req(job.url,job.params);
@@ -325,7 +325,7 @@ async function pump(){
   if(!offline)pump();
 }
 setInterval(async()=>{
-  if(document.hidden)return;
+  if(document.hidden||uploading)return;
   if(offline&&Date.now()>=retryAt){
     if(queue.length)return pump();
     try{apply(await req('/api/state'));offline=false}catch(e){retryAt=Date.now()+3000}
@@ -587,13 +587,12 @@ function pickCity(c,name){
 }
 // Firmware upload: the bytes go up with a progress bar, then the page
 // waits for the clock to come back and reloads.
-let uploading=false;
 function upload(f){
   if(uploading)return;
   if(!/\.bin$/i.test(f.name)||f.size<100000)return toast('Pick the firmware.bin file');
   if(!confirm('Update the clock with '+f.name+' ('+Math.round(f.size/1024)+' KB)?'))return;
   uploading=true;$('fwBox').hidden=false;$('fwPick').hidden=true;
-  const bar=$('fwBar'),text=$('fwText'),done=(msg,ok)=>{text.textContent=msg;bar.style.background=ok?'':'var(--bad)';if(!ok){uploading=false;$('fwPick').hidden=false}};
+  const bar=$('fwBar'),text=$('fwText'),done=(msg,ok)=>{text.textContent=msg;bar.style.background=ok?'':'var(--bad)';if(!ok){uploading=false;$('fwPick').hidden=false;pump()}};
   bar.style.background='';bar.style.width='0';text.textContent='Sending…';
   const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',f,f.name);
   x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';text.textContent='Sending… '+p+'%'}};

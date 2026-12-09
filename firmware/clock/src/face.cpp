@@ -288,7 +288,7 @@ void engineDrawRing(Rgb* fb, uint16_t progress, Rgb c) {
 void engineDrawUpdate(Rgb* fb, uint16_t progress) {
     static const Rgb kGreen{40, 255, 90};
     char pct[4];
-    snprintf(pct, sizeof(pct), "%u", unsigned(uint32_t(progress) * 100 / 65536));
+    snprintf(pct, sizeof(pct), "%u", unsigned(uint32_t(progress) * 100 / 65535));
     engineDrawLabel(fb, pct, kGreen);
     engineDrawRing(fb, progress, kGreen);
 }
