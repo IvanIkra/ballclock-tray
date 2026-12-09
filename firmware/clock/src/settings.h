@@ -59,7 +59,7 @@ struct Settings {
     Look look;
     Look scenes[kSceneCount];
     uint8_t sceneMask;   // bit i: scene i is saved
-    uint8_t playlist;    // minutes between scenes, 0 = off
+    uint16_t playlist;   // minutes between scenes, 0 = off
     uint8_t ring;        // seconds dot around the edge
     uint8_t chime;       // hourly animation
     uint8_t tempEvery;   // show the temperature every N minutes, 0 = off
@@ -80,7 +80,7 @@ struct Settings {
     char place[48];      // town name shown on the page, UTF-8
 };
 
-static constexpr uint32_t kSettingsMagic = 0xBC1C0005;
+static constexpr uint32_t kSettingsMagic = 0xBC1C0006;
 
 inline Look defaultLook() {
     Look l{};
@@ -170,14 +170,15 @@ inline void sanitizeLook(Look& l) {
     if (l.trans >= kTransCount) l.trans = kTransNone;
 }
 
-// Byte-sized settings that the web page reads and writes by name.
+// Settings of one or two bytes that the web page reads and writes by name.
 struct Field {
     const char* name;
     uint16_t offset;
-    uint8_t lo, hi;
+    uint8_t size;
+    uint16_t lo, hi;
 };
 
-#define SF(name, member, lo, hi) {name, offsetof(Settings, member), lo, hi}
+#define SF(name, member, lo, hi) {name, offsetof(Settings, member), sizeof(Settings::member), lo, hi}
 static const Field kFields[] = {
     SF("back", look.back, 0, kBackCount - 1),
     SF("pal", look.pal, 0, 30),
@@ -191,7 +192,7 @@ static const Field kFields[] = {
     SF("r", look.r, 0, 255),
     SF("g", look.g, 0, 255),
     SF("b", look.b, 0, 255),
-    SF("playlist", playlist, 0, 120),
+    SF("playlist", playlist, 0, 1440),
     SF("ring", ring, 0, 1),
     SF("chime", chime, 0, kChimeCount - 1),
     SF("tempEvery", tempEvery, 0, 60),
@@ -212,4 +213,16 @@ static const Field kFields[] = {
 #undef SF
 static constexpr int kFieldCount = sizeof(kFields) / sizeof(kFields[0]);
 
-inline uint8_t& fieldRef(Settings& s, const Field& f) { return reinterpret_cast<uint8_t*>(&s)[f.offset]; }
+inline uint16_t fieldGet(const Settings& s, const Field& f) {
+    const uint8_t* p = reinterpret_cast<const uint8_t*>(&s) + f.offset;
+    if (f.size == 1) return *p;
+    uint16_t v;
+    memcpy(&v, p, 2);
+    return v;
+}
+inline void fieldSet(Settings& s, const Field& f, long v) {
+    const uint16_t c = v < f.lo ? f.lo : v > f.hi ? f.hi : uint16_t(v);
+    uint8_t* p = reinterpret_cast<uint8_t*>(&s) + f.offset;
+    if (f.size == 1) *p = uint8_t(c);
+    else memcpy(p, &c, 2);
+}

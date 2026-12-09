@@ -57,6 +57,8 @@ input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--a);height:1.6re
 .switch{appearance:none;-webkit-appearance:none;width:3rem;height:1.75rem;border-radius:1rem;background:#8885;position:relative;cursor:pointer;flex:none;margin:0}
 .switch::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.35rem;height:1.35rem;border-radius:50%;background:#fff;transition:left .15s}
 .switch:checked{background:var(--a)}
+.dur{display:flex;align-items:center;gap:.35rem;color:var(--dim)}
+.dur input{width:4.2rem;text-align:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.45rem .3rem;min-height:2.5rem;color:var(--text)}
 .switch:checked::after{left:1.45rem}
 .scenes{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
 .clockview svg{display:block;width:100%;height:auto}
@@ -153,6 +155,7 @@ main,header{max-width:92rem}
 <div class="actions" id="sceneSave" hidden></div>
 <div class="row" style="margin-top:.4rem"><label for="autoScene">Switch scenes by itself<br><small class="hint" id="autoHint"></small></label><input type="checkbox" class="switch" id="autoScene"></div>
 <div class="row" id="playlistBox"><label for="playlist">Next scene</label><select id="playlist" style="width:auto"></select></div>
+<div class="row" id="customBox" hidden><label for="plH">Every</label><span class="dur"><input type="number" id="plH" min="0" max="24" inputmode="numeric"> h <input type="number" id="plM" min="0" max="59" inputmode="numeric"> min</span></div>
 </section>
 
 </div><div class="colB">
@@ -281,7 +284,7 @@ main,header{max-width:92rem}
 <li>Tap a scene to show it on the clock. The tile with the orange frame is on now.</li>
 <li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
 <li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
-<li><b>Switch scenes by itself</b> steps through the saved scenes; <b>Next scene</b> sets how often.</li>
+<li><b>Switch scenes by itself</b> steps through the saved scenes; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes.</li>
 <li>The pictures are close to the clock but still: on the clock most backgrounds move.</li>
 </ul>
 
@@ -628,8 +631,13 @@ function renderScenes(){
   $('autoScene').checked=auto;$('autoScene').disabled=saved<2&&!auto;
   $('autoHint').textContent=saved<2?'needs two saved scenes':'goes through the saved scenes in turn';
   $('playlistBox').hidden=!auto;
-  if(auto)choose($('playlist'),st.playlist,'every '+st.playlist+' min');
+  const preset=PLAYLIST.some(([v])=>v==st.playlist),custom=auto&&(customOpen||!preset);
+  if(auto&&document.activeElement!==$('playlist'))$('playlist').value=custom?'custom':String(st.playlist);
+  $('customBox').hidden=!custom;
+  if(custom)for(const[id,v]of[['plH',Math.floor(st.playlist/60)],['plM',st.playlist%60]])if(document.activeElement!==$(id))$(id).value=v;
 }
+const PLAYLIST=[[1,'every minute'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[120,'every 2 hours'],[1440,'once a day']];
+let customOpen=false;
 function saveScene(i){send('/api/scene',{op:'save',slot:i});st.looks[i]=LOOK.map(k=>st[k]);st.scene=i;render();toast('Saved as scene '+(i+1))}
 let editSlot=-1;
 function sceneTap(i){
@@ -768,9 +776,13 @@ function build(){
   $('chime').onchange=e=>set({chime:+e.target.value});
   options($('tempEvery'),[[0,'Off'],[1,'every minute'],[2,'every 2 min'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour']]);
   $('tempEvery').onchange=e=>{const v=+e.target.value;if(v&&!st.weatherOn){set({tempEvery:v,weatherOn:1});toast('Weather forecast turned on')}else set({tempEvery:v})};
-  options($('playlist'),[[1,'every minute'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[120,'every 2 hours']]);
+  options($('playlist'),[...PLAYLIST,['custom','your own…']]);
   // the interval is kept on the phone while switching is off, so turning it back on restores it
-  $('playlist').onchange=e=>{set({playlist:+e.target.value});localStorage.setItem('playlist',e.target.value)};
+  const keep=v=>{set({playlist:v});localStorage.setItem('playlist',v)};
+  $('playlist').onchange=e=>{customOpen=e.target.value=='custom';if(customOpen){render();$('plM').focus()}else keep(+e.target.value)};
+  // hours and minutes of your own, from a minute to a day
+  const dur=()=>{const m=Math.min(1440,Math.max(1,(+$('plH').value||0)*60+(+$('plM').value||0)));keep(m)};
+  $('plH').onchange=$('plM').onchange=()=>{dur();render()};
   $('autoScene').onchange=e=>set({playlist:e.target.checked?+(localStorage.getItem('playlist')||10):0});
   $('transNow').onclick=()=>{if(offline)return toast('The clock is offline');send('/api/trans',{});toast('Playing on the clock')};
   $('chimeNow').onclick=()=>{if(offline)return toast('The clock is offline');send('/api/chime',{});toast('Playing on the clock')};

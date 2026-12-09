@@ -108,8 +108,7 @@ static void loadSettings() {
     sanitizeLook(cfg.look);
     for (auto& s : cfg.scenes) sanitizeLook(s);
     for (int i = 0; i < kFieldCount; i++) {
-        uint8_t& v = fieldRef(cfg, kFields[i]);
-        v = constrain(v, kFields[i].lo, kFields[i].hi);
+        fieldSet(cfg, kFields[i], fieldGet(cfg, kFields[i]));
     }
     if (!(cfg.lat >= -90 && cfg.lat <= 90) || !(cfg.lon >= -180 && cfg.lon <= 180)) cfg.lat = cfg.lon = 0;
     cfg.tz[sizeof(cfg.tz) - 1] = 0;
@@ -390,7 +389,7 @@ static void sendState() {
         j += '"';
         j += kFields[i].name;
         j += F("\":");
-        j += fieldRef(cfg, kFields[i]);
+        j += fieldGet(cfg, kFields[i]);
         j += ',';
     }
     j += F("\"scenes\":");
@@ -467,7 +466,7 @@ static void sendState() {
 static void handleSet() {
     for (int i = 0; i < kFieldCount; i++) {
         const Field& f = kFields[i];
-        if (server.hasArg(f.name)) fieldRef(cfg, f) = constrain(server.arg(f.name).toInt(), f.lo, f.hi);
+        if (server.hasArg(f.name)) fieldSet(cfg, f, server.arg(f.name).toInt());
     }
     if (cfg.brightMin > cfg.brightMax) std::swap(cfg.brightMin, cfg.brightMax);
     if (server.hasArg("lat") || server.hasArg("lon")) {
