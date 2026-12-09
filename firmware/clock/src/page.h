@@ -92,13 +92,22 @@ body:not(.loading) #loading{display:none}
 #toast{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translate(-50%,1rem);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;
 background:var(--text);color:var(--bg);padding:.6rem 1rem;border-radius:999px;font-size:.92rem;z-index:9;max-width:90vw}
 #toast.on{transform:translate(-50%,0);opacity:1}
+#help{width:2rem;height:2rem;min-height:0;padding:0;border-radius:50%;font-weight:700;color:var(--dim)}
+#tourShade{position:fixed;inset:0;z-index:10}
+body.touring main{padding-bottom:70vh}
+#tourHole{position:fixed;z-index:11;border-radius:var(--r);box-shadow:0 0 0 2px var(--a),0 0 0 100vmax #000a;pointer-events:none;transition:top .3s,left .3s,width .3s,height .3s}
+#tourCard{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:max(.9rem,env(safe-area-inset-bottom));width:min(32rem,calc(100% - 1.8rem));
+background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:.9rem;box-shadow:0 8px 30px #0008}
+#tourCard b{font-size:1.05rem}#tourCard p{margin:.35rem 0 .8rem;font-size:.95rem}
+.tourNav{display:flex;align-items:center;gap:.4rem}.tourNav #tourStep{margin-right:auto;color:var(--dim);font-size:.85rem;padding-left:.2rem}
+.tourNav #tourSkip{border:0;color:var(--dim);padding-left:0}
 label.btn{position:relative;cursor:pointer;min-height:2.6rem;padding:.4rem .9rem;font-size:.95rem}
 .bar{height:.55rem;border-radius:1rem;background:var(--line);overflow:hidden;margin-top:.7rem}
 .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
 code{font:.85em ui-monospace,Menlo,monospace}
 .sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 </style></head><body class="loading">
-<header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span></header>
+<header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span><button type="button" id="help" aria-label="Show the tour of this page" hidden>?</button></header>
 <main>
 <p id="loading">Connecting to the clock…</p>
 <div id="offline">The clock does not answer. Check that it is plugged in and that this phone is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
@@ -113,7 +122,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <select id="playlist" style="width:auto"></select></div>
 </section>
 
-<section>
+<section id="secBack">
 <h2>Background</h2>
 <div class="chips" id="backs"></div>
 <p class="hint" id="backHint"></p>
@@ -122,7 +131,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div id="backSliders"></div>
 </section>
 
-<section>
+<section id="secDigits">
 <h2>Digits</h2>
 <h3 style="margin-top:0">Style</h3>
 <div class="chips" id="styles"></div>
@@ -133,14 +142,14 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div class="chips" id="trans"></div>
 </section>
 
-<section>
+<section id="secBright">
 <h2>Brightness</h2>
 <div class="row"><label for="autoBright">Follow the room light</label><input type="checkbox" class="switch" id="autoBright"></div>
 <div id="brightSliders"></div>
 <p class="hint" id="lightNow"></p>
 </section>
 
-<section>
+<section id="secNight">
 <h2>Night</h2>
 <div class="seg" id="nights"></div>
 <div id="nightTime" class="row" style="margin-top:.5rem">
@@ -163,7 +172,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div class="actions"><button class="small" id="chimeNow">Play the hourly animation now</button></div>
 </section>
 
-<section>
+<section id="secPlace">
 <h2>Time and place</h2>
 <label for="city" class="hint" style="display:block;margin:0 0 .35rem">Find your town: sets the place for the sky and the weather, and the time zone</label>
 <form id="cityForm" style="display:flex;gap:.4rem"><input type="search" id="city" placeholder="Town" autocomplete="off" enterkeyhint="search"><button class="primary">Find</button></form>
@@ -181,7 +190,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 </details>
 </section>
 
-<section>
+<section id="secDevice">
 <h2>Device</h2>
 <dl class="kv" id="device"></dl>
 <p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address. To forget Wi-Fi without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
@@ -197,6 +206,9 @@ code{font:.85em ui-monospace,Menlo,monospace}
 </section>
 </main>
 <div id="toast"></div>
+<div id="tour" hidden><div id="tourShade"></div><div id="tourHole"></div>
+<div id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><b id="tourTitle"></b><p id="tourText"></p>
+<div class="tourNav"><button type="button" id="tourSkip">Skip</button><span id="tourStep"></span><button type="button" id="tourBack">Back</button><button type="button" class="primary" id="tourNext">Next</button></div></div></div>
 <script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -561,6 +573,49 @@ function build(){
   $('resetSettings').onclick=()=>reset(false);
   $('resetAll').onclick=()=>reset(true);
 }
+// --- the tour: on the first visit, a few steps over the page; "?" in the
+// header shows it again, Skip or Esc leaves it --------------------------------------
+const TOUR=[
+  [null,'Welcome to your clock','This page sets it up from any phone on the same Wi-Fi. A short tour of what is where?'],
+  ['secScenes','Scenes','Finished looks. Tap one to show it on the clock. On the clock itself, tap the ring on the top edge for the next scene, double tap for the next background.'],
+  ['secBack','Your own look','Pick a background, its colours and the digits here and below; the clock follows at once. Then tap + under Scenes to keep the look.'],
+  ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
+  ['secNight','Night','From 23:00 to 7:00 only dim digits stay on. Change the hours and the colour here, or turn it off.'],
+  ['secPlace','Your town','Find it here: it sets the time zone, the colour of the sky and the weather.'],
+  ['secDevice','If the page does not open','Hold the ring on the clock for 2 s until "IP" lights up and let go: the clock scrolls its address. Bookmark this page to come back.'],
+];
+let tourAt=-1;
+function tourPlace(){
+  if(tourAt<0)return;
+  const id=TOUR[tourAt][0],hole=$('tourHole');
+  if(!id){hole.style.cssText='top:50%;left:50%;width:0;height:0;box-shadow:0 0 0 100vmax #000a';return}
+  const r=$(id).getBoundingClientRect(),pad=6;
+  hole.style.cssText=`top:${r.top-pad}px;left:${r.left-pad}px;width:${r.width+2*pad}px;height:${r.height+2*pad}px`;
+}
+function tourShow(i){
+  tourAt=i;const[id,title,text]=TOUR[i];
+  $('tour').hidden=false;document.body.classList.add('touring');$('tourTitle').textContent=title;$('tourText').textContent=text;
+  $('tourStep').textContent=i?i+' / '+(TOUR.length-1):'';
+  $('tourBack').hidden=i<2;$('tourSkip').textContent=i?'Close':'Not now';
+  $('tourNext').textContent=!i?'Show me':i==TOUR.length-1?'Done':'Next';
+  if(id){const el=$(id),top=el.getBoundingClientRect().top+scrollY-$('help').closest('header').offsetHeight-12;
+    scrollTo({top:Math.max(0,top),behavior:'smooth'})}
+  tourPlace();$('tourNext').focus({preventScroll:true});
+}
+function tourEnd(){tourAt=-1;$('tour').hidden=true;document.body.classList.remove('touring');try{localStorage.setItem('tourDone','1')}catch(e){}}
+function tourInit(){
+  $('help').hidden=false;$('help').onclick=()=>tourShow(1);
+  $('tourNext').onclick=()=>tourAt<TOUR.length-1?tourShow(tourAt+1):tourEnd();
+  $('tourBack').onclick=()=>tourShow(Math.max(1,tourAt-1));
+  $('tourSkip').onclick=tourEnd;
+  document.addEventListener('keydown',e=>{if(tourAt<0)return;if(e.key=='Escape')tourEnd();else if(e.key=='ArrowRight')$('tourNext').click();else if(e.key=='ArrowLeft'&&tourAt>1)$('tourBack').click()});
+  addEventListener('scroll',()=>requestAnimationFrame(tourPlace),{passive:true});
+  addEventListener('resize',tourPlace);
+  // a section that grows or shrinks while the tour is on (a reply from the clock) moves the hole
+  setInterval(tourPlace,500);
+  let seen=false;try{seen=!!localStorage.getItem('tourDone')}catch(e){}
+  if(!seen&&location.hash!='#update')tourShow(0);
+}
 async function findCity(e){
   e.preventDefault();
   const q=$('city').value.trim(),box=$('cityResults');
@@ -626,6 +681,7 @@ async function reset(wifi){
   }
   offline=false;document.body.classList.remove('loading');build();render();status();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
+  tourInit();
   if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}
 })();
 </script></body></html>)HTML";

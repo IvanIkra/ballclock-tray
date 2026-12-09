@@ -253,6 +253,10 @@ LED pitch: `make docs`.
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP), made for
   a phone and self-contained (no files from the internet):
+  - on the first visit a short tour steps over the page, one highlighted
+    section at a time (scenes, own look, brightness, night, town, what to do
+    when the page does not open); Close or Esc leaves it, "?" in the header
+    shows it again;
   - scenes as tiles with a small preview, the one on the clock outlined; tap
     + to keep the current look, Edit to replace or delete;
   - backgrounds, palettes as colour strips and digit colours as swatches;
