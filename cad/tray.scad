@@ -299,8 +299,7 @@ module lid_outside_2d(centre_positive) {
     translate([26.6, 46.4]) jack_polarity(centre_positive);
     translate([26.6, 37.0]) lid_t("5V · 4A", 3.5, halign = "center");
     translate([26.6, 31.0]) lid_t("DC 5.5×2.5", 2.4, halign = "center");
-    // beside the badge in the corner, and a rule under the dotted name
-    translate([-26.4, 48.3]) lid_caps("HANDMADE", 2.4);
+    // a rule under the dotted name
     lid_rule(-35.6, 11.8, 34.6);
     // captions right-aligned to a gutter, values after it
     g = -25.4; v = -23.6;
