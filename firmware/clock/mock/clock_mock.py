@@ -128,6 +128,7 @@ class Clock:
         s["looks"] = [[sc[k] for k in LOOK] if sc else None for sc in self.scenes]
         s.update(rssi=-68, uptime=int(time.time() - self.started), wifiRetries=0, light=540)
         s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, place=self.place, ip="192.0.2.10")
+        s["version"] = "mock"
         s["time"] = time.strftime("%H:%M")
         s["weather"] = self.weather
         return s
@@ -209,13 +210,24 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/api/state":
             self._json(CLOCK.state())
         elif path == "/update":
-            self._send(200, b"<p>Firmware upload page of the clock (not in the mock).</p>", "text/html")
+            self.send_response(302)
+            self.send_header("Location", "/#update")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
         else:
             self._send(404, b"Not found", "text/plain")
 
     def do_POST(self):
         time.sleep(DELAY)
         path = urlparse(self.path).path
+        if path == "/update":  # multipart upload; the clock checks the image's first byte, 0xE9
+            body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+            start = body.find(b"\r\n\r\n") + 4
+            if start >= 4 and body[start : start + 1] == b"\xe9":
+                self._send(200, b"OK", "text/plain")
+            else:
+                self._send(500, b"Magic byte is wrong, not 0xE9", "text/plain")
+            return
         args = self._args()
         if path == "/api/set":
             CLOCK.set(args)

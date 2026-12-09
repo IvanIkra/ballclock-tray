@@ -247,6 +247,17 @@ int main(int argc, char** argv) {
         }
         img.save(out + "/hold.ppm");
     }
+    // a firmware update coming in
+    {
+        const std::vector<uint16_t> steps = {3300, 27500, 65535};
+        Image img(kFrameW, kFrameH * int(steps.size()));
+        static Rgb fb[LED_COUNT];
+        for (size_t k = 0; k < steps.size(); k++) {
+            engineDrawUpdate(fb, steps[k]);
+            drawFrame(img, int(k), fb, 255);
+        }
+        img.save(out + "/update.ppm");
+    }
     printf("%zu scenarios written to %s\n", list.size(), out.c_str());
     return 0;
 }

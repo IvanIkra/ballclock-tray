@@ -40,7 +40,7 @@ button:active{transform:scale(.97)}
 button.primary{background:var(--a);border-color:var(--a);color:#1b1408;font-weight:600}
 button.danger{border-color:#e5604f88;color:var(--bad)}
 button.small,a.btn{min-height:2.1rem;padding:.3rem .7rem;font-size:.88rem}
-a.btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+a.btn,label.btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
 select,input[type=text],input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.5rem .6rem;min-height:2.6rem;width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem}
 .chips button{min-height:2.3rem;padding:.35rem .75rem;border-radius:999px;font-size:.92rem}
@@ -92,6 +92,11 @@ body:not(.loading) #loading{display:none}
 #toast{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translate(-50%,1rem);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;
 background:var(--text);color:var(--bg);padding:.6rem 1rem;border-radius:999px;font-size:.92rem;z-index:9;max-width:90vw}
 #toast.on{transform:translate(-50%,0);opacity:1}
+label.btn{position:relative;cursor:pointer;min-height:2.6rem;padding:.4rem .9rem;font-size:.95rem}
+.bar{height:.55rem;border-radius:1rem;background:var(--line);overflow:hidden;margin-top:.7rem}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+code{font:.85em ui-monospace,Menlo,monospace}
+.sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 </style></head><body class="loading">
 <header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span></header>
 <main>
@@ -180,10 +185,14 @@ background:var(--text);color:var(--bg);padding:.6rem 1rem;border-radius:999px;fo
 <h2>Device</h2>
 <dl class="kv" id="device"></dl>
 <p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address. To forget Wi-Fi without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
-<details><summary>Update and reset</summary>
-<div class="actions"><a class="btn" href="/update">Update firmware</a></div>
+<details id="update"><summary>Update and reset</summary>
+<h3>Firmware</h3>
+<div class="actions"><label class="btn" id="fwPick"><input type="file" id="fwFile" accept=".bin,application/octet-stream" class="sr">Update firmware…</label></div>
+<div id="fwBox" hidden><div class="bar"><i id="fwBar"></i></div><p class="hint" id="fwText"></p></div>
+<p class="hint">Upload <code>firmware.bin</code> from the clock's project. The clock shows the progress as a green ring and restarts when it is done; settings stay.</p>
+<h3>Reset</h3>
 <div class="actions"><button class="small danger" id="resetSettings">Reset settings</button><button class="small danger" id="resetAll">Reset everything</button></div>
-<p class="hint">Reset settings: looks, scenes, night and place go back to the start, Wi-Fi stays. Reset everything also forgets Wi-Fi: the clock then opens the BallClock-Setup network again.</p>
+<p class="hint">Reset settings: looks, scenes, night and place go back to how the clock came, Wi-Fi stays. Reset everything also forgets Wi-Fi: the clock then opens the BallClock-Setup network again.</p>
 </details>
 </section>
 </main>
@@ -490,7 +499,7 @@ function ago(s){return s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.
 function renderDevice(){
   const q=st.rssi>=-60?'good':st.rssi>=-70?'fair':'weak: move the clock or the router closer';
   const link=u=>h('a',{href:u,style:'color:inherit'},u.replace(/^http:\/\/|\/$/g,''));
-  const rows=[['Wi-Fi signal',q+' ('+st.rssi+' dBm)'],['Address',link('http://'+(st.ip||location.host)+'/')],['Or',link('http://ballclock.local/')],['Running for',ago(st.uptime)]];
+  const rows=[['Wi-Fi signal',q+' ('+st.rssi+' dBm)'],['Address',link('http://'+(st.ip||location.host)+'/')],['Or',link('http://ballclock.local/')],['Running for',ago(st.uptime)],['Firmware',st.version||'']];
   $('device').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
 }
 function render(){
@@ -548,6 +557,7 @@ function build(){
   for(const k of['lat','lon'])$(k).onchange=e=>{const v=parseFloat(e.target.value.replace(',','.')),lim=k=='lat'?90:180;
     if(isFinite(v)&&Math.abs(v)<=lim)set({[k]:+v.toFixed(3),place:''});else{e.target.value=st[k];toast((k=='lat'?'Latitude':'Longitude')+' is a number from −'+lim+' to '+lim)}};
   $('cityForm').onsubmit=findCity;
+  $('fwFile').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)upload(f)};
   $('resetSettings').onclick=()=>reset(false);
   $('resetAll').onclick=()=>reset(true);
 }
@@ -575,6 +585,33 @@ function pickCity(c,name){
   set(p);$('cityResults').replaceChildren();$('city').value='';
   toast(p.tz?name+', time zone: '+z[0]:'Place: '+name);
 }
+// Firmware upload: the bytes go up with a progress bar, then the page
+// waits for the clock to come back and reloads.
+let uploading=false;
+function upload(f){
+  if(uploading)return;
+  if(!/\.bin$/i.test(f.name)||f.size<100000)return toast('Pick the firmware.bin file');
+  if(!confirm('Update the clock with '+f.name+' ('+Math.round(f.size/1024)+' KB)?'))return;
+  uploading=true;$('fwBox').hidden=false;$('fwPick').hidden=true;
+  const bar=$('fwBar'),text=$('fwText'),done=(msg,ok)=>{text.textContent=msg;bar.style.background=ok?'':'var(--bad)';if(!ok){uploading=false;$('fwPick').hidden=false}};
+  bar.style.background='';bar.style.width='0';text.textContent='Sending…';
+  const x=new XMLHttpRequest(),fd=new FormData();fd.append('firmware',f,f.name);
+  x.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded*100/e.total);bar.style.width=p+'%';text.textContent='Sending… '+p+'%'}};
+  x.onload=()=>{
+    if(x.status!=200)return done('Not updated: '+(x.responseText||'error '+x.status)+'. The clock keeps the old firmware.',false);
+    bar.style.width='100%';text.textContent='Updated. The clock restarts…';
+    const t0=Date.now();
+    (async function wait(){
+      await new Promise(r=>setTimeout(r,4000));
+      for(;Date.now()-t0<90000;await new Promise(r=>setTimeout(r,2000))){
+        try{await req('/api/state');location.reload();return}catch(e){}
+      }
+      done('The clock has not come back yet. Reload this page in a minute.',true);
+    })();
+  };
+  x.onerror=x.ontimeout=()=>done('The upload broke off. The clock keeps the old firmware; try again closer to it.',false);
+  x.open('POST','/update');x.timeout=180000;x.send(fd);
+}
 async function reset(wifi){
   if(!confirm(wifi?'Reset everything? The clock forgets its settings, scenes and Wi-Fi, and has to be set up again from the BallClock-Setup network.':
     'Reset all settings and scenes? Wi-Fi stays.'))return;
@@ -590,5 +627,6 @@ async function reset(wifi){
   }
   offline=false;document.body.classList.remove('loading');build();render();status();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
+  if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}
 })();
 </script></body></html>)HTML";

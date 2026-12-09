@@ -83,6 +83,10 @@ void engineDrawLabel(Rgb* fb, const char* text, Rgb colour);
 // to start the second, confirming hold.
 static constexpr uint16_t kHoldIpUntil = 39321;  // 60 % of the ring
 void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false);
+// The edge balls clockwise from the top middle up to `progress` (0..65535).
+void engineDrawRing(Rgb* fb, uint16_t progress, Rgb colour);
+// A firmware update coming in: a dark clock, a green ring and the percent.
+void engineDrawUpdate(Rgb* fb, uint16_t progress);
 // The confirming hold: balls fill red from the bottom up to `progress`.
 void engineDrawFill(Rgb* fb, uint16_t progress);
 bool engineIsNight(const Settings& cfg, const FrameInput& in);

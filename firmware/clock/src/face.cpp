@@ -1,6 +1,7 @@
 // Digits, their styles and transitions, the colon, the seconds ring, the
 // temperature, the hourly chime and the night mode.
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <initializer_list>
@@ -274,10 +275,22 @@ void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm) {
     const Rgb c = ip ? kIp : kRst;
     // waiting for the confirming tap: the label blinks, the ring stays lit
     engineDrawLabel(fb, ip ? "IP" : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
+    engineDrawRing(fb, progress, c);
+}
+
+void engineDrawRing(Rgb* fb, uint16_t progress, Rgb c) {
     if (!gRingLen) return;
     const uint32_t pos = uint32_t(gRingLen) * progress / 256;  // in 1/256 of a ball
     for (int k = 0; k <= int(pos >> 8) && k < gRingLen; k++)
         fb[gRing[k]] = k < int(pos >> 8) ? c : scale(c, pos & 255);  // the head fades in
+}
+
+void engineDrawUpdate(Rgb* fb, uint16_t progress) {
+    static const Rgb kGreen{40, 255, 90};
+    char pct[4];
+    snprintf(pct, sizeof(pct), "%u", unsigned(uint32_t(progress) * 100 / 65536));
+    engineDrawLabel(fb, pct, kGreen);
+    engineDrawRing(fb, progress, kGreen);
 }
 
 void engineDrawFill(Rgb* fb, uint16_t progress) {

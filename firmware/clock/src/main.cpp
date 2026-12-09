@@ -3,7 +3,8 @@
 // - Wi-Fi setup: on first start (or after a long button press) the clock
 //   opens the "BallClock-Setup" access point with a captive portal.
 // - Time from NTP, time zone in settings (Moscow by default).
-// - Settings page at http://ballclock.local/, firmware update at /update.
+// - Settings page at http://ballclock.local/, with the firmware update
+//   (POST /update; the clock shows the progress as a green ring).
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background; dots on the bottom row
 //   say which one it is. A hold of 2 s darkens
@@ -27,10 +28,10 @@
 #include <EEPROM.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
-#include <HTTPUpdateServer.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <NeoPixelBus.h>
+#include <Update.h>
 #include <WiFiManager.h>
 #include <sys/time.h>
 #include <time.h>
@@ -46,6 +47,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
+static constexpr char kVersion[] = "1.1";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -60,7 +62,6 @@ static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
 NeoPixelBus<NeoGrbFeature, NeoEsp32Rmt0Ws2812xMethod> strip(LED_COUNT, kStripPin);
 WebServer server(80);
-HTTPUpdateServer updater;
 WiFiManager wm;
 
 Settings cfg;
@@ -385,7 +386,9 @@ static void sendState() {
         }
         j += ']';
     }
-    j += F("],\"ip\":\"");
+    j += F("],\"version\":\"");
+    j += kVersion;
+    j += F("\",\"ip\":\"");
     j += WiFi.localIP().toString();
     j += '"';
     j += F(",\"rssi\":");
@@ -482,6 +485,55 @@ static void handleScene() {
     sendState();
 }
 
+// --- firmware update ----------------------------------------------------------------
+
+static String updateError;
+
+// The upload arrives in chunks inside handleClient(), so the loop does not
+// run meanwhile: each chunk draws the progress itself.
+static void handleUpload() {
+    static uint32_t drawnAt = 0;
+    HTTPUpload& up = server.upload();
+    if (up.status == UPLOAD_FILE_START) {
+        updateError = "";
+        Serial.printf("update: %s\n", up.filename.c_str());
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) updateError = Update.errorString();
+    } else if (up.status == UPLOAD_FILE_WRITE) {
+        if (updateError.isEmpty() && Update.write(up.buf, up.currentSize) != up.currentSize)
+            updateError = Update.errorString();  // a wrong file fails here on its first byte
+        const uint32_t now = millis();
+        if (now - drawnAt >= 40) {
+            drawnAt = now;
+            const uint32_t total = max(server.clientContentLength(), 1);
+            engineDrawUpdate(fb, uint16_t(min<uint32_t>(uint64_t(Update.progress()) * 65535 / total, 65535)));
+            show(80);
+        }
+    } else if (up.status == UPLOAD_FILE_END) {
+        if (updateError.isEmpty() && !Update.end(true)) updateError = Update.errorString();
+        if (updateError.isEmpty()) {
+            engineDrawUpdate(fb, 65535);
+            show(80);
+        }
+    } else if (up.status == UPLOAD_FILE_ABORTED) {
+        Update.abort();
+        updateError = "the upload stopped";
+    }
+}
+
+static void handleUpdateDone() {
+    const bool ok = updateError.isEmpty() && Update.isFinished();
+    server.sendHeader("Connection", "close");
+    if (!ok) {
+        if (Update.isRunning()) Update.abort();
+        server.send(500, F("text/plain"), updateError.isEmpty() ? String(F("the file did not arrive whole")) : updateError);
+        return;
+    }
+    server.send(200, F("text/plain"), F("OK"));
+    Serial.println("update: done, restarting");
+    delay(500);  // let the reply go out
+    ESP.restart();
+}
+
 // Scrolls the address to type in a browser where ballclock.local does not
 // open (some Android browsers, routers that drop multicast).
 static void showIp() {
@@ -518,7 +570,12 @@ static void startOnline() {
         if (wifi) wm.resetSettings();
         ESP.restart();
     });
-    updater.setup(&server, "/update");
+    // the update form is on the settings page; old links to /update land there
+    server.on("/update", HTTP_GET, [] {
+        server.sendHeader("Location", "/#update");
+        server.send(302);
+    });
+    server.on("/update", HTTP_POST, handleUpdateDone, handleUpload);
     server.begin();
     Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
 }
