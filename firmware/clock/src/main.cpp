@@ -83,6 +83,21 @@ bool portalSeen = false;  // Wi-Fi was set up since boot: show the new address
 
 static Weather currentWeather(uint32_t& at);
 
+// Additions to the WiFiManager setup portal (see setup()).
+static const char kPortalStyle[] PROGMEM = R"CSS(<meta name="theme-color" content="#16130f"><style>
+body{background:#16130f;color:#f3ede4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:12px}
+.wrap{width:100%;max-width:26rem;min-width:0}
+h1{font-size:1.6rem;margin:.6rem 0 0;letter-spacing:.02em}h3{font-weight:400;color:#f3ede4a6;margin:.2rem 0 1rem}
+body a,body a:hover{color:#f0a848}
+body button,body input[type=submit]{background:#f0a848;color:#1b1408;font-weight:600;border-radius:12px;line-height:2.8rem}
+body input,body select{background:#211d18;color:#f3ede4;border:1px solid #ffffff2a;border-radius:10px;padding:.7rem}
+body .msg{background:#211d18;border:1px solid #ffffff1a;border-left:5px solid #f0a848;border-radius:10px}
+.q{filter:invert(.9)}.intro{color:#f3ede4cc;line-height:1.45;margin:0 0 1rem}
+</style>)CSS";
+static const char kPortalIntro[] PROGMEM =
+    "<p class='intro'>Pick your home Wi-Fi and enter its password. The clock then joins it and shows the time "
+    "in about a minute; its settings page is <b>ballclock.local</b> on that Wi-Fi.</p>";
+
 // --- settings -------------------------------------------------------------------
 
 static void loadSettings() {
@@ -665,6 +680,15 @@ void setup() {
     wm.setConfigPortalBlocking(false);
     wm.setConfigPortalTimeout(0);
     wm.setTitle("BallClock");
+    // The setup portal shows only the network choice, in the settings
+    // page's colours: no info, erase or firmware upload for anyone nearby.
+    static const char* kPortalMenu[] = {"custom", "wifi"};
+    wm.setMenu(kPortalMenu, 2);
+    wm.setCustomMenuHTML(kPortalIntro);
+    wm.setCustomHeadElement(kPortalStyle);
+    wm.setShowInfoUpdate(false);
+    wm.setShowInfoErase(false);
+    wm.setScanDispPerc(true);
     // With a saved network the clock never falls back to setup mode on its
     // own: after a power cut it may boot before the router, so it keeps
     // retrying (pollWifi). Setup mode needs no saved network or a long press.
