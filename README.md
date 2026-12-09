@@ -251,8 +251,12 @@ LED pitch: `make docs`.
   firmware upload pages). Blue pulsing dashes on the clock mean "set up
   Wi-Fi", white dashes mean "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
-- **Settings page** at `http://ballclock.local/` (or the clock's IP), made for
-  a phone and self-contained (no files from the internet):
+- **Settings page** at `http://ballclock.local/` (or the clock's IP),
+  self-contained (no files from the internet), laid out for the screen it is
+  on: one column on a phone; on a tablet or in landscape the look (preview,
+  scenes, background, digits, brightness) on the left and the rest on the
+  right; on a computer three columns, with the preview and scenes kept in
+  view while the rest scrolls:
   - on the first visit a short tour steps over the page, one highlighted
     section at a time; Close or Esc leaves it. "?" in the header opens a
     help page that describes everything: what the clock shows, the button,
@@ -277,7 +281,7 @@ LED pitch: `make docs`.
     temperature, the weather background);
   - time and place: search a town (open-meteo geocoding, from the phone) to
     set the location and the time zone at once, or pick the zone from a list
-    or "this phone's time zone"; the POSIX rule stays editable;
+    or "this device's time zone"; the POSIX rule stays editable;
   - device: Wi-Fi signal, address, uptime, firmware version; under Update
     and reset, the firmware upload (a progress bar on the page, a green ring
     with the percent on the clock, a wrong file is refused and the old

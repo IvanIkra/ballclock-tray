@@ -89,7 +89,7 @@ display:flex;align-items:center;justify-content:center;font-weight:700;font-size
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
 details summary{cursor:pointer;color:var(--dim);font-size:.9rem;margin-top:.7rem}
 [hidden]{display:none!important}
-body.loading main>section{display:none}
+body.loading main section,body.loading #hero{display:none}
 #loading{text-align:center;color:var(--dim);margin:3rem 0}
 body:not(.loading) #loading{display:none}
 #toast{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translate(-50%,1rem);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;
@@ -116,13 +116,34 @@ label.btn{position:relative;cursor:pointer;min-height:2.6rem;padding:.4rem .9rem
 .bar{height:.55rem;border-radius:1rem;background:var(--line);overflow:hidden;margin-top:.7rem}
 .bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
 code{font:.85em ui-monospace,Menlo,monospace}
+/* Tablet and landscape: the look on the left, the rest of the settings on the right */
+@media (min-width:760px){
+main,header{max-width:62rem;padding-left:1.2rem;padding-right:1.2rem}
+.cols{display:flex;gap:1rem;align-items:flex-start}
+.colL,.colC{flex:1;min-width:0}
+#helpPage article{max-width:44rem}
+#helpPage dl{grid-template-columns:11rem 1fr}
+}
+/* Computer: what the clock shows, how it looks, and the rest, side by side */
+@media (min-width:1180px){
+main,header{max-width:92rem}
+.colL{display:contents}
+.colA{flex:1.05;min-width:0}.colB,.colC{flex:1;min-width:0}
+.scenes{gap:.6rem}
+}
+@media (min-width:1180px) and (min-height:820px){
+.colA{position:sticky;top:4.2rem}
+}
+/* a wide screen gets more room around the help */
+@media (min-width:1180px){#helpPage article{max-width:48rem;font-size:1.02rem}}
 .sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 </style></head><body class="loading">
 <header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span><button type="button" id="help" aria-label="Help: how the clock works" hidden>?</button></header>
 <main>
 <p id="loading">Connecting to the clock…</p>
+<div id="offline">The clock does not answer. Check that it is plugged in and that this phone or computer is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
+<div class="cols"><div class="colL"><div class="colA">
 <div id="hero" class="clockview" hidden><div id="heroClock"></div><p><span id="heroNote">Your look, about as the clock shows it</span><span id="heroScene"></span></p></div>
-<div id="offline">The clock does not answer. Check that it is plugged in and that this phone is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
 
 <section id="secScenes">
 <h2>Scenes <button class="small" id="editScenes">Edit</button></h2>
@@ -134,6 +155,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div class="row" id="playlistBox"><label for="playlist">Next scene</label><select id="playlist" style="width:auto"></select></div>
 </section>
 
+</div><div class="colB">
 <section id="secBack">
 <h2>Background</h2>
 <div class="chips" id="backs"></div>
@@ -163,6 +185,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <p class="note" id="lightNow"></p>
 </section>
 
+</div></div><div class="colC">
 <section id="secNight">
 <h2>Night</h2>
 <div class="seg" id="nights"></div>
@@ -224,6 +247,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <p class="hint">Reset settings: looks, scenes, night and place go back to how the clock came, Wi-Fi stays. Reset everything also forgets Wi-Fi: the clock then opens the BallClock-Setup network again.</p>
 </details>
 </section>
+</div></div>
 </main>
 <div id="helpPage" hidden role="dialog" aria-label="How the clock works">
 <header><button type="button" class="small" id="helpBack">‹ Settings</button><h1 style="font-size:1.1rem;margin-left:.3rem;flex:1">Help</h1><button type="button" class="small" id="helpTourTop">Take the tour</button></header>
@@ -295,14 +319,14 @@ code{font:.85em ui-monospace,Menlo,monospace}
 
 <h2 id="h-place">Time and place</h2>
 <ul>
-<li><b>Find your town</b> sets the time zone and the place for the sky and the weather in one go. The search runs on this phone and needs its internet.</li>
-<li>The <b>time zone</b> list covers summer time where it applies; <b>Use this phone's time zone</b> copies the phone's.</li>
+<li><b>Find your town</b> sets the time zone and the place for the sky and the weather in one go. The search runs on this phone or computer and needs its internet.</li>
+<li>The <b>time zone</b> list covers summer time where it applies; <b>Use this device's time zone</b> copies the one this phone or computer is set to.</li>
 <li><b>Exact values</b>: latitude, longitude and the time zone as a POSIX rule, for places the search does not find.</li>
 </ul>
 
 <h2 id="h-trouble">If something is wrong</h2>
 <dl>
-<dt>This page does not open</dt><dd>The phone must be on the same Wi-Fi as the clock. Some phones do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it.</dd>
+<dt>This page does not open</dt><dd>The phone or computer must be on the same Wi-Fi as the clock. Some devices do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it.</dd>
 <dt>White dashes for long</dt><dd>The clock cannot reach the router or the internet. Check the router; the clock keeps trying by itself.</dd>
 <dt>New router or password</dt><dd>Forget Wi-Fi with two holds of the ring (or Reset everything below), then set it up again from BallClock-Setup.</dd>
 <dt>The time is off by hours</dt><dd>Set the time zone under Time and place.</dd>
@@ -675,7 +699,7 @@ function renderPlace(){
   if(document.activeElement!==$('tz'))$('tz').value=st.tz;
   const pz=zoneFor(Intl.DateTimeFormat().resolvedOptions().timeZone);
   $('phoneTzBox').hidden=!pz||pz[1]==st.tz;
-  if(pz){$('phoneTz').textContent='Use this phone\'s time zone: '+pz[0];$('phoneTz').onclick=()=>{setZone(pz);toast('Time zone: '+pz[0])}}
+  if(pz){$('phoneTz').textContent='Use this device\'s time zone: '+pz[0];$('phoneTz').onclick=()=>{setZone(pz);toast('Time zone: '+pz[0])}}
   for(const k of['lat','lon'])if(document.activeElement!==$(k))$(k).value=st[k];
   if(document.activeElement!==$('tzRaw'))$('tzRaw').value=st.tz;
 }
@@ -785,7 +809,7 @@ function helpInit(){
 // --- the tour: on the first visit, a few steps over the page; "?" in the
 // header shows it again, Skip or Esc leaves it --------------------------------------
 const TOUR=[
-  [null,'Welcome to your clock','This page sets it up from any phone on the same Wi-Fi. A short tour of what is where?'],
+  [null,'Welcome to your clock','This page sets it up from any phone or computer on the same Wi-Fi. A short tour of what is where?'],
   ['secScenes','Scenes','Finished looks. Tap one to show it on the clock. On the clock itself, tap the ring on the top edge for the next scene, double tap for the next background.'],
   ['secBack','Your own look','Pick a background, its colours and the digits here and below; the clock follows at once. Then tap + under Scenes to keep the look.'],
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
@@ -839,7 +863,7 @@ async function findCity(e){
       return h('button',{type:'button',on:{click:()=>pickCity(c,c.name)}},label);
     }));
   }catch(err){
-    box.replaceChildren(h('p',{class:'hint'},'The search needs internet on this phone. You can type the place under Exact values.'));
+    box.replaceChildren(h('p',{class:'hint'},'The search needs internet on this device. You can type the place under Exact values.'));
   }
 }
 function pickCity(c,name){
