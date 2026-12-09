@@ -198,6 +198,40 @@ int main(int argc, char** argv) {
             return 1;
         }
     }
+    // the factory scenes, one frame each
+    {
+        const pid_t pid = fork();
+        if (pid == 0) {
+            Image img(kFrameW, kFrameH * kFactoryScenes);
+            static Rgb fb[LED_COUNT];
+            for (int k = 0; k < kFactoryScenes; k++) {
+                Settings cfg;
+                defaultSettings(cfg);
+                cfg.look = cfg.scenes[k];
+                cfg.autoBright = 0;
+                cfg.bright = 255;
+                cfg.nightSrc = kNightOff;
+                FrameInput in{};
+                in.timeValid = true;
+                in.light = 600;
+                in.hour = 14;  // daylight for the sky
+                in.minute = 25;
+                in.utc = 1782000000 - 1782000000 % 86400 + 11 * 3600 + 25 * 60;
+                uint8_t bright = 0;
+                for (int t = 0; t <= 3000; t += 20) {  // past the crossfade from the last scene
+                    in.ms = 1000000 + k * 10000 + t;
+                    in.second = t / 1000;
+                    in.milli = t % 1000;
+                    bright = engineRender(cfg, in, fb);
+                }
+                drawFrame(img, k, fb, bright);
+            }
+            img.save(out + "/scenes.ppm");
+            _exit(0);
+        }
+        int status = 0;
+        waitpid(pid, &status, 0);
+    }
     // the button hold overlay at a few points of the ring
     {
         // hold at 2.4, 3.2, 4.0 s, waiting for the second hold with 4 and

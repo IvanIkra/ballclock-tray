@@ -74,6 +74,19 @@ class PageTest(unittest.TestCase):
             iana += names.split()
         self.assertEqual(len(iana), len(set(iana)), "an IANA name in two rows")
 
+    def test_factory_scenes_fit_the_fields(self):
+        scenes = [sc for sc in mock.factory_scenes() if sc]
+        self.assertGreaterEqual(len(scenes), 4)
+        self.assertIsNone(mock.factory_scenes()[-1], "a free slot for the owner's own scene")
+        limits = mock.fields()
+        for i, sc in enumerate(scenes):
+            for k, v in sc.items():
+                with self.subTest(scene=i, field=k):
+                    lo, hi = limits[k]
+                    self.assertTrue(lo <= v <= hi)
+        self.assertEqual(scenes[0], {k: mock.DEFAULTS[k] for k in mock.LOOK}, "scene 1 is the default look")
+        self.assertEqual(len({tuple(sc.values()) for sc in scenes}), len(scenes))
+
     def test_mock_defaults_cover_every_field(self):
         self.assertEqual(set(mock.DEFAULTS), set(mock.fields()))
 

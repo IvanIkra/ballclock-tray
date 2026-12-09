@@ -80,7 +80,7 @@ struct Settings {
     char place[48];      // town name shown on the page, UTF-8
 };
 
-static constexpr uint32_t kSettingsMagic = 0xBC1C0004;
+static constexpr uint32_t kSettingsMagic = 0xBC1C0005;
 
 inline Look defaultLook() {
     Look l{};
@@ -99,11 +99,43 @@ inline Look defaultLook() {
     return l;
 }
 
+inline Look makeLook(uint8_t back, uint8_t pal, uint8_t backBright, uint8_t speed, uint8_t scale, uint8_t font,
+                     uint8_t style, uint8_t trans, uint32_t ink) {
+    Look l = defaultLook();
+    l.back = back;
+    l.pal = pal;
+    l.backBright = backBright;
+    l.speed = speed;
+    l.scale = scale;
+    l.font = font;
+    l.style = style;
+    l.trans = trans;
+    l.r = ink >> 16;
+    l.g = ink >> 8;
+    l.b = ink;
+    return l;
+}
+
+// Scenes the clock comes with, so the button steps through finished looks
+// from the first day; the last slots stay free for the owner's own.
+static constexpr int kFactoryScenes = 6;
+inline Look factoryScene(int i) {
+    switch (i) {
+        case 1: return makeLook(kBackFire, 1, 110, 50, 45, 1, kStyleSolid, kTransFall, 0xfff0d8);
+        case 2: return makeLook(kBackNoise, 30, 130, 25, 35, 1, kStyleGlow, kTransRoll, 0xffffff);
+        case 3: return makeLook(kBackSky, 0, 150, 50, 50, 1, kStyleSolid, kTransFade, 0xffffff);
+        case 4: return makeLook(kBackGradient, 10, 255, 20, 30, 1, kStyleInverse, kTransDissolve, 0xffffff);
+        case 5: return makeLook(kBackLava, 15, 150, 40, 75, 2, kStyleSolid, kTransFade, 0xfff4e0);
+        default: return defaultLook();
+    }
+}
+
 inline void defaultSettings(Settings& s) {
     memset(&s, 0, sizeof(s));
     s.magic = kSettingsMagic;
     s.look = defaultLook();
-    for (auto& sc : s.scenes) sc = defaultLook();
+    for (int i = 0; i < kSceneCount; i++) s.scenes[i] = factoryScene(i);
+    s.sceneMask = (1 << kFactoryScenes) - 1;
     s.ring = 0;
     s.chime = kChimeWave;
     s.tempEvery = 0;

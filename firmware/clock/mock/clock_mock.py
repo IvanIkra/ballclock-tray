@@ -78,6 +78,22 @@ def meta() -> dict:
     }
 
 
+def factory_scenes() -> list[dict | None]:
+    """The saved scenes after a reset: factoryScene() in settings.h, the
+    rest of the slots empty."""
+    text = (SRC / "settings.h").read_text()
+    consts = _enum_counts(text)
+    count = int(re.search(r"kFactoryScenes = (\d+);", text).group(1))
+    looks = {}
+    for i, args in re.findall(r"case (\d+): return makeLook\(([^)]*)\);", text):
+        a = [x.strip() for x in args.split(",")]
+        v = [_value(x, consts) for x in a[:8]]
+        ink = int(a[8], 16)
+        looks[int(i)] = dict(zip(LOOK, [*v[:5], 0, *v[5:8], ink >> 16, ink >> 8 & 255, ink & 255]))
+    default = {k: DEFAULTS[k] for k in LOOK}
+    return [looks.get(i, default) if i < count else None for i in range(8)]
+
+
 LOOK = ("back", "pal", "backBright", "speed", "scale", "angle", "font", "style", "trans", "r", "g", "b")
 
 # defaultSettings() in settings.h
@@ -97,7 +113,7 @@ class Clock:
 
     def reset(self):
         self.cfg = dict(DEFAULTS)
-        self.scenes = [None] * 8
+        self.scenes = factory_scenes()
         self.lat, self.lon, self.tz, self.place = 55.75, 37.62, "MSK-3", "Moscow"
         self.weather = None
 
