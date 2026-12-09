@@ -387,7 +387,7 @@ static void weather(Rgb* fb, const Ctx& c) {
 
 // --- dispatch ---------------------------------------------------------------------------------------
 
-void drawBackground(uint8_t back, const Ctx& c, Rgb* fb) {
+static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
     const Look& l = c.look;
     switch (back) {
         case kBackGradient: gradient(fb, l.pal, l.backBright, l.scale, l.angle, c.count); break;
@@ -404,6 +404,26 @@ void drawBackground(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackWeather: weather(fb, c); break;
         default: memset(fb, 0, sizeof(Rgb) * LED_COUNT); break;
     }
+}
+
+// Fire, stars and rain build up from a dark field. When one of them comes
+// on (or back after the night or a chime), a few seconds of it run at once,
+// so it appears already going.
+void drawBackground(uint8_t back, const Ctx& c, Rgb* fb) {
+    static uint8_t lastBack = 255;
+    static uint32_t lastMs = 0;
+    const bool fresh = back != lastBack || c.in.ms - lastMs > 1000;
+    lastBack = back;
+    lastMs = c.in.ms;
+    if (fresh && (back == kBackFire || back == kBackStars || back == kBackRain || back == kBackWeather)) {
+        FrameInput in = c.in;
+        const Ctx warm{c.look, in, c.cfg, c.count};
+        for (int k = 100; k > 0; k--) {
+            in.ms = c.in.ms - uint32_t(k) * 40;
+            drawOne(back, warm, fb);
+        }
+    }
+    drawOne(back, c, fb);
 }
 
 // --- hourly chime ----------------------------------------------------------------------------------

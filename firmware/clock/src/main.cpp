@@ -5,7 +5,8 @@
 // - Time from NTP, time zone in settings (Moscow by default).
 // - Settings page at http://ballclock.local/, firmware update at /update.
 // - Button on GPIO8: short press = next scene (or next background when no
-//   scene is saved), double press = next background. A hold of 2 s darkens
+//   scene is saved), double press = next background; dots on the bottom row
+//   say which one it is. A hold of 2 s darkens
 //   the clock and fills a ring round the edge: letting go while it says "IP"
 //   (blue, up to 3.5 s) scrolls the clock's IP address; then it says "RST"
 //   in red. Once the ring closes (4.5 s) "RST" blinks for 5 s: a second hold
@@ -541,7 +542,17 @@ static void logWifi(WiFiEvent_t event, WiFiEventInfo_t info) {
 
 static void nextBackground() {
     cfg.look.back = (cfg.look.back + 1) % kBackCount;
+    engineShowIndex(cfg.look.back, kBackCount, millis());
     saveLater();
+}
+
+// Next saved scene, with dots on the bottom row saying which of them it is.
+static bool stepScene() {
+    if (!applyNextScene()) return false;
+    const uint8_t below = cfg.sceneMask & ((1 << playlistScene) - 1);
+    engineShowIndex(__builtin_popcount(below), __builtin_popcount(cfg.sceneMask), millis());
+    saveLater();
+    return true;
 }
 
 // Level read at boot: a TTP223 idles LOW unless its pad A is bridged, a
@@ -624,8 +635,7 @@ static void pollButton() {
     }
     if (pending && !down && now - releasedAt >= kDoublePressMs) {
         pending = false;
-        if (applyNextScene()) saveLater();
-        else nextBackground();
+        if (!stepScene()) nextBackground();
     }
 }
 

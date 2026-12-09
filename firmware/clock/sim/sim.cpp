@@ -66,6 +66,8 @@ struct Scenario {
     int hour, minute, second;  // start time
     std::vector<int> shots;    // ms from the start
     void (*tweak)(Settings&, FrameInput&);
+    void (*step)(Settings&, FrameInput&, int t) = nullptr;  // every frame, t = ms from the start
+    uint32_t ms0 = 1000000;  // millis() at the start; the intro plays only near 0
 };
 
 static void run(const Scenario& s, const std::string& outDir) {
@@ -86,7 +88,7 @@ static void run(const Scenario& s, const std::string& outDir) {
 
     Image img(kFrameW, kFrameH * int(s.shots.size()));
     static Rgb fb[LED_COUNT];
-    const uint32_t ms0 = 1000000;
+    const uint32_t ms0 = s.ms0;
     const int last = s.shots.back();
     size_t shot = 0;
     for (int t = 0; t <= last; t += 20) {
@@ -97,6 +99,7 @@ static void run(const Scenario& s, const std::string& outDir) {
         in.second = total / 1000 % 60;
         in.milli = total % 1000;
         in.utc = day + total / 1000 - 3 * 3600;
+        if (s.step) s.step(cfg, in, t);
         const uint8_t bright = engineRender(cfg, in, fb);
         while (shot < s.shots.size() && t >= s.shots[shot]) drawFrame(img, int(shot++), fb, bright);
     }
@@ -158,6 +161,28 @@ int main(int argc, char** argv) {
         {"ip", look(kBackFire, 1), 12, 34, 0, {0, 1000, 2600, 4000, 5400, 6800, 8200, 10000},
          [](Settings&, FrameInput&) { engineShowText("192.168.1.42", 1000000); }},
         {"night", look(kBackFire, 1), 23, 30, 0, {0}, [](Settings& c, FrameInput&) { c.nightSrc = kNightSchedule; }},
+        // power-on: the intro, then the blue setup dashes
+        {"intro", look(kBackNone, 0), 12, 0, 0, {0, 300, 600, 900, 1200, 1500, 1900, 2600},
+         [](Settings&, FrameInput& in) {
+             in.timeValid = false;
+             in.setupPortal = true;
+         },
+         nullptr, 400},
+        // a tap at 1 s: gradient to fire, with the scene dots
+        {"crossfade", look(kBackGradient, 23), 12, 34, 0, {900, 1150, 1300, 1450, 1650, 2400},
+         nullptr,
+         [](Settings& c, FrameInput& in, int t) {
+             if (t == 1000) {
+                 c.look = look(kBackFire, 1);
+                 engineShowIndex(2, 6, in.ms);
+             }
+         }},
+        // 23:00 with the night from 23: the look and brightness fade to the night
+        {"night_fade", look(kBackPlasma, 9), 22, 59, 59, {900, 1100, 1300, 1500, 1800, 2600},
+         [](Settings& c, FrameInput&) {
+             c.nightSrc = kNightSchedule;
+             c.bright = 200;
+         }},
     };
     // each scenario in its own process: the effects keep state in statics
     for (const auto& s : list) {

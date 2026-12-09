@@ -63,6 +63,8 @@ float sunElevation(time_t utc, float lat, float lon, float* hourAngle);
 
 void engineBegin(uint32_t seed);
 // Renders one frame into fb and returns the brightness to show it with.
+// A change of look, the night mode, a chime or the scrolling address blends
+// in over 0.6 s; the brightness glides.
 uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb);
 void engineChimeNow(uint32_t ms);
 // Scrolls a line of digits, dots and dashes (an IP address) twice over a dark
@@ -84,3 +86,8 @@ void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = fals
 // The confirming hold: balls fill red from the bottom up to `progress`.
 void engineDrawFill(Rgb* fb, uint16_t progress);
 bool engineIsNight(const Settings& cfg, const FrameInput& in);
+// Dots along the bottom row for a moment: `count` of them, `index` lit, after
+// the button steps to another scene or background.
+void engineShowIndex(uint8_t index, uint8_t count, uint32_t ms);
+// The power-on intro at `t` ms (the renderer plays it on its own at boot).
+void engineDrawIntro(Rgb* fb, uint32_t t);

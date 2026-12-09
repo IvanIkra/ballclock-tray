@@ -36,7 +36,7 @@ static void glyph(uint8_t* c, const uint8_t* cols, int w, int x0, int y0, int dy
         }
 }
 
-static void drawFace(uint8_t* c, const Face& f, uint8_t font, uint8_t level) {
+static void drawDigits(uint8_t* c, const Face& f, uint8_t font, uint8_t level) {
     const FontInfo& fi = kFonts[font];
     for (int s = 0; s < 4; s++)
         if (f.d[s] >= 0) glyph(c, fi.glyph[f.d[s]], fi.width, kSlotX[s], 1, 0, level, 0, DIAG_H - 1);
@@ -82,8 +82,8 @@ static void transitionCov(uint8_t font, uint32_t elapsed) {
         case kTransDissolve: {
             memset(covA, 0, sizeof(covA));
             memset(covB, 0, sizeof(covB));
-            drawFace(covA, from, font, 255);
-            drawFace(covB, shown, font, 255);
+            drawDigits(covA, from, font, 255);
+            drawDigits(covB, shown, font, 255);
             for (int i = 0; i < LED_COUNT; i++) {
                 if (transKind == kTransFade)
                     cov[i] = blend(Rgb{covA[i], 0, 0}, Rgb{covB[i], 0, 0}, ease16(p) >> 8).r;
@@ -108,8 +108,8 @@ static void transitionCov(uint8_t font, uint32_t elapsed) {
         case kTransFall: {
             memset(covA, 0, sizeof(covA));
             memset(covB, 0, sizeof(covB));
-            drawFace(covA, from, font, 255);
-            drawFace(covB, shown, font, 255);
+            drawDigits(covA, from, font, 255);
+            drawDigits(covB, shown, font, 255);
             const float g = 7.0f / (600.0f * 600.0f);  // 7 rows in 0.6 s
             for (int i = 0; i < LED_COUNT; i++) {
                 const bool a = covA[i] > 127, b = covB[i] > 127;
@@ -126,7 +126,7 @@ static void transitionCov(uint8_t font, uint32_t elapsed) {
             }
             break;
         }
-        default: drawFace(cov, shown, font, 255); break;
+        default: drawDigits(cov, shown, font, 255); break;
     }
     if (elapsed >= len) transOn = false;
 }
@@ -315,18 +315,65 @@ void engineBegin(uint32_t seed) {
     gridBegin();
 }
 
+// The light sensor reads roughly the logarithm of the room light, and the
+// eye sees LED brightness roughly as its square root, so the brightness
+// follows the square of the reading: dim rooms get a dim clock.
 static uint8_t dayBright(const Settings& cfg, const FrameInput& in) {
     if (cfg.autoBright) {
         const uint32_t k = in.light > 1023 ? 1023 : in.light;
-        return cfg.brightMin + (int(cfg.brightMax) - cfg.brightMin) * int(k) / 1023;
+        return cfg.brightMin + (int(cfg.brightMax) - cfg.brightMin) * int(k * k / 1023) / 1023;
     }
     return cfg.bright;
 }
 
-uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
-    if (textOn && drawText(in.ms, fb)) return max8(dayBright(cfg, in), 60);  // readable at night too
+// --- boot intro --------------------------------------------------------------------
+
+static constexpr uint32_t kIntroMs = 1700;
+static constexpr uint32_t kIntroLatest = 3000;  // starts only this soon after power-on
+
+// A rainbow ring opens from the middle to the edge, leaving a fading glow:
+// every ball lights once, which also shows a dead LED at a glance.
+void engineDrawIntro(Rgb* fb, uint32_t t) {
+    static constexpr int cx = 19 * (kPitch / 2), cy = 3 * kRowPitch;
+    const int r = int(uint32_t(ease16(t >= 1300 ? 65535 : t * 65535 / 1300)) * 2900 >> 16);
+    const uint8_t fade = t < 1300 ? 255 : t >= kIntroMs ? 0 : 255 - (t - 1300) * 255 / (kIntroMs - 1300);
+    for (int i = 0; i < LED_COUNT; i++) {
+        const int dx = gPx[i] - cx, dy = gPy[i] - cy;
+        const int d = int(isqrt32(uint32_t(dx * dx) + uint32_t(dy * dy)));
+        uint8_t v = 0;
+        if (d <= r) v = r - d < 1100 ? 255 - (r - d) * 200 / 1100 : 55;
+        else if (d < r + 160) v = (r + 160 - d) * 255 / 160;
+        const float a = atan2f(float(dy) * 3, float(dx));  // the clock is wide: spread the hues
+        const uint8_t hue = uint8_t(int(a * (128.0f / 3.14159265f)) + t / 6);
+        fb[i] = hsv8(hue, 220, scale8(v, fade));
+    }
+}
+
+// --- the clock face ----------------------------------------------------------------
+
+enum Mode : uint8_t { kModeIntro, kModeSetup, kModeWaiting, kModeClock, kModeText };
+
+static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint8_t& mode, Look& look,
+                        bool& chime) {
+    static uint32_t introAt = 0;
+    static bool introDone = false;
+    if (!introDone) {
+        if (!introAt) introAt = in.ms ? in.ms : 1;
+        if (introAt <= kIntroLatest && in.ms - introAt < kIntroMs) {
+            mode = kModeIntro;
+            engineDrawIntro(fb, in.ms - introAt);
+            return 120;
+        }
+        introDone = true;
+    }
+
+    if (textOn && drawText(in.ms, fb)) {
+        mode = kModeText;
+        return max8(dayBright(cfg, in), 60);  // readable at night too
+    }
 
     if (!in.timeValid) {  // no Wi-Fi yet: pulsing blue dashes; no time yet: white dashes
+        mode = in.setupPortal ? kModeSetup : kModeWaiting;
         memset(fb, 0, sizeof(Rgb) * LED_COUNT);
         const uint8_t v = 90 + scale8(sin16(in.ms * 30) / 256 + 128, 128);
         const Rgb c = in.setupPortal ? hsv8(160, 255, v) : rgb(v, v, v);
@@ -338,8 +385,9 @@ uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
         return 120;
     }
 
+    mode = kModeClock;
     const bool night = engineIsNight(cfg, in);
-    Look look = cfg.look;
+    look = cfg.look;
     if (night) {
         look.back = kBackNone;
         look.style = kStyleSolid;
@@ -362,6 +410,7 @@ uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
         const uint8_t k = cfg.chime == kChimeOff || cfg.chime == kChimeRandom ? kChimeRandom : cfg.chime;
         chimeKind = k == kChimeRandom ? kChimeWave + rand32() % 2 : k;
     }
+    chime = chimeOn;
 
     // background
     if (chimeOn) drawChime(chimeKind, in.ms - chimeAt, fb);
@@ -396,7 +445,7 @@ uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
         transitionCov(font, in.ms - transAt);
     } else {
         memset(cov, 0, sizeof(cov));
-        drawFace(cov, shown, font, 255);
+        drawDigits(cov, shown, font, 255);
     }
 
     // temperature instead of the time for a few seconds
@@ -439,4 +488,96 @@ uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
 
     if (night) return cfg.nightBright;
     return dayBright(cfg, in);
+}
+
+// --- crossfades, brightness and the index dots ---------------------------------------
+
+static constexpr uint32_t kFadeMs = 600;
+static Rgb lastOut[LED_COUNT], fadeFrom[LED_COUNT];
+
+// What decides that the picture changes as a whole: then the last frame
+// blends into the new one instead of jumping.
+struct FadeKey {
+    uint8_t mode;
+    bool chime;
+    Look look;
+    bool operator!=(const FadeKey& o) const {
+        return mode != o.mode || chime != o.chime || memcmp(&look, &o.look, sizeof(Look)) != 0;
+    }
+};
+
+static uint32_t indexAt = 0;
+static uint8_t indexPos = 0, indexCount = 0;
+static constexpr uint32_t kIndexMs = 1800;
+
+void engineShowIndex(uint8_t index, uint8_t count, uint32_t ms) {
+    indexPos = index;
+    indexCount = count;
+    indexAt = ms ? ms : 1;
+}
+
+// One dot per scene (or background) along the bottom row, the current one
+// bright; it fades out after a moment.
+static void drawIndex(Rgb* fb, uint32_t ms) {
+    if (!indexAt) return;
+    const uint32_t age = ms - indexAt;
+    if (age >= kIndexMs || !indexCount) {
+        indexAt = 0;
+        return;
+    }
+    const uint8_t a = age < 150 ? age * 255 / 150 : age > kIndexMs - 400 ? (kIndexMs - age) * 255 / 400 : 255;
+    int row[XY_W], n = 0;
+    for (int gx = 0; gx < XY_W; gx++) {
+        const int i = ledAt(gx, XY_H - 1);
+        if (i >= 0) row[n++] = i;
+    }
+    const int count = indexCount < n ? indexCount : n;
+    const int first = (n - count) / 2;
+    for (int k = 0; k < n; k++) {
+        const int slot = k - first;
+        const Rgb c = slot < 0 || slot >= count ? Rgb{0, 0, 0} : slot == indexPos ? Rgb{255, 220, 180} : Rgb{40, 34, 28};
+        fb[row[k]] = blend(fb[row[k]], c, a);
+    }
+}
+
+// Brightness glides on a log scale, so day to night and a moved slider
+// change smoothly rather than in a step.
+static uint8_t glide(uint8_t target, uint32_t ms) {
+    static float level = -1;
+    static uint32_t at = 0;
+    const float goal = logf(float(target ? target : 1));
+    if (level < 0) level = goal;
+    const float k = 1.0f - expf(-float(ms - at) / 250.0f);
+    at = ms;
+    level += (goal - level) * (k > 0 && k <= 1 ? k : 1);
+    const float v = expf(level);
+    return v >= 254.5f ? 255 : uint8_t(v + 0.5f);
+}
+
+uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb) {
+    static FadeKey prev{};
+    static bool havePrev = false, fading = false;
+    static uint32_t fadeAt = 0;
+
+    FadeKey key{};
+    const uint8_t target = drawFace(cfg, in, fb, key.mode, key.look, key.chime);
+    if (havePrev && key != prev) {
+        memcpy(fadeFrom, lastOut, sizeof(lastOut));
+        fadeAt = in.ms;
+        fading = true;
+    }
+    prev = key;
+    havePrev = true;
+    if (fading) {
+        const uint32_t e = in.ms - fadeAt;
+        if (e >= kFadeMs) {
+            fading = false;
+        } else {
+            const uint8_t p = ease16(e * 65535 / kFadeMs) >> 8;
+            for (int i = 0; i < LED_COUNT; i++) fb[i] = blend(fadeFrom[i], fb[i], p);
+        }
+    }
+    memcpy(lastOut, fb, sizeof(lastOut));
+    drawIndex(fb, in.ms);
+    return glide(target, in.ms);
 }
