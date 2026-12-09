@@ -67,6 +67,8 @@ void engineBegin(uint32_t seed);
 // in over 0.6 s; the brightness glides.
 uint8_t engineRender(const Settings& cfg, const FrameInput& in, Rgb* fb);
 void engineChimeNow(uint32_t ms);
+// Plays the minute change of the current look once more, from the minute before.
+void engineTransNow();
 // Scrolls a line of digits, dots and dashes (an IP address) twice over a dark
 // clock, in place of everything else; an empty string or engineHideText()
 // stops it.

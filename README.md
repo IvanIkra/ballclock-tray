@@ -257,15 +257,20 @@ LED pitch: `make docs`.
     section at a time; Close or Esc leaves it. "?" in the header opens a
     help page that describes everything: what the clock shows, the button,
     scenes, every background, brightness, night, weather, time and place,
-    what to do when something is wrong;
+    what to do when something is wrong; the tour can be taken again from
+    there;
   - the current look drawn at the top as balls, and the scenes as tiles drawn
     the same way: the page gets the ball layout, the digit grid and the fonts
     from the clock (`/api/meta`) and draws a still frame of each look with
     the clock's palettes and its background formulas; the one on the clock
     is outlined; tap + to keep the current look, Edit to replace or delete;
+    switching scenes by itself is a switch, with how often shown under it;
   - backgrounds, palettes as colour strips and digit colours as swatches;
     only the controls the chosen background uses are shown; the background
     level dims the background next to the digits;
+  - "Play the minute change now" replays the chosen minute change on the
+    clock (`/api/trans`), as "Play the hourly animation now" does for the
+    chime;
   - brightness of the whole clock (the page says where auto brightness is
     now), night mode, extras;
   - weather: on or off, the current reading, and what uses it (the outside

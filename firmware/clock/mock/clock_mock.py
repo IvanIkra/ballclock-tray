@@ -266,7 +266,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CLOCK.state())
             else:
                 self._send(400, b"bad slot", "text/plain")
-        elif path == "/api/chime":
+        elif path in ("/api/chime", "/api/trans"):
             self._send(204)
         elif path == "/api/reset":
             wifi = args.get("wifi") == "1"

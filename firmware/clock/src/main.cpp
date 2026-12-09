@@ -591,6 +591,10 @@ static void startOnline() {
         engineChimeNow(millis());
         server.send(204);
     });
+    server.on("/api/trans", HTTP_POST, [] {
+        engineTransNow();
+        server.send(204);
+    });
     // wifi=1 also forgets the network; the clock restarts either way, so
     // every setting takes effect from a clean start
     server.on("/api/reset", HTTP_POST, [] {

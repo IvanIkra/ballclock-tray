@@ -130,8 +130,8 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div class="actions" id="sceneEdit" hidden></div>
 <p class="hint" id="sceneHint"></p>
 <div class="actions" id="sceneSave" hidden></div>
-<div class="row" style="margin-top:.4rem"><label for="playlist">Switch scenes by itself</label>
-<select id="playlist" style="width:auto"></select></div>
+<div class="row" style="margin-top:.4rem"><label for="autoScene">Switch scenes by itself<br><small class="hint" id="autoHint"></small></label><input type="checkbox" class="switch" id="autoScene"></div>
+<div class="row" id="playlistBox"><label for="playlist">Next scene</label><select id="playlist" style="width:auto"></select></div>
 </section>
 
 <section id="secBack">
@@ -152,6 +152,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <div class="seg" id="fonts"></div>
 <h3>When the minute changes</h3>
 <div class="chips" id="trans"></div>
+<div class="actions"><button type="button" class="small" id="transNow">Play the minute change now</button></div>
 </section>
 
 <section id="secBright">
@@ -225,7 +226,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 </section>
 </main>
 <div id="helpPage" hidden role="dialog" aria-label="How the clock works">
-<header><button type="button" class="small" id="helpBack">‹ Settings</button><h1 style="font-size:1.1rem;margin-left:.3rem">How the clock works</h1></header>
+<header><button type="button" class="small" id="helpBack">‹ Settings</button><h1 style="font-size:1.1rem;margin-left:.3rem;flex:1">Help</h1><button type="button" class="small" id="helpTourTop">Take the tour</button></header>
 <article>
 <nav><a href="#h-face">On the clock</a><a href="#h-button">Button</a><a href="#h-scenes">Scenes</a><a href="#h-look">Look</a><a href="#h-bright">Brightness</a><a href="#h-night">Night</a><a href="#h-weather">Weather</a><a href="#h-place">Time and place</a><a href="#h-trouble">If something is wrong</a><a href="#h-device">Updates and resets</a></nav>
 
@@ -256,7 +257,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <li>Tap a scene to show it on the clock. The tile with the orange frame is on now.</li>
 <li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
 <li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
-<li><b>Switch scenes by itself</b> steps through them every few minutes.</li>
+<li><b>Switch scenes by itself</b> steps through the saved scenes; <b>Next scene</b> sets how often.</li>
 <li>The pictures are close to the clock but still: on the clock most backgrounds move.</li>
 </ul>
 
@@ -277,7 +278,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <dt>Weather</dt><dd>Sky, clouds, rain, snow or a storm, as outside (needs Weather).</dd>
 </dl>
 <p><b>Colours</b> are the palette the background takes its colours from. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
-<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these.</p>
+<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
 
 <h2 id="h-bright">Brightness</h2>
 <ul>
@@ -599,8 +600,11 @@ function renderScenes(){
   if(ch)$('sceneHint').textContent='You changed scene '+(lastScene+1)+'. Keep the changes, or tap + to save them as a new scene.';
   $('editScenes').hidden=!saved;$('editScenes').textContent=editing?'Done':'Edit';
   renderSceneEdit();
-  choose($('playlist'),st.playlist,'every '+st.playlist+' min');
-  $('playlist').disabled=saved<2;
+  const auto=st.playlist>0;
+  $('autoScene').checked=auto;$('autoScene').disabled=saved<2&&!auto;
+  $('autoHint').textContent=saved<2?'needs two saved scenes':'goes through the saved scenes in turn';
+  $('playlistBox').hidden=!auto;
+  if(auto)choose($('playlist'),st.playlist,'every '+st.playlist+' min');
 }
 function saveScene(i){send('/api/scene',{op:'save',slot:i});st.looks[i]=LOOK.map(k=>st[k]);st.scene=i;render();toast('Saved as scene '+(i+1))}
 let editSlot=-1;
@@ -637,6 +641,7 @@ function renderBack(){
 }
 function renderDigits(){
   mark($('styles'),st.style);mark($('fonts'),st.font);mark($('trans'),st.trans);
+  $('transNow').disabled=st.trans==0;
   $('colorBox').hidden=st.style==1||st.style==2||(st.style==3&&st.back!=0);
   markColor($('colors'),hex(st.r,st.g,st.b));
 }
@@ -739,8 +744,11 @@ function build(){
   $('chime').onchange=e=>set({chime:+e.target.value});
   options($('tempEvery'),[[0,'Off'],[1,'every minute'],[2,'every 2 min'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour']]);
   $('tempEvery').onchange=e=>{const v=+e.target.value;if(v&&!st.weatherOn){set({tempEvery:v,weatherOn:1});toast('Weather forecast turned on')}else set({tempEvery:v})};
-  options($('playlist'),[[0,'Off'],[1,'every minute'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[120,'every 2 hours']]);
-  $('playlist').onchange=e=>set({playlist:+e.target.value});
+  options($('playlist'),[[1,'every minute'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[120,'every 2 hours']]);
+  // the interval is kept on the phone while switching is off, so turning it back on restores it
+  $('playlist').onchange=e=>{set({playlist:+e.target.value});localStorage.setItem('playlist',e.target.value)};
+  $('autoScene').onchange=e=>set({playlist:e.target.checked?+(localStorage.getItem('playlist')||10):0});
+  $('transNow').onclick=()=>{if(offline)return toast('The clock is offline');send('/api/trans',{});toast('Playing on the clock')};
   $('chimeNow').onclick=()=>{if(offline)return toast('The clock is offline');send('/api/chime',{});toast('Playing on the clock')};
   $('editScenes').onclick=()=>{editing=!editing;editSlot=-1;render()};
   $('weatherOn').onchange=e=>set({weatherOn:e.target.checked?1:0});
@@ -769,7 +777,7 @@ function helpRoute(){
 function helpInit(){
   $('help').onclick=()=>{helpFrom=true;location.hash='help'};
   $('helpBack').onclick=()=>{if(helpFrom)history.back();else{history.replaceState(null,'',location.pathname);helpRoute()}};
-  $('helpTour').onclick=()=>{$('helpBack').click();setTimeout(()=>tourShow(1),50)};
+  $('helpTour').onclick=$('helpTourTop').onclick=()=>{$('helpBack').click();setTimeout(()=>tourShow(1),120)};
   for(const a of $('helpPage').querySelectorAll('nav a'))a.onclick=e=>{e.preventDefault();$(a.getAttribute('href').slice(1)).scrollIntoView({behavior:'smooth'})};
   addEventListener('hashchange',helpRoute);helpRoute();
 }

@@ -49,6 +49,9 @@ static Face shown{{-2, -2, -2, -2}}, from;
 static uint32_t transAt = 0;
 static uint8_t transKind = kTransNone, transSeed = 0;
 static bool transOn = false;
+static volatile bool transAgain = false;
+
+void engineTransNow() { transAgain = true; }
 
 static uint32_t transLength(uint8_t kind) {
     switch (kind) {
@@ -446,8 +449,11 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
     const Face now = timeFace(in.hour, in.minute);
     if (shown.d[0] == -2) {
         shown = now;
-    } else if (!(now == shown)) {
-        from = shown;
+    } else if (!(now == shown) || transAgain) {
+        // asked to show it again: change from the minute before, as it was a moment ago
+        const bool again = now == shown;
+        transAgain = false;
+        from = again ? timeFace(in.minute ? in.hour : (in.hour + 23) % 24, (in.minute + 59) % 60) : shown;
         shown = now;
         transAt = in.ms;
         transKind = look.trans == kTransRandom ? kTransFade + rand32() % 4 : look.trans;
