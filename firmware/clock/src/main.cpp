@@ -47,7 +47,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.1";  // shown on the settings page
+static constexpr char kVersion[] = "1.2";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -84,17 +84,52 @@ bool portalSeen = false;  // Wi-Fi was set up since boot: show the new address
 
 static Weather currentWeather(uint32_t& at);
 
-// Additions to the WiFiManager setup portal (see setup()).
-static const char kPortalStyle[] PROGMEM = R"CSS(<meta name="theme-color" content="#16130f"><style>
+// Additions to the WiFiManager setup portal (see setup()). The library's
+// pages stay as they are; this style and script give them the settings
+// page's look and plain words: a heading and a hint over the network list,
+// the networks as rows, one main button, and the status messages rewritten
+// (or dropped, as "No AP set" is).
+static const char kPortalHead[] PROGMEM = R"HEAD(<meta name="theme-color" content="#16130f"><style>
 body{background:#16130f;color:#f3ede4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:12px}
 .wrap{width:100%;max-width:26rem;min-width:0}
 h1{font-size:1.6rem;margin:.6rem 0 0;letter-spacing:.02em}h3{font-weight:400;color:#f3ede4a6;margin:.2rem 0 1rem}
-body a,body a:hover{color:#f0a848}
-body button,body input[type=submit]{background:#f0a848;color:#1b1408;font-weight:600;border-radius:12px;line-height:2.8rem}
+body a,body a:hover{color:#f0a848;text-decoration:none}
+body button,body input[type=submit]{background:#f0a848;color:#1b1408;font-weight:600;border-radius:12px;line-height:2.8rem;font-size:1.05rem}
+body button.alt{background:none;color:#f3ede4;border:1px solid #ffffff2a;font-weight:500;line-height:2.4rem;font-size:.95rem}
 body input,body select{background:#211d18;color:#f3ede4;border:1px solid #ffffff2a;border-radius:10px;padding:.7rem}
-body .msg{background:#211d18;border:1px solid #ffffff1a;border-left:5px solid #f0a848;border-radius:10px}
-.q{filter:invert(.9)}.intro{color:#f3ede4cc;line-height:1.45;margin:0 0 1rem}
-</style>)CSS";
+body input[type=checkbox]{width:auto;accent-color:#f0a848;vertical-align:middle}
+label{color:#f3ede4b3;font-size:.9rem}hr{display:none}
+body .msg{background:#211d18;border:1px solid #ffffff1a;border-left:5px solid #f0a848;border-radius:10px;line-height:1.45;padding:14px 16px}
+body .msg.D{border-left-color:#e5604f}body .msg.S{border-left-color:#5bc27a}
+.q{filter:invert(.9);float:none}.intro{color:#f3ede4cc;line-height:1.45;margin:0 0 1rem}
+.net{display:flex;align-items:center;gap:.4rem;background:#211d18;border:1px solid #ffffff1a;border-radius:10px;padding:.7rem .8rem;margin:.4rem 0;cursor:pointer}
+.net a{flex:1;color:#f3ede4;font-weight:600}.net.on{border-color:#f0a848;box-shadow:0 0 0 1px #f0a848}
+</style><script>
+addEventListener('DOMContentLoaded',()=>{
+  document.title='BallClock';
+  const w=document.querySelector('.wrap'),$=s=>document.querySelector(s),path=location.pathname;
+  const why={'Authentication failure':'the password did not fit','AP not found':'the network is out of reach','Could not connect':'the network did not answer'};
+  for(const m of document.querySelectorAll('.msg')){
+    const t=m.textContent;
+    if(t=='No AP set')m.remove();
+    else if(t.startsWith('Saving')){m.insertAdjacentHTML('beforebegin','<h1>Saved</h1><h3>BallClock</h3>');m.innerHTML='The clock is joining your Wi-Fi: white dashes, then the time in about a minute.<br><br>This setup network then goes away. Switch this phone back to your home Wi-Fi; the settings page is <b>ballclock.local</b>.<br><br>If the clock shows blue dashes again, it could not join: connect to BallClock-Setup again and this page says why.'}
+    else if(t.startsWith('Not connected')){
+      const name=(m.childNodes[1]||{}).textContent||'',r=Object.keys(why).find(k=>t.includes(k));
+      m.innerHTML=r?'Could not join <b></b>: '+why[r]+'. Tap Choose your Wi-Fi and check the password.':'Not joined <b></b> yet.';
+      m.querySelector('b').textContent=name.replace(/^ to /,'');
+      const h=$('h3');if(h)h.after(m);
+    }
+  }
+  if(path=='/'){const h=$('h3');if(h)h.textContent='Wi-Fi setup';const b=$('form[action="/wifi"] button');if(b)b.textContent='Choose your Wi-Fi'}
+  if(path=='/wifi'){
+    w.insertAdjacentHTML('afterbegin','<h1>Your Wi-Fi</h1><p class="intro">Tap your network, type its password and Save. Only 2.4 GHz networks are listed: the clock cannot use 5 GHz.</p>');
+    for(const a of document.querySelectorAll('a[data-ssid]')){const d=a.parentElement;d.className='net';
+      d.onclick=e=>{if(e.target!==a)a.click();for(const x of document.querySelectorAll('.net'))x.classList.toggle('on',x===d)}}
+    const L=(f,t)=>{const l=$('label[for='+f+']');if(l)l.textContent=t};L('s','Network');L('p','Password');L('showpass','Show password');
+    for(const[f,t]of[['form[action*="refresh"] button','Scan again'],['form[action="/"] button','Back']]){const b=$(f);if(b){b.textContent=t;b.className='alt'}}
+  }
+});
+</script>)HEAD";
 static const char kPortalIntro[] PROGMEM =
     "<p class='intro'>Pick your home Wi-Fi and enter its password. The clock then joins it and shows the time "
     "in about a minute; its settings page is <b>ballclock.local</b> on that Wi-Fi.</p>";
@@ -774,13 +809,13 @@ void setup() {
     wm.setTitle("BallClock");
     // The setup portal shows only the network choice, in the settings
     // page's colours: no info, erase or firmware upload for anyone nearby.
+    // Networks show signal bars and a lock (the library's default).
     static const char* kPortalMenu[] = {"custom", "wifi"};
     wm.setMenu(kPortalMenu, 2);
     wm.setCustomMenuHTML(kPortalIntro);
-    wm.setCustomHeadElement(kPortalStyle);
+    wm.setCustomHeadElement(kPortalHead);
     wm.setShowInfoUpdate(false);
     wm.setShowInfoErase(false);
-    wm.setScanDispPerc(true);
     // With a saved network the clock never falls back to setup mode on its
     // own: after a power cut it may boot before the router, so it keeps
     // retrying (pollWifi). Setup mode needs no saved network or a long press.

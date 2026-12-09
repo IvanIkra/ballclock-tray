@@ -259,7 +259,11 @@ LED pitch: `make docs`.
 - **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
   point; a phone that joins it gets a captive portal to pick the home network,
   in the settings page's colours and with nothing else in it (no info, erase or
-  firmware upload pages). Blue pulsing dashes on the clock mean "set up
+  firmware upload pages). A small script over the library's pages adds a
+  heading and a hint to the network list (2.4 GHz only), shows the networks
+  as rows with signal bars, keeps one main button, and rewrites the status
+  lines: after Save it says what the clock does next, a failed join says why
+  (wrong password, out of reach, no answer), "No AP set" is dropped. Blue pulsing dashes on the clock mean "set up
   Wi-Fi", white dashes mean "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP),
