@@ -53,6 +53,25 @@ class TrayTest(unittest.TestCase):
             problems = tray_problems(Layout(Params(ball_d=40.0)))
         self.assertTrue(any(p.startswith("lid name:") for p in problems), problems)
 
+    def test_lid_badge_is_mirrored_for_the_back(self):
+        from unittest import mock
+
+        from ballclock import tray as tr
+        with mock.patch.object(tr, "LID_BADGE", ("#....",)):
+            tray = Tray(Layout(Params(ball_d=40.0)))
+            (x, _), = tray.lid_badge_cells()
+        # the first column, left as seen from the back, is the right one in
+        # model coordinates
+        self.assertGreater(x, (tray.box[0] + tray.box[2]) / 2)
+
+    def test_lid_badge_too_big_is_reported(self):
+        from unittest import mock
+
+        from ballclock import tray as tr
+        with mock.patch.object(tr, "LID_BADGE_CELL", 3.0):
+            problems = tray_problems(Layout(Params(ball_d=40.0)))
+        self.assertTrue(any(p.startswith("lid badge:") for p in problems), problems)
+
 
 if __name__ == "__main__":
     unittest.main()

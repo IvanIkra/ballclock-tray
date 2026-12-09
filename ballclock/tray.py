@@ -91,6 +91,17 @@ LID_GLYPHS = {
     "L": (0x1F, 0x10, 0x10),
     "O": (0x1F, 0x11, 0x1F),
 }
+# maker's mark in the top corner of the lid, read from the back: the GitHub
+# identicon of the author, top row first. Put your own here, or () for none.
+LID_BADGE = (
+    "..#..",
+    "..#..",
+    ".#.#.",
+    ".###.",
+    "##.##",
+)
+LID_BADGE_CELL = 1.4  # square cells; neighbours merge as on GitHub
+LID_BADGE_DEPTH = 0.6
 # touch button (TTP223 module, about 15 x 11 mm) behind a thinned spot of
 # the top rim; it senses a finger through the plastic
 TOUCH_W = 17.0  # pocket along the rim
@@ -347,6 +358,20 @@ class Tray:
                         u = (col - (cols - 1) / 2) * LID_DOT_PITCH
                         v = (2 - row) * LID_DOT_PITCH
                         out.append((cx - u, cy + v))
+        return out
+
+    def lid_badge_cells(self) -> list[tuple[float, float]]:
+        """Centres of the filled badge cells (x, y) on the outer face of the
+        lid. Seen from the back the badge sits in the top left corner, which
+        is the top right one in model coordinates."""
+        _, _, x1, y1 = self.box
+        s = LID_BADGE_CELL
+        right, top = x1 - 5.4, y1 - 3.0  # outer corner of the badge
+        out = []
+        for row, line in enumerate(LID_BADGE):
+            for col, ch in enumerate(line):
+                if ch == "#":
+                    out.append((right - (col + 0.5) * s, top - (row + 0.5) * s))
         return out
 
     def arrows(self) -> list[tuple[float, float, int]]:

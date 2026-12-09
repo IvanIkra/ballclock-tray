@@ -224,6 +224,21 @@ def tray_problems(layout: Layout) -> list[str]:
         for p in t.lid_bosses():
             if math.dist(p, (x, y)) < tr.HEAD_D / 2 + r + 1.0:
                 out.append(f"lid name: dot at {x:.1f},{y:.1f} on a screw head")
+    # lid badge: every cell on the lid, clear of the notch, the screw heads
+    # and the name
+    h = tr.LID_BADGE_CELL / 2
+    for x, y in t.lid_badge_cells():
+        if not (bx0 + 1.0 + h < x < bx1 - 1.0 - h and by0 + 1.0 + h < y < by1 - 1.0 - h):
+            out.append(f"lid badge: cell at {x:.1f},{y:.1f} off the lid")
+        if tr.rect_point_dist((nx0, ny0, nx1, ny1), (x, y)) < h * math.sqrt(2) + 1.0:
+            out.append(f"lid badge: cell at {x:.1f},{y:.1f} in the jack notch")
+        for p in t.lid_bosses():
+            if math.dist(p, (x, y)) < tr.HEAD_D / 2 + h * math.sqrt(2) + 1.0:
+                out.append(f"lid badge: cell at {x:.1f},{y:.1f} on a screw head")
+        for p in t.lid_text_dots():
+            if max(abs(p[0] - x), abs(p[1] - y)) < h + r + 0.8:
+                out.append(f"lid badge: cell at {x:.1f},{y:.1f} runs into the name")
+                break
     if tr.LID_BOSS_R - tr.INSERT_OD / 2 < tr.MIN_INSERT_WALL:
         out.append("lid bosses: insert wall too thin")
     tri_r = tr.MARK_SIDE / math.sqrt(3)

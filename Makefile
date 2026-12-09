@@ -4,6 +4,8 @@ BUILD := build
 # measured values, the same as the Params defaults; override: make BALL_D=40.1 LED_PITCH=33.2
 BALL_D ?= 40.0
 LED_PITCH ?= 33.15
+# polarity symbol on the lid, from your adapter's label: true = centre positive
+JACK_CENTRE_POSITIVE ?= true
 SCAD := $(OPENSCAD) --backend=manifold
 
 .PHONY: all stl previews data firmware-data firmware sim mock docs card check overlap test lint clean
@@ -49,8 +51,8 @@ mock:
 
 stl: data
 	@for k in 1 2 3 4; do echo "  STL tile_$$k"; $(SCAD) --export-format binstl -q -D k=$$((k-1)) -o $(BUILD)/tile_$$k.stl cad/tile.scad || exit 1; done
-	@echo "  STL box_lid"; $(SCAD) --export-format binstl -q -o $(BUILD)/box_lid.stl cad/box_lid.scad
-	@echo "  STL box_lid_solid"; $(SCAD) --export-format binstl -q -D jack=false -o $(BUILD)/box_lid_solid.stl cad/box_lid.scad
+	@echo "  STL box_lid"; $(SCAD) --export-format binstl -q -D centre_positive=$(JACK_CENTRE_POSITIVE) -o $(BUILD)/box_lid.stl cad/box_lid.scad
+	@echo "  STL box_lid_solid"; $(SCAD) --export-format binstl -q -D jack=false -D centre_positive=$(JACK_CENTRE_POSITIVE) -o $(BUILD)/box_lid_solid.stl cad/box_lid.scad
 	@for i in 1 2 3 4; do echo "  STL frame_$$i"; $(SCAD) --export-format binstl -q -D i=$$((i-1)) -o $(BUILD)/frame_$$i.stl cad/frame.scad || exit 1; done
 
 # neighbouring tiles must not intersect: their intersection must be empty

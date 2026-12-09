@@ -129,7 +129,11 @@ firmware build; the CAD build needs OpenSCAD with Manifold and runs locally.
   - wire notches at the foot of the walls sit right above the grooves and
     channels that already pass under them, so each crossing makes one opening;
   - the lid sits on two M3 × 8 screws into inserts, 1 mm below the rim so the
-    heads clear the wall, and carries the name in the clock's 3 × 5 dots.
+    heads clear the wall. Its outer face carries the name in the clock's
+    3 × 5 dots, a maker's badge (`LID_BADGE` in `ballclock/tray.py`, the
+    author's GitHub identicon; put yours there), the jack polarity, voltage
+    and plug size above the jack, the settings address, the setup network and
+    how to reset Wi-Fi. The inner face lists the board pins and the fuse.
 - **Strip direction arrows** are engraved into the groove roof, under the
   tape, following the serpentine from the box, like the arrows on the original
   template.
@@ -152,6 +156,13 @@ Measure the heat-set inserts you bought and set `INSERT_D` in
 the jack in use (M11 thread, 12.4 mm flange, 26.7 mm overall); change them if
 yours differs. Mount the jack from the outside, flange on the rim, and turn
 the ground lug along the wall, not towards the lid.
+
+The polarity symbol on the lid follows your adapter: most are centre
+positive; for a centre-negative one build with
+`make stl JACK_CENTRE_POSITIVE=false`. The lid labels use Futura, which comes
+with macOS; on other systems set `LID_BOLD` and `LID_MEDIUM` in
+`cad/tray.scad` to a geometric sans you have installed and check the lid in
+OpenSCAD, since a wider font can run into the notch or the screw heads.
 
 ### Threaded inserts
 

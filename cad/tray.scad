@@ -254,10 +254,85 @@ module frame_print(i) {
     translate([0, 0, -T]) frame_piece(i);
 }
 
+// --- box lid labels ----------------------------------------------------------
+// Futura ships with macOS; elsewhere set a geometric sans you have installed
+// (e.g. -D 'LID_BOLD="Jost:style=Bold"'), then check the previews, since a
+// wider font may run into the notch or the screw heads. Small text is bold:
+// its strokes stay wider than a 0.4 mm nozzle from 2.4 mm up; the medium cut
+// is only used from 4 mm.
+LID_BOLD = "Futura:style=Bold";
+LID_MEDIUM = "Futura:style=Medium";
+LID_LABEL_DEPTH = 0.6;
+LID_LINE = 0.6;  // rules and frames
+
+module lid_t(s, h, font = LID_BOLD, halign = "left", sp = 1) {
+    text(s, size = h, font = font, halign = halign, valign = "baseline", spacing = sp);
+}
+module lid_caps(s, h, halign = "left") { lid_t(s, h, LID_BOLD, halign, 1.08); }  // tracked capitals
+module lid_rule(a, b, v) { translate([a, v - LID_LINE / 2]) square([b - a, LID_LINE]); }
+module lid_frame(a, b, r = 1.5) {
+    difference() {
+        offset(r = r) offset(delta = -r) translate(a) square(b - a);
+        offset(r = r - LID_LINE) offset(delta = -r) translate(a + [LID_LINE, LID_LINE])
+            square(b - a - 2 * [LID_LINE, LID_LINE]);
+    }
+}
+module lid_ring(r, w) { difference() { circle(r = r, $fn = 48); circle(r = r - w, $fn = 48); } }
+
+// DC jack polarity symbol: the centre pin is the dot
+module jack_polarity(centre_positive = true) {
+    w = 0.7; ring = 2.3; off = 6.4; arc = 2.7;
+    module sign(plus) { lid_ring(ring, w); square([2.2, w], center = true); if (plus) square([w, 2.2], center = true); }
+    translate([-off, 0]) sign(!centre_positive);  // sleeve side
+    translate([off, 0]) sign(centre_positive);    // centre side
+    difference() { lid_ring(arc, w); translate([1.0, -5]) square([10, 10]); }
+    circle(r = 1.0, $fn = 24);
+    translate([0, -w / 2]) square([off - ring, w]);
+    translate([-(off - ring), -w / 2]) square([off - ring - arc + w / 2, w]);
+}
+
+// Outer face, read from the back of the clock: u runs left to right and v
+// bottom to top as seen from there (u = 0 is the middle of the lid).
+module lid_outside_2d(centre_positive) {
+    // power panel right above the jack
+    lid_frame([14.6, 28.2], [38.6, 53.2]);
+    translate([26.6, 46.4]) jack_polarity(centre_positive);
+    translate([26.6, 37.0]) lid_t("5V · 4A", 3.5, halign = "center");
+    translate([26.6, 31.0]) lid_t("DC 5.5×2.5", 2.4, halign = "center");
+    // beside the badge in the corner, and a rule under the dotted name
+    translate([-26.4, 48.3]) lid_caps("HANDMADE", 2.4);
+    lid_rule(-35.6, 11.8, 34.6);
+    // captions right-aligned to a gutter, values after it
+    g = -25.4; v = -23.6;
+    translate([g, 28.6]) lid_caps("WEB", 2.4, "right");
+    translate([v, 28.4]) lid_t("ballclock.local", 4.0, LID_MEDIUM);
+    translate([g, 14.2]) lid_caps("WI-FI", 2.4, "right");
+    translate([v, 14.0]) lid_t("BallClock-Setup", 4.0, LID_MEDIUM);
+    translate([g, 7.4]) lid_caps("RESET", 2.4, "right");
+    translate([v, 7.2]) lid_t("hold the pad twice", 2.6);
+}
+
+// Inner face, read as is with the lid off: what goes where on the board.
+module lid_inside_2d() {
+    translate([125.5, 46.6]) lid_caps("WIRING", 3.2);
+    lid_rule(96, 162, 43.0);
+    for (r = [[38, "DATA", "GPIO4"], [32, "PAD", "GPIO8"], [26, "LDR", "GPIO9"]])
+        translate([122, r[0]]) { lid_caps(r[1], 2.6, "right"); translate([1.6, 0]) lid_t(r[2], 3.0); }
+    translate([140.5 - LID_LINE / 2, 25]) square([LID_LINE, 16]);
+    translate([143.5, 38]) lid_caps("FUSE", 2.6);
+    translate([143.5, 32]) lid_t("MF-R300", 2.8);
+    translate([143.5, 26]) lid_t("3 A hold", 2.8);
+    translate([135, 13.5]) lid_caps("BALLCLOCK TRAY", 2.8, "center");
+    translate([135, 8.0]) lid_caps("OPEN HARDWARE · MIT", 2.4, "center");
+}
+
 // jack = false: a solid lid for a cable fed straight through the rim hole
-// instead of the panel jack
-module box_lid(jack = true) {
+// instead of the panel jack. centre_positive: the polarity symbol on the
+// lid; set it to match the label of your adapter. inside = false leaves the
+// inner face blank.
+module box_lid(jack = true, centre_positive = true, inside = true) {
     x0 = box[0]; y0 = box[1]; x1 = box[2]; y1 = box[3];
+    xc = (x0 + x1) / 2;
     c = 0.3;
     difference() {
         translate([x0 + c, y0 + c, lid_z]) cube([x1 - x0 - 2 * c, y1 - y0 - 2 * c, LID_T]);
@@ -271,5 +346,13 @@ module box_lid(jack = true) {
         // name on the outside in the clock's pixel font, one dot per pixel
         for (p = lid_text_dots) translate([p[0], p[1], lid_z - eps])
             cylinder(d = LID_DOT_D, h = LID_DOT_DEPTH + eps, $fn = 16);
+        // maker's badge, cells merged into one shape
+        translate([0, 0, lid_z - eps]) linear_extrude(LID_BADGE_DEPTH + eps)
+            for (p = lid_badge) translate(p) square(LID_BADGE_CELL + 0.01, center = true);
+        // labels outside, mirrored since they are read from the back
+        translate([xc, 0, lid_z - eps]) mirror([1, 0, 0])
+            linear_extrude(LID_LABEL_DEPTH + eps) lid_outside_2d(centre_positive);
+        if (inside) translate([0, 0, lid_z + LID_T - LID_LABEL_DEPTH])
+            linear_extrude(LID_LABEL_DEPTH + eps) lid_inside_2d();
     }
 }
