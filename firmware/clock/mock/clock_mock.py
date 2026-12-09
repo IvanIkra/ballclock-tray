@@ -65,8 +65,37 @@ def palettes() -> list[str]:
     return ["".join(v[2:] for v in re.findall(r"0x[0-9a-fA-F]{6}", row)).lower() for row in rows]
 
 
+def _table(header: str, name: str) -> list[list[int]]:
+    text = (SRC / header).read_text()
+    body = re.search(name + r"\[[^=]*= \{(.*?)\n\};", text, re.S).group(1)
+    return [[int(v) for v in re.findall(r"\d+", row)] for row in re.findall(r"\{([^{}]*)\}", body)]
+
+
+def layout() -> dict:
+    """Ball places, the digit grid and the fonts, as main.cpp sends them."""
+    xy = _table("layout.h", "kXY")
+    balls = [0] * (2 * 128)
+    for row, cells in enumerate(xy):
+        for gx, led in enumerate(cells):
+            if led:
+                balls[2 * (led - 1)] = gx
+                balls[2 * (led - 1) + 1] = row
+    diag = [v for row in _table("layout.h", "kDiag") for v in row]
+    text = (SRC / "font.h").read_text()
+    body = re.search(r"kFonts\[kFontCount\] = \{(.*?)\n\};", text, re.S).group(1)
+    fonts = []
+    for w, colon, glyphs in re.findall(r"\{(\d+), (\d+), \{(.*?\})\}", body, re.S):
+        g = []
+        for cols in re.findall(r"\{([^{}]*)\}", glyphs):
+            vals = [int(v, 16) for v in re.findall(r"0x[0-9a-f]+", cols)]
+            g += vals + [0] * (4 - len(vals))
+        fonts.append({"w": int(w), "colon": int(colon), "g": g})
+    return {"balls": balls, "diag": diag, "glyphs": fonts}
+
+
 def meta() -> dict:
     return {
+        **layout(),
         "palettes": palettes(),
         "backs": name_list("settings.h", "kBackNames"),
         "pals": name_list("palettes.h", "kPaletteNames"),

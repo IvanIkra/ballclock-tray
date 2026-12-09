@@ -87,6 +87,24 @@ class PageTest(unittest.TestCase):
         self.assertEqual(scenes[0], {k: mock.DEFAULTS[k] for k in mock.LOOK}, "scene 1 is the default look")
         self.assertEqual(len({tuple(sc.values()) for sc in scenes}), len(scenes))
 
+    def test_meta_keys_are_unique_and_mocked(self):
+        # a key sent twice is silently overwritten by JSON.parse
+        text = (CLOCK / "src" / "main.cpp").read_text()
+        body = re.search(r"static void sendMeta\(\) \{(.*?)\n\}", text, re.S).group(1)
+        keys = re.findall(r'appendList\(j, "(\w+)"', body) + re.findall(r'\\"(\w+)\\":', body)
+        glyph = set(mock.layout()["glyphs"][0])  # the keys of each font object
+        top = [k for k in keys if k not in glyph]
+        self.assertEqual(len(top), len(set(top)), top)
+        self.assertEqual(set(top), set(mock.meta()))
+        self.assertEqual(set(keys) - set(top), glyph)
+
+    def test_layout_matches_the_firmware(self):
+        lay = mock.layout()
+        self.assertEqual(len(lay["balls"]), 2 * 128)
+        self.assertEqual(len(lay["diag"]), 7 * 20)
+        self.assertEqual(sorted(v for v in lay["diag"] if v), list(range(1, 129)))
+        self.assertEqual([len(f["g"]) for f in lay["glyphs"]], [40] * len(mock.meta()["fonts"]))
+
     def test_mock_defaults_cover_every_field(self):
         self.assertEqual(set(mock.DEFAULTS), set(mock.fields()))
 

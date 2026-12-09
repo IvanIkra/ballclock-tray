@@ -58,13 +58,16 @@ input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--a);height:1.6re
 .switch::after{content:"";position:absolute;top:.2rem;left:.2rem;width:1.35rem;height:1.35rem;border-radius:50%;background:#fff;transition:left .15s}
 .switch:checked{background:var(--a)}
 .switch:checked::after{left:1.45rem}
-.scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem}
-.scene{position:relative;aspect-ratio:1.25;border-radius:12px;border:2px solid var(--line);padding:0;overflow:hidden;min-height:0;
+.scenes{display:grid;grid-template-columns:repeat(2,1fr);gap:.5rem}
+.clockview svg{display:block;width:100%;height:auto}
+#hero{margin:.2rem 0 .9rem;padding:.7rem .6rem;border-radius:var(--r);background:#0b0a09;border:1px solid var(--line)}
+#hero p{margin:.45rem .2rem 0;font-size:.8rem;color:#f3ede48c;display:flex;justify-content:space-between;gap:.5rem}
+.scene{position:relative;aspect-ratio:3.3;border-radius:12px;border:2px solid var(--line);padding:.2rem .3rem;overflow:hidden;min-height:0;
 display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.05rem;background:var(--bg)}
 .scene.empty{border-style:dashed;color:var(--dim);font-weight:400;font-size:1.4rem}
 .scene.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
 .scene .n{position:absolute;left:.35rem;top:.15rem;font-size:.7rem;color:#fff;text-shadow:0 0 3px #000;font-weight:600}
-.scene .d{font-family:ui-monospace,Menlo,monospace;letter-spacing:.04em;text-shadow:0 0 6px #0008}
+.scene:not(.empty){background:#0b0a09}.scene .clockview{width:100%}
 .scene .x{position:absolute;right:.3rem;top:.25rem;display:none;background:#000b;color:#fff;font-size:.68rem;font-weight:600;padding:.05rem .35rem;border-radius:6px}
 .editing .scene:not(.empty) .x{display:flex}
 .pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr));gap:.4rem;padding:.1rem}
@@ -92,6 +95,14 @@ body:not(.loading) #loading{display:none}
 #toast{position:fixed;left:50%;bottom:max(1rem,env(safe-area-inset-bottom));transform:translate(-50%,1rem);opacity:0;pointer-events:none;transition:transform .2s,opacity .2s;
 background:var(--text);color:var(--bg);padding:.6rem 1rem;border-radius:999px;font-size:.92rem;z-index:9;max-width:90vw}
 #toast.on{transform:translate(-50%,0);opacity:1}
+#helpPage{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#helpPage header{position:sticky;top:0}
+#helpPage article{max-width:34rem;margin:0 auto;padding:0 .9rem 3rem;line-height:1.5}
+#helpPage h2{font-size:1.1rem;margin:1.6rem 0 .4rem;display:block}#helpPage h3{margin:1rem 0 .3rem}
+#helpPage p,#helpPage li{color:var(--text);font-size:.95rem}#helpPage ul{padding-left:1.1rem;margin:.3rem 0}#helpPage li{margin:.25rem 0}
+#helpPage dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem .8rem;margin:.4rem 0;font-size:.95rem}#helpPage dt{font-weight:600}#helpPage dd{margin:0}
+#helpPage nav{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0 0}#helpPage nav a{font-size:.85rem;padding:.25rem .6rem;border:1px solid var(--line);border-radius:999px;color:inherit;text-decoration:none}
+body.helping{overflow:hidden}
 #help{width:2rem;height:2rem;min-height:0;padding:0;border-radius:50%;font-weight:700;color:var(--dim)}
 #tourShade{position:fixed;inset:0;z-index:10}
 body.touring main{padding-bottom:70vh}
@@ -107,9 +118,10 @@ label.btn{position:relative;cursor:pointer;min-height:2.6rem;padding:.4rem .9rem
 code{font:.85em ui-monospace,Menlo,monospace}
 .sr{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
 </style></head><body class="loading">
-<header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span><button type="button" id="help" aria-label="Show the tour of this page" hidden>?</button></header>
+<header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span><button type="button" id="help" aria-label="Help: how the clock works" hidden>?</button></header>
 <main>
 <p id="loading">Connecting to the clock…</p>
+<div id="hero" class="clockview" hidden><div id="heroClock"></div><p><span id="heroNote">Your look, about as the clock shows it</span><span id="heroScene"></span></p></div>
 <div id="offline">The clock does not answer. Check that it is plugged in and that this phone is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
 
 <section id="secScenes">
@@ -144,9 +156,10 @@ code{font:.85em ui-monospace,Menlo,monospace}
 
 <section id="secBright">
 <h2>Brightness</h2>
-<div class="row"><label for="autoBright">Follow the room light</label><input type="checkbox" class="switch" id="autoBright"></div>
+<p class="hint" style="margin:0 0 .4rem">How bright the whole clock is, digits and background together. The background's own level, next to the digits, is under Background.</p>
+<div class="row"><label for="autoBright">Follow the room light<br><small class="hint">dim in a dark room, bright by day</small></label><input type="checkbox" class="switch" id="autoBright"></div>
 <div id="brightSliders"></div>
-<p class="hint" id="lightNow"></p>
+<p class="note" id="lightNow"></p>
 </section>
 
 <section id="secNight">
@@ -167,22 +180,28 @@ code{font:.85em ui-monospace,Menlo,monospace}
 <h2>Extras</h2>
 <div class="row"><label for="ring">Seconds dot running round the edge</label><input type="checkbox" class="switch" id="ring"></div>
 <div class="row"><label for="chime">Hourly animation</label><select id="chime" style="width:auto"></select></div>
-<div class="row"><label for="tempEvery">Outside temperature</label><select id="tempEvery" style="width:auto"></select></div>
-<p class="hint" id="tempHint"></p>
 <div class="actions"><button class="small" id="chimeNow">Play the hourly animation now</button></div>
+</section>
+
+<section id="secWeather">
+<h2>Weather</h2>
+<div class="row"><label for="weatherOn">Get the weather<br><small class="hint">for your town, every 15 minutes from open-meteo.com; needs internet on the Wi-Fi</small></label><input type="checkbox" class="switch" id="weatherOn"></div>
+<p class="note" id="weather"></p>
+<h3>What uses it</h3>
+<div class="row"><label for="tempEvery">Outside temperature on the clock</label><select id="tempEvery" style="width:auto"></select></div>
+<p class="hint" id="tempHint"></p>
+<div class="row" style="border-top:1px solid var(--line);margin-top:.3rem"><label>Weather background<br><small class="hint">sky, clouds, rain, snow or a storm, as outside</small></label><button type="button" class="small" id="weatherBack"></button></div>
 </section>
 
 <section id="secPlace">
 <h2>Time and place</h2>
-<label for="city" class="hint" style="display:block;margin:0 0 .35rem">Find your town: sets the place for the sky and the weather, and the time zone</label>
+<label for="city" class="hint" style="display:block;margin:0 0 .35rem">Find your town: it sets the time zone, and the place for the sky and the weather</label>
 <form id="cityForm" style="display:flex;gap:.4rem"><input type="search" id="city" placeholder="Town" autocomplete="off" enterkeyhint="search"><button class="primary">Find</button></form>
 <div class="results" id="cityResults"></div>
 <p class="hint" id="place"></p>
 <h3>Time zone</h3>
 <select id="tz"></select>
 <div class="actions" id="phoneTzBox" hidden><button class="small" id="phoneTz"></button></div>
-<div class="row" style="margin-top:.5rem"><label for="weatherOn">Weather forecast<br><small class="hint">from open-meteo.com, needs internet on the Wi-Fi</small></label><input type="checkbox" class="switch" id="weatherOn"></div>
-<p class="hint" id="weather"></p>
 <details><summary>Exact values</summary>
 <div class="row"><label for="lat">Latitude</label><input type="text" inputmode="decimal" id="lat" style="width:7rem"></div>
 <div class="row"><label for="lon">Longitude</label><input type="text" inputmode="decimal" id="lon" style="width:7rem"></div>
@@ -205,6 +224,96 @@ code{font:.85em ui-monospace,Menlo,monospace}
 </details>
 </section>
 </main>
+<div id="helpPage" hidden role="dialog" aria-label="How the clock works">
+<header><button type="button" class="small" id="helpBack">‹ Settings</button><h1 style="font-size:1.1rem;margin-left:.3rem">How the clock works</h1></header>
+<article>
+<nav><a href="#h-face">On the clock</a><a href="#h-button">Button</a><a href="#h-scenes">Scenes</a><a href="#h-look">Look</a><a href="#h-bright">Brightness</a><a href="#h-night">Night</a><a href="#h-weather">Weather</a><a href="#h-place">Time and place</a><a href="#h-trouble">If something is wrong</a><a href="#h-device">Updates and resets</a></nav>
+
+<h2 id="h-face">What the clock shows</h2>
+<dl>
+<dt>Rainbow ring</dt><dd>Right after plugging in: every ball lights once.</dd>
+<dt>Blue dashes</dt><dd>Waiting for Wi-Fi to be set up: join the <b>BallClock-Setup</b> network on a phone and pick your home Wi-Fi.</dd>
+<dt>White dashes</dt><dd>Joining Wi-Fi and fetching the time; usually under a minute.</dd>
+<dt>The time</dt><dd>Hours and minutes; the colon breathes once a second. The clock sets itself from the internet and keeps going if Wi-Fi drops; after a power cut it needs Wi-Fi again to get the time.</dd>
+<dt>Temperature</dt><dd>If turned on under Weather: for 6 seconds in place of the time, blue when cold, red when hot.</dd>
+<dt>Hourly animation</dt><dd>A rainbow wave or fireworks on the hour (Extras), not at night.</dd>
+</dl>
+
+<h2 id="h-button">The button</h2>
+<p>The ring on the top edge is a touch button.</p>
+<dl>
+<dt>Tap</dt><dd>Next saved scene. Dots on the bottom row show which of them is on.</dd>
+<dt>Double tap</dt><dd>Next background, keeping the digits as they are.</dd>
+<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and <b>IP</b> lights up. Let go now and the clock scrolls this page's address twice (a tap stops it).</dd>
+<dt>Hold on</dt><dd>The label turns red, <b>RST</b>. Letting go before the ring closes cancels.</dd>
+<dt>Hold twice</dt><dd>To forget Wi-Fi: hold until the ring closes, let go, then within 5 s hold again until the whole clock fills red. It restarts in setup mode with blue dashes.</dd>
+</dl>
+<p class="hint">Do not touch the ring while plugging the clock in: the button sets itself up in that moment.</p>
+
+<h2 id="h-scenes">Scenes</h2>
+<p>A scene is a whole look: background, colours, digits and how they change. The clock comes with six and has room for two more.</p>
+<ul>
+<li>Tap a scene to show it on the clock. The tile with the orange frame is on now.</li>
+<li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
+<li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
+<li><b>Switch scenes by itself</b> steps through them every few minutes.</li>
+<li>The pictures are close to the clock but still: on the clock most backgrounds move.</li>
+</ul>
+
+<h2 id="h-look">Background and digits</h2>
+<dl>
+<dt>Off</dt><dd>Only the digits light up.</dd>
+<dt>Gradient</dt><dd>Colours flowing across the clock; Direction turns the flow.</dd>
+<dt>Noise</dt><dd>Slow clouds of colour.</dd>
+<dt>Fire</dt><dd>Flames rising from the bottom.</dd>
+<dt>Plasma</dt><dd>Waves of colour.</dd>
+<dt>Ripples</dt><dd>Drops spreading in rings.</dd>
+<dt>Stars</dt><dd>Balls light up and fade one by one.</dd>
+<dt>Rain</dt><dd>Drops running down.</dd>
+<dt>Lava lamp</dt><dd>Slow blobs that merge.</dd>
+<dt>Sky</dt><dd>The colour of the sky outside, from the sun at your town: blue by day, orange at sunset, stars at night.</dd>
+<dt>Life</dt><dd>The Game of Life played on the balls.</dd>
+<dt>Hourglass</dt><dd>Sand fills the clock over each hour.</dd>
+<dt>Weather</dt><dd>Sky, clouds, rain, snow or a storm, as outside (needs Weather).</dd>
+</dl>
+<p><b>Colours</b> are the palette the background takes its colours from. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
+<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these.</p>
+
+<h2 id="h-bright">Brightness</h2>
+<ul>
+<li><b>Brightness</b> is for the whole clock. With <b>Follow the room light</b> on, the light sensor on the top edge sets it between <b>In a dark room</b> and <b>In daylight</b>; the line below the sliders says where it is now.</li>
+<li><b>Background level</b> (under Background) is separate: how bright the background is next to the digits.</li>
+<li>Very bright looks may be held back a little: the clock keeps its power draw within what the adapter gives.</li>
+</ul>
+
+<h2 id="h-night">Night</h2>
+<p>At night only the digits stay on, dim and in the night colour; the hourly animation and the temperature wait for the morning. <b>Schedule</b> uses the hours you set (23:00 to 7:00 at first); <b>When dark</b> starts the night when the room light falls below the level you set; <b>Off</b> keeps the day look always.</p>
+
+<h2 id="h-weather">Weather</h2>
+<p>With <b>Get the weather</b> on, the clock asks open-meteo.com for the weather at your town every 15 minutes. It sends only the town's coordinates; no account or key is needed. It needs internet on the Wi-Fi. The weather is used by the outside temperature and the Weather background; if it cannot be fetched for three hours, they wait.</p>
+
+<h2 id="h-place">Time and place</h2>
+<ul>
+<li><b>Find your town</b> sets the time zone and the place for the sky and the weather in one go. The search runs on this phone and needs its internet.</li>
+<li>The <b>time zone</b> list covers summer time where it applies; <b>Use this phone's time zone</b> copies the phone's.</li>
+<li><b>Exact values</b>: latitude, longitude and the time zone as a POSIX rule, for places the search does not find.</li>
+</ul>
+
+<h2 id="h-trouble">If something is wrong</h2>
+<dl>
+<dt>This page does not open</dt><dd>The phone must be on the same Wi-Fi as the clock. Some phones do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it.</dd>
+<dt>White dashes for long</dt><dd>The clock cannot reach the router or the internet. Check the router; the clock keeps trying by itself.</dd>
+<dt>New router or password</dt><dd>Forget Wi-Fi with two holds of the ring (or Reset everything below), then set it up again from BallClock-Setup.</dd>
+<dt>The time is off by hours</dt><dd>Set the time zone under Time and place.</dd>
+<dt>Too bright at night</dt><dd>Lower Night brightness, or In a dark room under Brightness.</dd>
+<dt>Weird colours or flicker</dt><dd>Use only the 5 V adapter that came with the clock.</dd>
+</dl>
+
+<h2 id="h-device">Updates and resets</h2>
+<p>Under Device → Update and reset: <b>Update firmware</b> uploads a new firmware file; the clock shows a green ring and restarts, settings stay. <b>Reset settings</b> brings back the looks, scenes, night and place the clock came with; Wi-Fi stays. <b>Reset everything</b> also forgets Wi-Fi.</p>
+
+<div class="actions" style="margin-top:1.5rem"><button type="button" class="small" id="helpTour">Show the short tour of the page</button></div>
+</article></div>
 <div id="toast"></div>
 <div id="tour" hidden><div id="tourShade"></div><div id="tourHole"></div>
 <div id="tourCard" role="dialog" aria-modal="true" aria-labelledby="tourTitle"><b id="tourTitle"></b><p id="tourText"></p>
@@ -395,19 +504,88 @@ function choose(sel,v,label){
   if(document.activeElement!==sel)sel.value=v;
 }
 
+// --- previews: the clock drawn from its own layout, fonts and palettes --------------
+// A still frame of a look, close to what the clock shows: the same balls, the
+// same digits and the same palettes; moving backgrounds are caught at one moment.
+const PV={};
+function pvInit(){
+  const b=meta.balls||[];PV.n=b.length/2;PV.gx=[];PV.row=[];PV.at={};
+  for(let i=0;i<PV.n;i++){PV.gx.push(b[2*i]);PV.row.push(b[2*i+1]);PV.at[b[2*i]+','+b[2*i+1]]=i}
+  PV.pal=(meta.palettes||[]).map(p=>[...Array(16)].map((_,k)=>rgb('#'+p.slice(k*6,k*6+6))));
+  PV.sand=[...Array(PV.n).keys()].sort((a,c)=>((6-PV.row[a])*100+Math.abs(PV.gx[a]-19))-((6-PV.row[c])*100+Math.abs(PV.gx[c]-19)));
+  PV.cache=new Map();
+}
+const W=4864,H=1332,s16=t=>Math.sin(t*Math.PI/32768)*32767;
+const hsh=(a,b)=>{let x=Math.imul(a,0x9E3779B1)^Math.imul(b+0x7F4A7C15,0x85EBCA77);x^=x>>>15;x=Math.imul(x,0xC2B2AE3D);return x>>>24};
+function palAt(p,idx){idx=((Math.round(idx)%65536)+65536)%65536;const P=PV.pal[p]||PV.pal[0],i=idx>>12,f=(idx>>4&255)/256,a=P[i],c=P[(i+1)&15];return a.map((v,k)=>v+(c[k]-v)*f)}
+const mul=(c,k)=>c.map(v=>v*k),mix=(a,c,t)=>a.map((v,k)=>v+(c[k]-v)*t);
+function hue(x){const h=(x%256+256)%256/256*6,i=Math.floor(h),f=h-i,q=255*(1-f),t=255*f;return[[255,t,0],[q,255,0],[0,255,t],[0,q,255],[t,0,255],[255,0,q]][i%6]}
+function backAt(L,i){
+  const x=PV.gx[i]*128,y=PV.row[i]*222,p=L.pal,s=L.scale,t=1500;
+  switch(L.back){
+    case 1:{const a=L.angle*Math.PI/128,ca=Math.cos(a),sa=Math.sin(a),cs=[0,W*ca,-H*sa,W*ca-H*sa],lo=Math.min(...cs),hi=Math.max(...cs);
+      return palAt(p,(x*ca-y*sa-lo)/Math.max(hi-lo,1)*1023*s)}
+    case 2:case 12:{const fx=(L.back==12?30:s)*Math.PI/60000,fy=fx*1.15;
+      const v=Math.sin(x*fx+1.7)+Math.sin(y*fy*2.2+.3)+Math.sin((x+y)*fx*.7+2.1)+Math.sin((x-y)*fx*1.3+.5);
+      const c=palAt(L.back==12?12:p,32768+v*3600);return L.back==12?mul(c,160/255):c}
+    case 3:{const h=Math.max(0,Math.min(255,255*Math.pow(PV.row[i]/6,1.6)*.95+(hsh(i,3)-128)*.5));return palAt(p,h*240)}
+    case 4:{const k=2+Math.floor(s/5),cx=W/2+s16(t*3)*(W/2)/32768,cy=H/2+s16(t*5+10000)*H/32768;
+      const v=s16(x*k+t*8)+s16(y*k*2+t*5)+s16((x+y)*k/2-t*6)+s16(Math.hypot(x-cx,y-cy)*k+t*7);return palAt(p,v/6+t)}
+    case 5:{const w=150+s*4;let c=[0,0,0];for(const[rx,ry,r,col]of[[.3,.5,900,9000],[.76,.35,450,40000]]){const d=Math.abs(Math.hypot(x-rx*W,y-ry*H)-r);if(d<w)c=c.map((v,k)=>Math.min(255,v+palAt(p,col)[k]*(1-d/w)))}return c}
+    case 6:return hsh(i,6)<40?mul(palAt(p,hsh(i,7)<<8),hsh(i,8)/255):[0,0,0];
+    case 7:{const head=hsh(PV.gx[i],7)%9,d=head-PV.row[i];return hsh(PV.gx[i],5)<90&&d>=0&&d<3?mul(palAt(p,hsh(PV.gx[i],9)<<8),1-d/3):[0,0,0]}
+    case 8:{const fx=[7,11,5,13,9],fy=[13,7,11,5,17],ph=[0,20000,41000,9000,52000],tt=900,r=200+s*4;let f=0;
+      for(let b=0;b<5;b++){const bx=W/2+s16((tt*fx[b]+ph[b])&65535)*(W/2)/32768,by=H/2+s16((tt*fy[b]+ph[b]*3)&65535)*(H/2+150)/32768;
+        f+=r*r/(((x-bx)**2+(y-by)**2)/64+1)}
+      return palAt(p,(f<40?0:f>125?255:(f-40)*3)*240)}
+    case 9:{const c=mix(rgb('#1e5aff'),rgb('#78b4ff'),PV.row[i]/6),d=Math.hypot(x-.72*W,y-.25*H);return d<650?c.map((v,k)=>Math.min(255,v+[255,190,90][k]*(1-d/650))):c}
+    case 10:return hsh(i,10)<85?palAt(p,(hsh(i,11)%6)*3000+s*600):[0,0,0];
+    case 11:{const k=PV.sand.indexOf(i);return k<PV.n*.45?palAt(p,k*512*(s+10)/60):[0,0,0]}
+    default:return[0,0,0];
+  }
+}
+function lookSvg(L,time){
+  const key=JSON.stringify(L)+time;if(PV.cache.has(key))return PV.cache.get(key);
+  const F=(meta.glyphs||[])[L.font]||(meta.glyphs||[])[0],cov=new Array(PV.n).fill(0),diag=(x,y)=>x<0||y<0||x>=20||y>=7?-1:meta.diag[y*20+x]-1;
+  const m=/^(\d\d?):(\d\d)$/.exec(time||'')||[0,'12','34'],hh=+m[1],d=[hh>=10?Math.floor(hh/10):-1,hh%10,+m[2][0],+m[2][1]];
+  if(F)[1,5,11,15].forEach((sx,k)=>{if(d[k]<0)return;for(let c=0;c<F.w;c++){const col=F.g[d[k]*4+c];for(let r=0;r<5;r++)if(col>>r&1){const j=diag(sx+c,1+r);if(j>=0)cov[j]=1}}});
+  for(const[cx,cy]of[[9,2],[F?F.colon:9,4]]){const j=diag(cx,cy);if(j>=0)cov[j]=1}
+  const ink=[L.r,L.g,L.b],bb=L.backBright/255,out=[];
+  for(let i=0;i<PV.n;i++){
+    const bg=mul(backAt(L,i),bb);
+    let col=L.style==1?palAt(L.pal,PV.gx[i]*128*13+32768):L.style==2?hue(PV.gx[i]*128/20):ink,c;
+    if(L.style==3)c=cov[i]?[0,0,0]:L.back==0?mul(ink,110/255):bg;
+    else if(L.style==4){let halo=0;for(const[dx,dy]of[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]]){const j=PV.at[(PV.gx[i]+dx)+','+(PV.row[i]+dy)];if(j!==undefined)halo=Math.max(halo,cov[j])}
+      c=mix(bg,col,Math.max(cov[i],halo*50/255))}
+    else c=mix(bg,col,cov[i]);
+    out.push(c);
+  }
+  // dim colours lifted as on the simulator's sheets, so a dark ball still reads
+  const lift=v=>v<1?0:Math.round(30+v*225/255);
+  let svg='<svg viewBox="0 0 5120 1588" aria-hidden="true">';
+  for(let i=0;i<PV.n;i++){const c=out[i],lit=c.some(v=>v>=1);
+    svg+=`<circle cx="${PV.gx[i]*128+128}" cy="${PV.row[i]*222+128}" r="116" fill="${lit?hex(...c.map(lift)):'#1d1b19'}"/>`}
+  svg+='</svg>';
+  if(PV.cache.size>60)PV.cache.clear();
+  PV.cache.set(key,svg);return svg;
+}
+const lookOf=a=>Object.fromEntries(LOOK.map((k,j)=>[k,a[j]]));
+function renderHero(){
+  if(!PV.n)return;
+  $('hero').hidden=false;
+  $('heroClock').innerHTML=lookSvg(lookOf(LOOK.map(k=>st[k])),st.time);
+  $('heroScene').textContent=st.scene>=0?'Scene '+(st.scene+1):'not saved';
+}
+
 // --- sections ----------------------------------------------------------------------------
 const LOOK=['back','pal','backBright','speed','scale','angle','font','style','trans','r','g','b'];
 function renderScenes(){
   const box=$('scenes');box.classList.toggle('editing',editing);
   box.replaceChildren(...st.looks.map((lk,i)=>{
     if(!lk)return h('button',{type:'button',class:'scene empty','aria-label':'Save the current look as scene '+(i+1),on:{click:()=>saveScene(i)}},'+');
-    const L=Object.fromEntries(LOOK.map((k,j)=>[k,lk[j]]));
-    const bg=L.back==0?'#000':BACKS[L.back][1].includes('p')?palCss(L.pal):L.back==9?'linear-gradient(#3a7bd5,#9ec9f0)':'linear-gradient(#456,#89a)';
-    const c=hex(L.r,L.g,L.b),fill=g=>'background:'+g+';-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none';
-    const ink=L.style==1?fill(palCss(L.pal)):L.style==2?fill('linear-gradient(90deg,#f33,#fc3,#3f6,#3cf,#a4f)'):
-      L.style==3&&L.back?'color:#000;text-shadow:0 0 1px #0008':L.style==4?'color:'+c+';text-shadow:0 0 6px '+c+',0 0 12px '+c:'color:'+c;
-    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),style:'background:'+(L.back&&L.style!=3?'linear-gradient(#0008,#0008),':'')+bg,'aria-label':'Scene '+(i+1),on:{click:()=>sceneTap(i)}},
-      h('span',{class:'n'},String(i+1)),h('span',{class:'d',style:ink},'12:34'),h('span',{class:'x'},'Edit'));
+    const v=h('span',{class:'clockview'});v.innerHTML=lookSvg(lookOf(lk),st.time);
+    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),'aria-label':'Scene '+(i+1)+': '+(BACKS[lk[0]]||BACKS[0])[0],on:{click:()=>sceneTap(i)}},
+      v,h('span',{class:'n'},String(i+1)),h('span',{class:'x'},'Edit'));
   }));
   const saved=st.looks.filter(Boolean).length;
   $('sceneHint').textContent=editing?'Tap a scene to replace it with the current look or to delete it. Tap + to add one.':
@@ -466,7 +644,9 @@ function renderBright(){
   $('autoBright').checked=!!st.autoBright;
   $('s_bright').parentElement.hidden=!!st.autoBright;
   $('s_brightMin').parentElement.hidden=$('s_brightMax').parentElement.hidden=!st.autoBright;
-  $('lightNow').textContent='Room light now: '+Math.round(st.light*100/1023)+'%';
+  // the clock's own formula (face.cpp): the square of the light reading between the two limits
+  const k=Math.min(st.light,1023)/1023,now=st.autoBright?st.brightMin+(st.brightMax-st.brightMin)*k*k:st.bright;
+  $('lightNow').textContent=(st.autoBright?'Room light now '+Math.round(k*100)+'%, so the clock is at ':'The clock is at ')+pct(now)+'.';
 }
 function renderNight(){
   mark($('nights'),st.nightSrc);
@@ -491,21 +671,24 @@ function renderPlace(){
   const pz=zoneFor(Intl.DateTimeFormat().resolvedOptions().timeZone);
   $('phoneTzBox').hidden=!pz||pz[1]==st.tz;
   if(pz){$('phoneTz').textContent='Use this phone\'s time zone: '+pz[0];$('phoneTz').onclick=()=>{setZone(pz);toast('Time zone: '+pz[0])}}
-  $('weatherOn').checked=!!st.weatherOn;
-  const w=st.weather;
-  $('weather').textContent=!st.weatherOn?'Off. The Weather background and the outside temperature need it.':
-    w?`Now ${w.temp} °C, ${WCODES[w.code]||'code '+w.code}, updated ${w.age} min ago.`:'Waiting for the forecast…';
   for(const k of['lat','lon'])if(document.activeElement!==$(k))$(k).value=st[k];
   if(document.activeElement!==$('tzRaw'))$('tzRaw').value=st.tz;
 }
 function renderExtras(){
   $('ring').checked=!!st.ring;
   choose($('chime'),st.chime);
+}
+function renderWeather(){
+  $('weatherOn').checked=!!st.weatherOn;
+  const w=st.weather;
+  $('weather').textContent=!st.weatherOn?'Off. Nothing is fetched; the temperature and the weather background below need it.':
+    w?`${placeText()}: ${w.temp} °C, ${WCODES[w.code]||'code '+w.code}. Updated ${w.age} min ago.`:'On. Waiting for the first forecast for '+placeText()+'…';
   choose($('tempEvery'),st.tempEvery,'every '+st.tempEvery+' min');
   const hint=$('tempHint');
-  if(st.tempEvery&&!st.weatherOn)hint.replaceChildren('The temperature needs the weather forecast. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather'));
-  else hint.replaceChildren(st.tempEvery?'Shown instead of the time for 6 seconds.':'');
+  hint.textContent=st.tempEvery?'In place of the time for 6 seconds, from blue when cold to red when hot.':'';
   hint.hidden=!st.tempEvery;
+  const on=st.back==12;
+  $('weatherBack').textContent=on?'On':'Show it';$('weatherBack').disabled=on;
 }
 function ago(s){return s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' days'}
 function renderDevice(){
@@ -518,7 +701,7 @@ function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderScenes();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderDevice();
+  renderHero();renderScenes();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
@@ -527,7 +710,8 @@ function build(){
   $('morePals').onclick=()=>{const a=$('pals').classList.toggle('all');$('morePals').textContent=a?'Fewer colours':'More colours'};
   $('pals').replaceChildren(...PALS.map((n,i)=>h('button',{type:'button',class:'pal','aria-label':n,on:{click:()=>set({pal:i})}},h('span',{style:'background:'+palCss(i)}),h('small',{},n))));
   const bs=$('backSliders');
-  slider(bs,'backBright','Background brightness',0,255,pct);
+  slider(bs,'backBright','Background level',0,255,v=>v?pct(v)+' of the digits':'off');
+  $('s_backBright').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background only; the digits stay as bright as they are. Lower it to make the digits stand out.'));
   slider(bs,'speed','Speed',0,100,v=>v+'%');
   slider(bs,'scale','Size',0,100,v=>v+'%');
   slider(bs,'angle','Direction',0,255,v=>Math.round(v*360/256)+'°');
@@ -537,8 +721,8 @@ function build(){
   chips($('trans'),TRANS,'trans');
   const br=$('brightSliders');
   slider(br,'bright','Brightness',1,255,pct);
-  slider(br,'brightMin','In the dark',1,255,pct);
-  slider(br,'brightMax','In bright light',1,255,pct);
+  slider(br,'brightMin','In a dark room',1,255,pct);
+  slider(br,'brightMax','In daylight',1,255,pct);
   $('autoBright').onchange=e=>set({autoBright:e.target.checked?1:0});
   $('nights').replaceChildren(...NIGHTS.map((l,i)=>h('button',{type:'button',on:{click:()=>set({nightSrc:i})}},l)));
   const hours=[...Array(24)].map((_,i)=>[i,String(i).padStart(2,'0')+':00']);
@@ -560,6 +744,7 @@ function build(){
   $('chimeNow').onclick=()=>{if(offline)return toast('The clock is offline');send('/api/chime',{});toast('Playing on the clock')};
   $('editScenes').onclick=()=>{editing=!editing;editSlot=-1;render()};
   $('weatherOn').onchange=e=>set({weatherOn:e.target.checked?1:0});
+  $('weatherBack').onclick=()=>{const was=st.weatherOn;set(was?{back:12}:{back:12,weatherOn:1});toast(was?'Weather background on':'Weather on, and as the background')};
   options($('tz'),ZONES.map(z=>[z[1],z[0]]));
   $('tz').onchange=e=>{set({tz:e.target.value});toast('Time zone: '+zoneName(e.target.value))};
   $('tzRaw').onkeydown=e=>{if(e.key=='Enter')e.target.blur()};
@@ -573,6 +758,22 @@ function build(){
   $('resetSettings').onclick=()=>reset(false);
   $('resetAll').onclick=()=>reset(true);
 }
+// --- help: a page of its own over the settings, at #help ---------------------------
+let helpFrom=false;
+function helpRoute(){
+  const on=location.hash=='#help'||location.hash.startsWith('#h-');
+  $('helpPage').hidden=!on;document.body.classList.toggle('helping',on);
+  if(on&&location.hash.startsWith('#h-')){const t=$(location.hash.slice(1));if(t)t.scrollIntoView()}
+  else if(on)$('helpPage').scrollTop=0;
+}
+function helpInit(){
+  $('help').onclick=()=>{helpFrom=true;location.hash='help'};
+  $('helpBack').onclick=()=>{if(helpFrom)history.back();else{history.replaceState(null,'',location.pathname);helpRoute()}};
+  $('helpTour').onclick=()=>{$('helpBack').click();setTimeout(()=>tourShow(1),50)};
+  for(const a of $('helpPage').querySelectorAll('nav a'))a.onclick=e=>{e.preventDefault();$(a.getAttribute('href').slice(1)).scrollIntoView({behavior:'smooth'})};
+  addEventListener('hashchange',helpRoute);helpRoute();
+}
+
 // --- the tour: on the first visit, a few steps over the page; "?" in the
 // header shows it again, Skip or Esc leaves it --------------------------------------
 const TOUR=[
@@ -582,7 +783,7 @@ const TOUR=[
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
   ['secNight','Night','From 23:00 to 7:00 only dim digits stay on. Change the hours and the colour here, or turn it off.'],
   ['secPlace','Your town','Find it here: it sets the time zone, the colour of the sky and the weather.'],
-  ['secDevice','If the page does not open','Hold the ring on the clock for 2 s until "IP" lights up and let go: the clock scrolls its address. Bookmark this page to come back.'],
+  ['secDevice','If the page does not open','Hold the ring on the clock for 2 s until "IP" lights up and let go: the clock scrolls its address. Bookmark this page. Everything else is under ? at the top.'],
 ];
 let tourAt=-1;
 function tourPlace(){
@@ -604,7 +805,7 @@ function tourShow(i){
 }
 function tourEnd(){tourAt=-1;$('tour').hidden=true;document.body.classList.remove('touring');try{localStorage.setItem('tourDone','1')}catch(e){}}
 function tourInit(){
-  $('help').hidden=false;$('help').onclick=()=>tourShow(1);
+  $('help').hidden=false;
   $('tourNext').onclick=()=>tourAt<TOUR.length-1?tourShow(tourAt+1):tourEnd();
   $('tourBack').onclick=()=>tourShow(Math.max(1,tourAt-1));
   $('tourSkip').onclick=tourEnd;
@@ -614,7 +815,7 @@ function tourInit(){
   // a section that grows or shrinks while the tour is on (a reply from the clock) moves the hole
   setInterval(tourPlace,500);
   let seen=false;try{seen=!!localStorage.getItem('tourDone')}catch(e){}
-  if(!seen&&location.hash!='#update')tourShow(0);
+  if(!seen&&!location.hash)tourShow(0);
 }
 async function findCity(e){
   e.preventDefault();
@@ -679,9 +880,9 @@ async function reset(wifi){
     try{meta=await req('/api/meta');st=await req('/api/state');break}
     catch(e){offline=true;status();await new Promise(r=>setTimeout(r,3000))}
   }
-  offline=false;document.body.classList.remove('loading');build();render();status();
+  offline=false;document.body.classList.remove('loading');pvInit();build();render();status();
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
-  tourInit();
+  helpInit();tourInit();
   if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}
 })();
 </script></body></html>)HTML";

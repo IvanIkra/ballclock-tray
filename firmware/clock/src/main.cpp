@@ -319,7 +319,7 @@ static void appendList(String& j, const char* key, const char* const* names, int
 
 static void sendMeta() {
     String j;
-    j.reserve(4600);
+    j.reserve(6400);
     j += '{';
     appendList(j, "backs", kBackNames, kBackCount);
     j += ',';
@@ -345,6 +345,38 @@ static void sendMeta() {
             j += hex;
         }
         j += '"';
+    }
+    j += ']';
+    // what the page needs to draw previews the way the clock does: each
+    // ball's place (half-pitch column, row), the diagonal grid of the digits
+    // and the fonts
+    j += F(",\"balls\":[");
+    for (int i = 0; i < LED_COUNT; i++) {
+        if (i) j += ',';
+        j += gGx[i];
+        j += ',';
+        j += gRow[i];
+    }
+    j += F("],\"diag\":[");
+    for (int y = 0; y < DIAG_H; y++)
+        for (int x = 0; x < DIAG_W; x++) {
+            if (x || y) j += ',';
+            j += kDiag[y][x];
+        }
+    j += F("],\"glyphs\":[");
+    for (int f = 0; f < kFontCount; f++) {
+        if (f) j += ',';
+        j += F("{\"w\":");
+        j += kFonts[f].width;
+        j += F(",\"colon\":");
+        j += kFonts[f].colonX2;
+        j += F(",\"g\":[");
+        for (int d = 0; d < 10; d++)
+            for (int c = 0; c < 4; c++) {
+                if (d || c) j += ',';
+                j += kFonts[f].glyph[d][c];
+            }
+        j += F("]}");
     }
     j += F("]}");
     server.send(200, F("application/json"), j);

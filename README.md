@@ -254,14 +254,22 @@ LED pitch: `make docs`.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP), made for
   a phone and self-contained (no files from the internet):
   - on the first visit a short tour steps over the page, one highlighted
-    section at a time (scenes, own look, brightness, night, town, what to do
-    when the page does not open); Close or Esc leaves it, "?" in the header
-    shows it again;
-  - scenes as tiles with a small preview, the one on the clock outlined; tap
-    + to keep the current look, Edit to replace or delete;
+    section at a time; Close or Esc leaves it. "?" in the header opens a
+    help page that describes everything: what the clock shows, the button,
+    scenes, every background, brightness, night, weather, time and place,
+    what to do when something is wrong;
+  - the current look drawn at the top as balls, and the scenes as tiles drawn
+    the same way: the page gets the ball layout, the digit grid and the fonts
+    from the clock (`/api/meta`) and draws a still frame of each look with
+    the clock's palettes and its background formulas; the one on the clock
+    is outlined; tap + to keep the current look, Edit to replace or delete;
   - backgrounds, palettes as colour strips and digit colours as swatches;
-    only the controls the chosen background uses are shown;
-  - brightness, night mode, extras;
+    only the controls the chosen background uses are shown; the background
+    level dims the background next to the digits;
+  - brightness of the whole clock (the page says where auto brightness is
+    now), night mode, extras;
+  - weather: on or off, the current reading, and what uses it (the outside
+    temperature, the weather background);
   - time and place: search a town (open-meteo geocoding, from the phone) to
     set the location and the time zone at once, or pick the zone from a list
     or "this phone's time zone"; the POSIX rule stays editable;
