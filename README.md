@@ -241,10 +241,15 @@ LED pitch: `make docs`.
 
 `firmware/clock` is a small stand-alone firmware for the ESP32-S3 SuperMini:
 
+- **Power-on**: a rainbow ring opens from the middle and lights every ball once
+  (a dead LED shows at a glance), then the clock shows its state. It never
+  waits for Wi-Fi with a dark strip: the connection comes up in the
+  background.
 - **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
-  point; a phone that joins it gets a captive portal to pick the home network.
-  Blue pulsing dashes on the clock mean "set up Wi-Fi", white dashes mean
-  "waiting for the time".
+  point; a phone that joins it gets a captive portal to pick the home network,
+  in the settings page's colours and with nothing else in it (no info, erase or
+  firmware upload pages). Blue pulsing dashes on the clock mean "set up
+  Wi-Fi", white dashes mean "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP), made for
   a phone and self-contained (no files from the internet):
@@ -256,8 +261,10 @@ LED pitch: `make docs`.
   - time and place: search a town (open-meteo geocoding, from the phone) to
     set the location and the time zone at once, or pick the zone from a list
     or "this phone's time zone"; the POSIX rule stays editable;
-  - device: Wi-Fi signal, address, uptime, firmware update at `/update`
-    (upload a `.bin`) and two resets: settings only (Wi-Fi stays) or full
+  - device: Wi-Fi signal, address, uptime, firmware version; under Update
+    and reset, the firmware upload (a progress bar on the page, a green ring
+    with the percent on the clock, a wrong file is refused and the old
+    firmware stays) and two resets: settings only (Wi-Fi stays) or full
     (also forgets Wi-Fi).
 
   Changes go out one request at a time and merge while one is on the way, so
@@ -277,8 +284,14 @@ LED pitch: `make docs`.
     the digits); the colon fades in and out;
   - minute change: none, fade, roll, fall (balls drop out and new ones fall
     in), dissolve, random.
-- **Scenes**: save up to 8 looks and step through them with the button, or let
-  the clock change them every N minutes.
+- **Scenes**: the clock comes with six (warm plain digits, fire, aurora, the
+  real sky, a rainbow with the digits cut out, a sunset lava lamp) and has
+  room for two more; save, replace or delete them on the page, step through
+  them with the button, or let the clock change them every N minutes. A
+  settings reset brings the six back.
+- **Smooth changes**: a new scene, background or style, the night mode, the
+  hourly animation and the scrolling address blend in over 0.6 s; brightness
+  glides. Fire, stars and rain appear already going.
 - **Extras**: a seconds dot running around the edge once a minute, an hourly
   animation (rainbow wave or fireworks), the outside temperature every N
   minutes (colour from blue to red).
@@ -287,7 +300,8 @@ LED pitch: `make docs`.
 - **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
-  saved); double press — next background. Held for 2 s, the clock goes dark
+  saved); double press — next background. Dots along the bottom row show for
+  a moment which scene (or background) of how many is on. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label
   in the middle saying what letting go does:
   - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
@@ -305,8 +319,11 @@ LED pitch: `make docs`.
 
   The address also scrolls once after the Wi-Fi setup. Holding the pad while
   plugging in does nothing useful: the TTP223 calibrates at power-on.
-- **Auto brightness** from the light sensor; a software current limit keeps the
-  strip under 2.5 A whatever is shown.
+- **Auto brightness** from the light sensor, between the two limits set on the
+  page; it follows the square of the reading, so a dim room gets a dim clock.
+  A software current limit keeps the strip under 2.5 A whatever is shown.
+- **Weather** requests run in their own task, so a slow server never stalls
+  the animations.
 - **Strip** on GPIO4 through the ESP32 RMT peripheral, which times the bits in
   hardware, so Wi-Fi does not disturb the LEDs.
 
@@ -319,15 +336,17 @@ make mock                                      # the settings page without the c
 
 The SuperMini has no USB-serial chip: the USB-C port goes straight to the
 ESP32-S3. If the first upload does not find the port, hold BOOT while plugging
-the board in. After that, updates go over Wi-Fi: open `/update` and upload
-`firmware/clock/.pio/build/supermini_s3/firmware.bin`.
+the board in. After that, updates go over Wi-Fi: on the settings page open
+Device → Update and reset and pick
+`firmware/clock/.pio/build/supermini_s3/firmware.bin` (`/update` leads there
+too). Raise `kVersion` in `main.cpp` with each release; the page shows it.
 
 **Strip test.** `pio run -d firmware/clock -e striptest` builds a small
 firmware that checks the data line on its own: every free GPIO sends a frame
 in which the first n LEDs light green (every fifth red), n being the GPIO
 number, so a working line on GPIO4 shows 4 lit LEDs and the rest dark. Upload
-`firmware/clock/.pio/build/striptest/firmware.bin` at `/update`, then the
-clock firmware back the same way. If the whole strip stays white instead and
+`firmware/clock/.pio/build/striptest/firmware.bin` on the settings page, then
+the clock firmware back at the strip test's own plain `/update` page. If the whole strip stays white instead and
 ignores the settings, the LEDs read every bit as 1: the data high level is too
 low. With the clock powered, 74AHCT125 pin 3 and the strip DIN should both
 swing to about 5 V; a high near 2.7 V at DIN means the 10 kΩ sensor resistor
@@ -343,8 +362,9 @@ firmware's lists.
 The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
-temperature, the hourly animations, the night mode, the scrolling address, the
-button hold ring) and writes contact sheets to `build/sim/*.png`: several
+temperature, the hourly animations, the night mode and its fade, the
+power-on intro, a scene change with its dots, the six factory scenes, the
+scrolling address, the button hold ring, the update progress) and writes contact sheets to `build/sim/*.png`: several
 frames of one scenario under each other.
 
 ## Recipient card
