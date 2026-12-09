@@ -2,7 +2,10 @@
 // temperature, the hourly chime and the night mode.
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include <algorithm>
 
 #include <initializer_list>
 
@@ -174,6 +177,38 @@ static void tempCov(uint8_t* c, float temp, uint8_t font) {
         glyph(c, g[k], w[k], x, 1, 0, 255, 0, DIAG_H - 1);
         x += w[k] + 1;
     }
+}
+
+// Brightness of a ball, 0..255, as it looks in the room: half the
+// strongest channel (a pure red LED glows bright on a white ball) and half
+// the weighted sum (green looks brightest, blue least).
+static inline int lum(Rgb c) {
+    return (max8(c.r, max8(c.g, c.b)) + ((5 * c.r + 8 * c.g + 3 * c.b) >> 4)) >> 1;
+}
+
+// The background gives way to the digits where it could be taken for them.
+// A ball near the colour of the digit and nearly as bright merges with the
+// digit on the clock: the balls touch and light bleeds between them. Such a
+// ball is dimmed until it looks clearly darker than the digit. The eye
+// takes in roughly the square root of the light, so "half as bright" needs
+// a quarter of it. At the default strength a ball of the digit's colour may
+// look about 0.37 as bright (a tenth of the light), one of another colour,
+// which reads apart a little sooner, about half; `amount` 0..255 is the
+// strength, 255 going down to 0.2 and 0.35.
+Rgb engineGiveWay(Rgb back, Rgb ink, uint8_t amount) {
+    const int mb = max8(back.r, max8(back.g, back.b)), mi = max8(ink.r, max8(ink.g, ink.b));
+    if (!amount || mb < 4 || mi < 4) return back;
+    // colour difference: the largest channel gap with both scaled to the same peak
+    auto gap = [&](uint8_t b, uint8_t i) { return abs(int(b) * 255 / mb - int(i) * 255 / mi); };
+    const int d = std::max(gap(back.r, ink.r), std::max(gap(back.g, ink.g), gap(back.b, ink.b)));
+    const float same = d <= 40 ? 1.0f : d >= 150 ? 0.0f : float(150 - d) / 110.0f;
+    // the brightness the eye may see in the ball against the digit
+    const float allowed = 0.35f - 0.15f * same;  // at full strength
+    const float target = 1.0f - (1.0f - allowed) * float(amount) / 255.0f;
+    const float ratio = float(lum(back)) / float(lum(ink) > 0 ? lum(ink) : 1);  // linear light
+    const float limit = powf(target, 2.2f);  // perceived -> linear
+    if (ratio <= limit) return back;
+    return scale(back, uint8_t(limit / ratio * 255.0f));
 }
 
 bool engineIsNight(const Settings& cfg, const FrameInput& in) {
@@ -432,6 +467,14 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
     if (chimeOn) drawChime(chimeKind, in.ms - chimeAt, fb);
     else drawBackground(look.back, ctx, fb);
 
+    // an animation without the time: the background alone
+    const Face now = timeFace(in.hour, in.minute);
+    if (look.style == kStyleHidden) {
+        shown = now;  // no minute change waiting when the time comes back
+        transOn = false;
+        return dayBright(cfg, in);
+    }
+
     // seconds dot around the edge, with a short tail
     if (cfg.ring && !night && !chimeOn && gRingLen) {
         const uint32_t pos = (uint32_t(in.second) * 1000 + in.milli) * gRingLen * 256 / 60000;
@@ -446,7 +489,6 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
     }
 
     // digits
-    const Face now = timeFace(in.hour, in.minute);
     if (shown.d[0] == -2) {
         shown = now;
     } else if (!(now == shown) || transAgain) {
@@ -495,14 +537,15 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
         if (look.style == kStyleInverse) {
             const Rgb base = look.back == kBackNone && !chimeOn ? field : fb[i];
             fb[i] = blend(base, Rgb{0, 0, 0}, cov[i]);
-        } else if (look.style == kStyleGlow) {
-            uint8_t halo = 0;
-            for (int d = 0; d < 6; d++)
-                if (gNb[i][d] != kNone) halo = max8(halo, cov[gNb[i][d]]);
-            fb[i] = blend(fb[i], col, max8(cov[i], scale8(halo, 50)));
-        } else {
-            fb[i] = blend(fb[i], col, cov[i]);
+            continue;
         }
+        uint8_t halo = cov[i];
+        for (int d = 0; d < 6; d++)
+            if (gNb[i][d] != kNone) halo = max8(halo, cov[gNb[i][d]]);
+        // next to a digit in full, further off by half
+        const Rgb back = engineGiveWay(fb[i], col, scale8(cfg.contrast, 128 + halo / 2));
+        if (look.style == kStyleGlow) fb[i] = blend(back, col, max8(cov[i], scale8(halo, 50)));
+        else fb[i] = blend(back, col, cov[i]);
     }
 
     if (night) return cfg.nightBright;
@@ -550,11 +593,16 @@ static void drawIndex(Rgb* fb, uint32_t ms) {
         const int i = ledAt(gx, XY_H - 1);
         if (i >= 0) row[n++] = i;
     }
-    const int count = indexCount < n ? indexCount : n;
-    const int first = (n - count) / 2;
+    static const Rgb kOn{255, 220, 180}, kOff{40, 34, 28};
+    if (indexCount > n) {  // more than the row holds: a bar up to the current one
+        const int pos = indexPos * (n - 1) / (indexCount - 1);
+        for (int k = 0; k < n; k++) fb[row[k]] = blend(fb[row[k]], k == pos ? kOn : k < pos ? kOff : Rgb{0, 0, 0}, a);
+        return;
+    }
+    const int first = (n - indexCount) / 2;
     for (int k = 0; k < n; k++) {
         const int slot = k - first;
-        const Rgb c = slot < 0 || slot >= count ? Rgb{0, 0, 0} : slot == indexPos ? Rgb{255, 220, 180} : Rgb{40, 34, 28};
+        const Rgb c = slot < 0 || slot >= indexCount ? Rgb{0, 0, 0} : slot == indexPos ? kOn : kOff;
         fb[row[k]] = blend(fb[row[k]], c, a);
     }
 }

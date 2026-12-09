@@ -49,6 +49,12 @@ class PageTest(unittest.TestCase):
             with self.subTest(page):
                 self.assertEqual(js_len(page), len(m[firmware]))
 
+    def test_every_background_has_a_preview(self):
+        # the scene tiles draw each background in backAt(); a missing case is black
+        body = re.search(r"function backAt\(L,i\)\{(.*?)\n\}", SCRIPT, re.S).group(1)
+        cases = {int(n) for n in re.findall(r"case (\d+):", body)}
+        self.assertEqual(cases, set(range(1, len(mock.meta()["backs"]))))
+
     def test_look_order_matches_struct(self):
         text = (CLOCK / "src" / "settings.h").read_text()
         struct = re.search(r"struct Look \{(.*?)\};", text, re.S).group(1)

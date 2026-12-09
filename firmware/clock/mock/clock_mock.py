@@ -120,7 +120,8 @@ def factory_scenes() -> list[dict | None]:
         ink = int(a[8], 16)
         looks[int(i)] = dict(zip(LOOK, [*v[:5], 0, *v[5:8], ink >> 16, ink >> 8 & 255, ink & 255]))
     default = {k: DEFAULTS[k] for k in LOOK}
-    return [looks.get(i, default) if i < count else None for i in range(8)]
+    slots = int(re.search(r"kSceneCount = (\d+);", text).group(1))
+    return [looks.get(i, default) if i < count else None for i in range(slots)]
 
 
 LOOK = ("back", "pal", "backBright", "speed", "scale", "angle", "font", "style", "trans", "r", "g", "b")
@@ -131,6 +132,7 @@ DEFAULTS = {
     "trans": 1, "r": 255, "g": 190, "b": 120, "playlist": 0, "ring": 0, "chime": 1, "tempEvery": 0,
     "weatherOn": 0, "bright": 120, "autoBright": 1, "brightMin": 8, "brightMax": 200, "nightSrc": 1,
     "nightFrom": 23, "nightTo": 7, "nightBright": 6, "nightLight": 12, "nr": 255, "ng": 20, "nb": 0,
+    "contrast": 220,
 }
 
 

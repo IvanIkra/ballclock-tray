@@ -19,10 +19,18 @@ enum Back : uint8_t {
     kBackLife,       // Game of Life on the hexagonal grid
     kBackHourglass,  // sand fills the clock over the hour
     kBackWeather,    // sky, clouds, rain, snow or storm from the forecast
+    kBackHeart,      // a beating heart sending out rings
+    kBackFireflies,  // soft lights drifting and blinking
+    kBackSwirl,      // spiral arms turning around the middle
+    kBackSnake,      // a snake hunting for food on the balls
+    kBackBounce,     // balls bouncing off the edges, with trails
+    kBackEqualizer,  // bars jumping as to music
+    kBackMood,       // the whole clock in one slowly changing colour
     kBackCount
 };
 
-enum DigitStyle : uint8_t { kStyleSolid, kStylePalette, kStyleRainbow, kStyleInverse, kStyleGlow, kStyleCount };
+// kStyleHidden shows the background alone: an animation without the time.
+enum DigitStyle : uint8_t { kStyleSolid, kStylePalette, kStyleRainbow, kStyleInverse, kStyleGlow, kStyleHidden, kStyleCount };
 
 enum Transition : uint8_t { kTransNone, kTransFade, kTransRoll, kTransFall, kTransDissolve, kTransRandom, kTransCount };
 
@@ -32,14 +40,15 @@ enum NightSource : uint8_t { kNightOff, kNightSchedule, kNightLight, kNightCount
 
 static const char* const kBackNames[kBackCount] = {
     "None", "Gradient", "Noise", "Fire", "Plasma", "Ripples", "Stars",
-    "Rain", "Lava lamp", "Sky", "Life", "Hourglass", "Weather",
+    "Rain", "Lava lamp", "Sky", "Life", "Hourglass", "Weather", "Heart",
+    "Fireflies", "Swirl", "Snake", "Bounce", "Equalizer", "Mood light",
 };
-static const char* const kStyleNames[kStyleCount] = {"Solid", "Palette", "Rainbow", "Inverse", "Glow"};
+static const char* const kStyleNames[kStyleCount] = {"Solid", "Palette", "Rainbow", "Inverse", "Glow", "None"};
 static const char* const kTransNames[kTransCount] = {"None", "Fade", "Roll", "Fall", "Dissolve", "Random"};
 static const char* const kChimeNames[kChimeCount] = {"Off", "Wave", "Fireworks", "Random"};
 static const char* const kNightNames[kNightCount] = {"Off", "Schedule", "Light sensor"};
 
-static constexpr int kSceneCount = 8;
+static constexpr int kSceneCount = 12;
 
 struct Look {
     uint8_t back;
@@ -58,7 +67,7 @@ struct Settings {
     uint32_t magic;
     Look look;
     Look scenes[kSceneCount];
-    uint8_t sceneMask;   // bit i: scene i is saved
+    uint16_t sceneMask;  // bit i: scene i is saved
     uint16_t playlist;   // minutes between scenes, 0 = off
     uint8_t ring;        // seconds dot around the edge
     uint8_t chime;       // hourly animation
@@ -74,13 +83,14 @@ struct Settings {
     uint8_t nightBright;
     uint8_t nightLight;  // light sensor threshold / 4
     uint8_t nr, ng, nb;  // night digit colour
+    uint8_t contrast;    // how much the background gives way to the digits, 0 = not at all
     uint16_t maxMilliamps;
     float lat, lon;      // for the sun and the forecast
     char tz[40];         // POSIX TZ string
     char place[48];      // town name shown on the page, UTF-8
 };
 
-static constexpr uint32_t kSettingsMagic = 0xBC1C0006;
+static constexpr uint32_t kSettingsMagic = 0xBC1C0007;
 
 inline Look defaultLook() {
     Look l{};
@@ -117,8 +127,9 @@ inline Look makeLook(uint8_t back, uint8_t pal, uint8_t backBright, uint8_t spee
 }
 
 // Scenes the clock comes with, so the button steps through finished looks
-// from the first day; the last slots stay free for the owner's own.
-static constexpr int kFactoryScenes = 6;
+// from the first day: six with the time, then four animations without it.
+// The last slots stay free for the owner's own.
+static constexpr int kFactoryScenes = 10;
 inline Look factoryScene(int i) {
     switch (i) {
         case 1: return makeLook(kBackFire, 1, 110, 50, 45, 1, kStyleSolid, kTransFall, 0xfff0d8);
@@ -126,6 +137,10 @@ inline Look factoryScene(int i) {
         case 3: return makeLook(kBackSky, 0, 150, 50, 50, 1, kStyleSolid, kTransFade, 0xffffff);
         case 4: return makeLook(kBackGradient, 10, 255, 20, 30, 1, kStyleInverse, kTransDissolve, 0xffffff);
         case 5: return makeLook(kBackLava, 15, 150, 40, 75, 2, kStyleSolid, kTransFade, 0xfff4e0);
+        case 6: return makeLook(kBackHeart, 21, 255, 50, 50, 1, kStyleHidden, kTransFade, 0xffffff);
+        case 7: return makeLook(kBackFireflies, 6, 255, 40, 50, 1, kStyleHidden, kTransFade, 0xffffff);
+        case 8: return makeLook(kBackSwirl, 9, 200, 40, 50, 1, kStyleHidden, kTransFade, 0xffffff);
+        case 9: return makeLook(kBackSnake, 10, 255, 50, 50, 1, kStyleHidden, kTransFade, 0xffffff);
         default: return defaultLook();
     }
 }
@@ -152,6 +167,7 @@ inline void defaultSettings(Settings& s) {
     s.nr = 255;
     s.ng = 20;
     s.nb = 0;
+    s.contrast = 220;
     s.maxMilliamps = 2500;
     s.lat = 55.75f;  // Moscow
     s.lon = 37.62f;
@@ -209,6 +225,7 @@ static const Field kFields[] = {
     SF("nr", nr, 0, 255),
     SF("ng", ng, 0, 255),
     SF("nb", nb, 0, 255),
+    SF("contrast", contrast, 0, 255),
 };
 #undef SF
 static constexpr int kFieldCount = sizeof(kFields) / sizeof(kFields[0]);

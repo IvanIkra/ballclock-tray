@@ -172,12 +172,14 @@ main,header{max-width:92rem}
 <h2>Digits</h2>
 <h3 style="margin-top:0">Style</h3>
 <div class="chips" id="styles"></div>
+<p class="hint" id="noDigitsHint" hidden>The clock shows the background alone, as an animation. At night the time comes back.</p>
 <div id="colorBox"><h3>Colour</h3><div class="colors" id="colors"></div></div>
-<h3>Font</h3>
+<div id="contrastBox"></div>
+<div id="shapeBox"><h3>Font</h3>
 <div class="seg" id="fonts"></div>
 <h3>When the minute changes</h3>
 <div class="chips" id="trans"></div>
-<div class="actions"><button type="button" class="small" id="transNow">Play the minute change now</button></div>
+<div class="actions"><button type="button" class="small" id="transNow">Play the minute change now</button></div></div>
 </section>
 
 <section id="secBright">
@@ -279,12 +281,12 @@ main,header{max-width:92rem}
 <p class="hint">Do not touch the ring while plugging the clock in: the button sets itself up in that moment.</p>
 
 <h2 id="h-scenes">Scenes</h2>
-<p>A scene is a whole look: background, colours, digits and how they change. The clock comes with six and has room for two more.</p>
+<p>A scene is a whole look: background, colours, digits and how they change. The clock comes with ten and has room for two more: six with the time and four animations without it (a heart, fireflies, a swirl and a snake).</p>
 <ul>
 <li>Tap a scene to show it on the clock. The tile with the orange frame is on now.</li>
 <li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
 <li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
-<li><b>Switch scenes by itself</b> steps through the saved scenes; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes.</li>
+<li><b>Switch scenes by itself</b> steps through the saved scenes with the time, leaving out the animations; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes. The button on the clock reaches every scene.</li>
 <li>The pictures are close to the clock but still: on the clock most backgrounds move.</li>
 </ul>
 
@@ -303,9 +305,18 @@ main,header{max-width:92rem}
 <dt>Life</dt><dd>The Game of Life played on the balls.</dd>
 <dt>Hourglass</dt><dd>Sand fills the clock over each hour.</dd>
 <dt>Weather</dt><dd>Sky, clouds, rain, snow or a storm, as outside (needs Weather).</dd>
+<dt>Heart</dt><dd>A heart beating in the middle; every beat sends out a ring.</dd>
+<dt>Fireflies</dt><dd>Soft lights drifting and blinking.</dd>
+<dt>Swirl</dt><dd>Spiral arms turning around the middle; Size sets how many.</dd>
+<dt>Snake</dt><dd>A snake that finds its way to the food, grows with every bite and starts again when it is stuck or long; Size sets how long it may grow.</dd>
+<dt>Bounce</dt><dd>Balls of light bouncing off the edges, with trails; Size sets how many.</dd>
+<dt>Equalizer</dt><dd>Bars jumping as to music, with a peak ball that falls slowly.</dd>
+<dt>Mood light</dt><dd>The whole clock in one slowly changing colour: a soft lamp for the evening.</dd>
 </dl>
+<p>With the digit style <b>No digits</b> any background becomes an animation without the time. Night mode still shows the time.</p>
 <p><b>Colours</b> are the palette the background takes its colours from. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
-<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
+<p><b>Digits stand out</b> dims the background where it comes close to the digits in colour and brightness: the balls touch, and a ball as bright as a digit and of its colour merges with it. Other colours keep more of their light. It is one setting for every scene; turn it down for brighter backgrounds, or up if the digits still get lost.</p>
+<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo); No digits (the background alone). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
 
 <h2 id="h-bright">Brightness</h2>
 <ul>
@@ -354,15 +365,19 @@ const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k
 // Labels for the firmware's lists, by index (settings.h, palettes.h, font.h).
 // What each background uses: p palette, b brightness, s speed, z size, a angle, place: location.
 const BACKS=[['Off','',''],['Gradient','pbsza'],['Noise','pbsz'],['Fire','pbsz'],['Plasma','pbsz'],['Ripples','pbsz'],
-['Stars','pbsz'],['Rain','pbsz'],['Lava lamp','pbsz'],['Sky','b','place'],['Life','pbsz'],['Hourglass','pbsz'],['Weather','b','weather']];
+['Stars','pbsz'],['Rain','pbsz'],['Lava lamp','pbsz'],['Sky','b','place'],['Life','pbsz'],['Hourglass','pbsz'],['Weather','b','weather'],
+['Heart','pbsz'],['Fireflies','pbsz'],['Swirl','pbsz'],['Snake','pbsz'],['Bounce','pbsz'],['Equalizer','pbsz'],['Mood light','pbsz']];
 const BACK_HINT=['Only the digits light up.','Colours flowing across the clock.','Slow clouds of colour.','Flames rising from the bottom.','Waves of colour.',
 'Drops spreading in rings.','Balls light up and fade.','Drops running down.','Slow blobs that merge.',
 'The colour of the sky outside, from the sun at your place.','Game of Life on the balls.','Sand fills the clock over the hour.',
-'Clouds, rain, snow or a storm, from the forecast for your place.'];
+'Clouds, rain, snow or a storm, from the forecast for your place.',
+'A heart beating in the middle and sending out rings.','Soft lights drifting and blinking, like fireflies.','Spiral arms turning around the middle.',
+'A snake hunting for food; it grows with every bite.','Balls of light bouncing off the edges.','Bars jumping as to music.',
+'The whole clock in one slowly changing colour: a lamp more than a show.'];
 const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Alcohol','Lava','Party','Rainbow','Rainbow stripes',
 'Clouds','Ocean','Forest','Sunset','Blue and red','Optimus','Warm','Cold','Hot','Pink','Comfy','Cyberpunk','Girl','Christmas',
 'Acid','Blue smoke','Gummy','Leo','Aurora'];
-const STYLES=['Solid colour','Palette','Rainbow','Cut out','Glow'];
+const STYLES=['Solid colour','Palette','Rainbow','Cut out','Glow','No digits'];
 const FONTS=['Plain','Slanted','Wide'];
 const TRANS=['None','Fade','Roll','Fall','Dissolve','Random'];
 const CHIMES=['Nothing','Rainbow wave','Fireworks','Wave or fireworks'];
@@ -543,6 +558,10 @@ function pvInit(){
   PV.sand=[...Array(PV.n).keys()].sort((a,c)=>((6-PV.row[a])*100+Math.abs(PV.gx[a]-19))-((6-PV.row[c])*100+Math.abs(PV.gx[c]-19)));
   PV.cache=new Map();
 }
+// The heart: half-widths of its rows from gx 19 (the top row has two lobes), and
+// a snake's body from the head with the food in front of it, for the stills.
+const HEART=[4,5,4,3,2,1,0];
+const SNAKE=['30,1','24,3','22,3','20,3','18,3','16,3','14,3','13,4','12,5','11,6','9,6','7,6'];
 const W=4864,H=1332,s16=t=>Math.sin(t*Math.PI/32768)*32767;
 const hsh=(a,b)=>{let x=Math.imul(a,0x9E3779B1)^Math.imul(b+0x7F4A7C15,0x85EBCA77);x^=x>>>15;x=Math.imul(x,0xC2B2AE3D);return x>>>24};
 function palAt(p,idx){idx=((Math.round(idx)%65536)+65536)%65536;const P=PV.pal[p]||PV.pal[0],i=idx>>12,f=(idx>>4&255)/256,a=P[i],c=P[(i+1)&15];return a.map((v,k)=>v+(c[k]-v)*f)}
@@ -569,11 +588,32 @@ function backAt(L,i){
     case 9:{const c=mix(rgb('#1e5aff'),rgb('#78b4ff'),PV.row[i]/6),d=Math.hypot(x-.72*W,y-.25*H);return d<650?c.map((v,k)=>Math.min(255,v+[255,190,90][k]*(1-d/650))):c}
     case 10:return hsh(i,10)<85?palAt(p,(hsh(i,11)%6)*3000+s*600):[0,0,0];
     case 11:{const k=PV.sand.indexOf(i);return k<PV.n*.45?palAt(p,k*512*(s+10)/60):[0,0,0]}
+    case 13:{const g=PV.gx[i]-19,r=PV.row[i],inH=(g,r)=>r>=0&&r<7&&Math.abs(g)<=HEART[r]&&!(r==0&&g==0);
+      if(inH(g,r))return palAt(p,r*1500+2000);
+      return[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]].some(([a,b])=>inH(g+a,r+b))?mul(palAt(p,4000),.35):[0,0,0]}
+    case 14:{let c=[0,0,0];[[.22,.45],[.5,.7],[.78,.3],[.4,.15],[.9,.8]].forEach(([fx,fy],k)=>{const d=Math.hypot(x-fx*W,y-fy*H);
+      if(d<340)c=c.map((v,j)=>Math.min(255,v+palAt(p,30000+k*6000)[j]*(1-d*d/340/340)*(k%2?1:.5)))});return c}
+    case 15:{const arms=1+Math.floor(s/34),dx=x-W/2,dy=(y-H/2)*2,r=Math.hypot(dx,dy)*.0016,w=Math.atan2(dy,dx)*arms+r-3,arm=.5+.5*Math.sin(w);
+      return mul(palAt(p,w*65536/6.2831853/arms+r*4000),(25+230*arm*arm)/255)}
+    case 16:{const k=SNAKE.indexOf(PV.gx[i]+','+PV.row[i]);if(k==0)return[255,250,235];return k>0?mul(palAt(p,(k-1)*2200),1-(k-1)*.6/SNAKE.length):[0,0,0]}
+    case 17:{let c=[0,0,0];[[.2,.3],[.55,.75],[.8,.4]].forEach(([fx,fy],k)=>{for(let t=0;t<4;t++){const d=Math.hypot(x-(fx-t*.03)*W,y-(fy+t*.06)*H);
+      if(d<300)c=c.map((v,j)=>Math.max(v,palAt(p,k*21845)[j]*(1-d*d/90000)*(1-t*.25)))}});return c}
+    case 18:{const c=Math.floor(PV.gx[i]/2),hh=6-PV.row[i],top=1+hsh(c,18)%5+(c<6?1:0);return hh<top?palAt(p,hh*7000+14000):hh==top+1&&hsh(c,19)<120?[200,190,180]:[0,0,0]}
+    case 19:{const dx=Math.abs(x-W/2);return mul(palAt(p,dx*s/40),1-dx*60/255/(W/2))}
     default:return[0,0,0];
   }
 }
+// The clock's engineGiveWay (face.cpp): the background dims where it could be
+// taken for a digit, as much as `amt` (0..255) asks.
+function giveWay(b,c,amt){
+  const mb=Math.max(...b),mi=Math.max(...c);if(!amt||mb<4||mi<4)return b;
+  const d=Math.max(...b.map((v,k)=>Math.abs(v*255/mb-c[k]*255/mi))),same=d<=40?1:d>=150?0:(150-d)/110;
+  const target=1-(1-(.35-.15*same))*amt/255,lum=x=>(Math.max(...x)+(5*x[0]+8*x[1]+3*x[2])/16)/2;
+  const ratio=lum(b)/Math.max(lum(c),1),limit=target**2.2;
+  return ratio<=limit?b:mul(b,limit/ratio);
+}
 function lookSvg(L,time){
-  const key=JSON.stringify(L)+time;if(PV.cache.has(key))return PV.cache.get(key);
+  const key=JSON.stringify(L)+time+st.contrast;if(PV.cache.has(key))return PV.cache.get(key);
   const F=(meta.glyphs||[])[L.font]||(meta.glyphs||[])[0],cov=new Array(PV.n).fill(0),diag=(x,y)=>x<0||y<0||x>=20||y>=7?-1:meta.diag[y*20+x]-1;
   const m=/^(\d\d?):(\d\d)$/.exec(time||'')||[0,'12','34'],hh=+m[1],d=[hh>=10?Math.floor(hh/10):-1,hh%10,+m[2][0],+m[2][1]];
   if(F)[1,5,11,15].forEach((sx,k)=>{if(d[k]<0)return;for(let c=0;c<F.w;c++){const col=F.g[d[k]*4+c];for(let r=0;r<5;r++)if(col>>r&1){const j=diag(sx+c,1+r);if(j>=0)cov[j]=1}}});
@@ -582,10 +622,11 @@ function lookSvg(L,time){
   for(let i=0;i<PV.n;i++){
     const bg=mul(backAt(L,i),bb);
     let col=L.style==1?palAt(L.pal,PV.gx[i]*128*13+32768):L.style==2?hue(PV.gx[i]*128/20):ink,c;
-    if(L.style==3)c=cov[i]?[0,0,0]:L.back==0?mul(ink,110/255):bg;
-    else if(L.style==4){let halo=0;for(const[dx,dy]of[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]]){const j=PV.at[(PV.gx[i]+dx)+','+(PV.row[i]+dy)];if(j!==undefined)halo=Math.max(halo,cov[j])}
-      c=mix(bg,col,Math.max(cov[i],halo*50/255))}
-    else c=mix(bg,col,cov[i]);
+    if(L.style==5)c=bg;
+    else if(L.style==3)c=cov[i]?[0,0,0]:L.back==0?mul(ink,110/255):bg;
+    else{let halo=cov[i];for(const[dx,dy]of[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]]){const j=PV.at[(PV.gx[i]+dx)+','+(PV.row[i]+dy)];if(j!==undefined)halo=Math.max(halo,cov[j])}
+      const back=giveWay(bg,col,(st.contrast||0)*(128+halo*127)/255);
+      c=L.style==4?mix(back,col,Math.max(cov[i],halo*50/255)):mix(back,col,cov[i])}
     out.push(c);
   }
   // dim colours lifted as on the simulator's sheets, so a dark ball still reads
@@ -628,8 +669,9 @@ function renderScenes(){
   $('editScenes').hidden=!saved;$('editScenes').textContent=editing?'Done':'Edit';
   renderSceneEdit();
   const auto=st.playlist>0;
-  $('autoScene').checked=auto;$('autoScene').disabled=saved<2&&!auto;
-  $('autoHint').textContent=saved<2?'needs two saved scenes':'goes through the saved scenes in turn';
+  const timed=st.looks.filter(l=>l&&l[7]!=5).length;  // the animations without the time are left out
+  $('autoScene').checked=auto;$('autoScene').disabled=timed<2&&!auto;
+  $('autoHint').textContent=timed<2?'needs two saved scenes with the time':'goes through the saved scenes with the time in turn';
   $('playlistBox').hidden=!auto;
   const preset=PLAYLIST.some(([v])=>v==st.playlist),custom=auto&&(customOpen||!preset);
   if(auto&&document.activeElement!==$('playlist'))$('playlist').value=custom?'custom':String(st.playlist);
@@ -674,7 +716,11 @@ function renderBack(){
 function renderDigits(){
   mark($('styles'),st.style);mark($('fonts'),st.font);mark($('trans'),st.trans);
   $('transNow').disabled=st.trans==0;
-  $('colorBox').hidden=st.style==1||st.style==2||(st.style==3&&st.back!=0);
+  const none=st.style==5;
+  $('colorBox').hidden=none||st.style==1||st.style==2||(st.style==3&&st.back!=0);
+  $('shapeBox').hidden=none;$('noDigitsHint').hidden=!none;
+  // nothing to give way on a dark background, and cut-out digits need the light around them
+  $('contrastBox').hidden=none||st.style==3||st.back==0;
   markColor($('colors'),hex(st.r,st.g,st.b));
 }
 function renderBright(){
@@ -754,6 +800,8 @@ function build(){
   slider(bs,'angle','Direction',0,255,v=>Math.round(v*360/256)+'°');
   chips($('styles'),STYLES,'style');
   colors($('colors'),COLORS,['r','g','b']);
+  slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
+  $('s_contrast').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background where it comes close to the digits in colour and brightness, so they read from across the room. For every scene.'));
   $('fonts').replaceChildren(...FONTS.map((l,i)=>h('button',{type:'button',on:{click:()=>set({font:i})}},l)));
   chips($('trans'),TRANS,'trans');
   const br=$('brightSliders');

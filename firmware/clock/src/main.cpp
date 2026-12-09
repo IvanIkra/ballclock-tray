@@ -47,7 +47,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.2";  // shown on the settings page
+static constexpr char kVersion[] = "1.3";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -311,11 +311,14 @@ static Weather currentWeather(uint32_t& at) {
 
 // --- scenes ------------------------------------------------------------------------
 
-static bool applyNextScene() {
+// The next saved scene after the current one. Switching by itself passes
+// over the animations without the time, so the clock never hides it for
+// long; the button steps through all of them.
+static bool applyNextScene(bool timeOnly = false) {
     if (!cfg.sceneMask) return false;
     for (int k = 1; k <= kSceneCount; k++) {
         const uint8_t s = (playlistScene + k) % kSceneCount;
-        if (cfg.sceneMask >> s & 1) {
+        if ((cfg.sceneMask >> s & 1) && !(timeOnly && cfg.scenes[s].style == kStyleHidden)) {
             playlistScene = s;
             cfg.look = cfg.scenes[s];
             return true;
@@ -332,7 +335,7 @@ static void pollPlaylist() {
     }
     if (now - playlistAt >= uint32_t(cfg.playlist) * 60000UL) {
         playlistAt = now;
-        applyNextScene();  // not saved: the flash would wear out
+        applyNextScene(true);  // not saved: the flash would wear out
     }
 }
 
@@ -691,7 +694,7 @@ static void nextBackground() {
 // Next saved scene, with dots on the bottom row saying which of them it is.
 static bool stepScene() {
     if (!applyNextScene()) return false;
-    const uint8_t below = cfg.sceneMask & ((1 << playlistScene) - 1);
+    const uint16_t below = cfg.sceneMask & ((1 << playlistScene) - 1);
     engineShowIndex(__builtin_popcount(below), __builtin_popcount(cfg.sceneMask), millis());
     saveLater();
     return true;

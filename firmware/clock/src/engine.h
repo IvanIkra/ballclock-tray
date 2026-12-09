@@ -92,6 +92,9 @@ void engineDrawUpdate(Rgb* fb, uint16_t progress);
 // The confirming hold: balls fill red from the bottom up to `progress`.
 void engineDrawFill(Rgb* fb, uint16_t progress);
 bool engineIsNight(const Settings& cfg, const FrameInput& in);
+// The background ball `back` dimmed where it could be taken for a digit of
+// colour `ink`, by `amount` 0..255 (Settings::contrast).
+Rgb engineGiveWay(Rgb back, Rgb ink, uint8_t amount);
 // Dots along the bottom row for a moment: `count` of them, `index` lit, after
 // the button steps to another scene or background.
 void engineShowIndex(uint8_t index, uint8_t count, uint32_t ms);

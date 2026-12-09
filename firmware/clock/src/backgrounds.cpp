@@ -385,6 +385,305 @@ static void weather(Rgb* fb, const Ctx& c) {
     }
 }
 
+// --- heart ---------------------------------------------------------------------------------------
+
+// A soft bump 0..1..0 over [at, at + len) ms.
+static float bump(uint32_t t, uint32_t at, uint32_t len) {
+    return t < at || t >= at + len ? 0.0f : sinf(3.14159265f * float(t - at) / float(len));
+}
+
+// A heart in the middle beats (two pulses, as a real one): it brightens,
+// a glow flares around it, and a ring goes out with every beat. The 7 rows
+// are too few for a drawn outline to read, so the heart is laid out ball by
+// ball, half-pitch columns from the middle (gx 19).
+static void heart(Rgb* fb, const Ctx& c) {
+    static const int8_t kRows[7][7] = {
+        {-4, -2, 2, 4, 99},          // two lobes
+        {-5, -3, -1, 1, 3, 5, 99},  // the widest row
+        {-4, -2, 0, 2, 4, 99},
+        {-3, -1, 1, 3, 99},
+        {-2, 0, 2, 99},
+        {-1, 1, 99},
+        {0, 99},  // the point
+    };
+    static bool inside[LED_COUNT], ready = false;
+    if (!ready) {
+        for (int row = 0; row < 7; row++)
+            for (int k = 0; kRows[row][k] != 99; k++) {
+                const int i = ledAt(19 + kRows[row][k], row);
+                if (i >= 0) inside[i] = true;
+            }
+        ready = true;
+    }
+    const uint32_t period = 1700 - c.look.speed * 10;  // 0.7..1.7 s
+    const uint32_t ph = c.in.ms % period;
+    float beat = bump(ph, 0, 170) + 0.55f * bump(ph, 230, 200);
+    if (beat > 1) beat = 1;
+    const int cx = 19 * (kPitch / 2), cy = 3 * kRowPitch;
+    const uint8_t b = c.look.backBright;
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    // rings from the last beats, fading as they spread; Size sets how wide
+    const int width = 160 + c.look.scale * 3;
+    for (int k = 0; k < 3; k++) {
+        const uint32_t age = ph + k * period;
+        if (age >= 2400) continue;
+        const int radius = 700 + int(age) * 1200 / 1000;
+        const uint8_t fade = scale8(255 - age * 255 / 2400, 120);
+        for (int i = 0; i < LED_COUNT; i++) {
+            const int diff = abs(int(dist(gPx[i] - cx, (gPy[i] - cy) * 2)) - radius);
+            if (diff < width)
+                fb[i] = add(fb[i], palette(c.look.pal, 4000, scale8(scale8((width - diff) * 255 / width, fade), b)));
+        }
+    }
+    const uint8_t level = uint8_t(150 + 105 * beat);
+    for (int i = 0; i < LED_COUNT; i++) {
+        if (inside[i]) {
+            fb[i] = palette(c.look.pal, uint16_t(gRow[i] * 1500 + 2000), scale8(level, b));  // the first part of the palette
+            continue;
+        }
+        bool near = false;
+        for (int d = 0; d < 6; d++) near |= gNb[i][d] != kNone && inside[gNb[i][d]];
+        if (near) fb[i] = add(fb[i], palette(c.look.pal, 4000, scale8(uint8_t(15 + 80 * beat), b)));
+    }
+}
+
+// --- fireflies -----------------------------------------------------------------------------------
+
+// Lights drifting along noise paths, each glowing up and dimming at its own pace.
+static void fireflies(Rgb* fb, const Ctx& c) {
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    const int n = 5 + c.look.scale / 9;  // 5..16
+    const uint32_t z = c.count * 12;
+    for (int k = 0; k < n; k++) {
+        const int32_t nx = int32_t(noise16(uint32_t(k) * 0x50000 + 0x100000, 0x80000, z)) - 32768;
+        const int32_t ny = int32_t(noise16(0x80000, uint32_t(k) * 0x50000 + 0x300000, z + 0x200000)) - 32768;
+        int x = kFieldW / 2 + nx * kFieldW / 26000, y = kFieldH / 2 + ny * kFieldH / 20000;
+        x = x < 0 ? 0 : x > kFieldW ? kFieldW : x;
+        y = y < 0 ? 0 : y > kFieldH ? kFieldH : y;
+        // blinking: a slow swell with a dim rest, a different period for each
+        const uint32_t period = 2600 + hash8(k, 1) * 12;
+        const int s = sin16(uint16_t((c.in.ms + hash8(k, 2) * 40) % period * 65536 / period));
+        const uint8_t level = s > 0 ? 30 + uint8_t(uint32_t(s) * s / 32767 * 225 / 32767) : 30;
+        // the bright half of the palette: its start is often black
+        const Rgb col = palette(c.look.pal, uint16_t(30000 + k * 30000 / n), scale8(level, c.look.backBright));
+        for (int i = 0; i < LED_COUNT; i++) {
+            const int d = dist(gPx[i] - x, gPy[i] - y);
+            if (d >= 340) continue;
+            const uint8_t a = uint8_t(255 - d * d * 255 / (340 * 340));
+            fb[i] = add(fb[i], scale(col, a));
+        }
+    }
+}
+
+// --- swirl ---------------------------------------------------------------------------------------
+
+// Spiral arms of the palette turning around the middle.
+static void swirl(Rgb* fb, const Ctx& c) {
+    const int arms = 1 + c.look.scale / 34;  // 1..3
+    const float t = float(c.count) * 0.0025f;
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float dx = gPx[i] - kFieldW / 2, dy = (gPy[i] - kFieldH / 2) * 2.0f;
+        const float a = atan2f(dy, dx), r = sqrtf(dx * dx + dy * dy) * 0.0016f;
+        const float w = a * arms + r - t;
+        const float arm = 0.5f + 0.5f * sinf(w);  // bright arms, dark between
+        const uint8_t v = uint8_t(25 + 230 * arm * arm);
+        fb[i] = palette(c.look.pal, uint16_t(int32_t(w * 65536.0f / 6.2831853f / arms) + int32_t(r * 4000)),
+                        scale8(v, c.look.backBright));
+    }
+}
+
+// --- snake ---------------------------------------------------------------------------------------
+
+// A snake that finds its way to the food on the ball grid. It grows with
+// every bite; when it is stuck or long enough it blinks and starts again.
+static void snake(Rgb* fb, const Ctx& c) {
+    static uint8_t body[LED_COUNT];  // body[0] = head
+    static int len = 0;
+    static int food = -1;
+    static uint32_t stepAt = 0, overAt = 0;
+    static Rgb trace[LED_COUNT];
+    bool taken[LED_COUNT];
+    auto freeBall = [&]() {
+        int i, tries = 0;
+        do i = rand32() % LED_COUNT;
+        while (taken[i] && ++tries < 500);
+        return i;
+    };
+    auto mark = [&]() {
+        memset(taken, 0, sizeof(taken));
+        for (int k = 0; k < len; k++) taken[body[k]] = true;
+    };
+    const int maxLen = 12 + c.look.scale * 3 / 5;  // 12..72
+    if (!len) {
+        len = 3;
+        body[0] = ledAt(20, 3);  // the middle ball
+        body[1] = gNb[body[0]][kW];
+        body[2] = gNb[body[1]][kW];
+        mark();
+        food = freeBall();
+    }
+    mark();
+    const uint32_t ms = c.in.ms;
+    if (overAt) {
+        if (ms - overAt >= 1500) {  // start again
+            overAt = 0;
+            len = 0;
+            memset(trace, 0, sizeof(trace));
+        }
+    } else if (ms - stepAt >= uint32_t(280 - c.look.speed * 2)) {
+        stepAt = ms;
+        // breadth-first search from the food, so each ball knows its way there;
+        // the tail moves on, so its ball counts as free
+        uint8_t far[LED_COUNT];
+        memset(far, 255, sizeof(far));
+        uint8_t queue[LED_COUNT];
+        int qh = 0, qt = 0;
+        far[food] = 0;
+        queue[qt++] = food;
+        while (qh < qt) {
+            const int i = queue[qh++];
+            for (int d = 0; d < 6; d++) {
+                const int j = gNb[i][d];
+                if (j == kNone || far[j] != 255 || (taken[j] && j != body[len - 1])) continue;
+                far[j] = far[i] + 1;
+                queue[qt++] = j;
+            }
+        }
+        int next = -1, best = 255;
+        for (int d = 0; d < 6; d++) {
+            const int j = gNb[body[0]][d];
+            if (j == kNone || (taken[j] && j != body[len - 1])) continue;
+            if (far[j] < best) best = far[j], next = j;
+        }
+        if (next < 0)
+            for (int d = 0; d < 6 && next < 0; d++) {  // no way to the food: any free ball
+                const int j = gNb[body[0]][d];
+                if (j != kNone && !taken[j]) next = j;
+            }
+        if (next < 0) {
+            overAt = ms;
+        } else {
+            const bool bite = next == food;
+            if (bite && len < LED_COUNT) len++;
+            memmove(body + 1, body, len - 1);
+            body[0] = next;
+            mark();
+            if (bite) {
+                if (len >= maxLen) overAt = ms;
+                else food = freeBall();
+            }
+        }
+    }
+    for (auto& t : trace) t = scale(t, 215);
+    const bool blinkOff = overAt && (ms - overAt) / 180 % 2;
+    if (!blinkOff)
+        for (int k = 0; k < len; k++)
+            trace[body[k]] = palette(c.look.pal, uint16_t(k * 2200 + c.count * 3), k ? 255 - k * 150 / len : 255);
+    for (int i = 0; i < LED_COUNT; i++) fb[i] = scale(trace[i], c.look.backBright);
+    if (!overAt && food >= 0) {
+        const uint8_t v = 150 + scale8(sin16(ms * 40) / 256 + 128, 105);
+        fb[food] = scale(rgb(255, 250, 235), scale8(v, c.look.backBright));
+    }
+}
+
+// --- bounce --------------------------------------------------------------------------------------
+
+// Balls of light flying straight and bouncing off the six sides, with trails.
+static void bounce(Rgb* fb, const Ctx& c) {
+    struct Ball {
+        float x, y, vx, vy;
+    };
+    static Ball balls[6];
+    static int count = 0;
+    static uint32_t lastMs = 0;
+    static Rgb trace[LED_COUNT];
+    const int n = 2 + c.look.scale / 25;  // 2..6
+    const float speed = 0.35f + c.look.speed * 0.012f;  // position units per ms
+    while (count < n) {
+        Ball& b = balls[count++];
+        const float a = (rand32() % 6283) / 1000.0f;
+        b = Ball{float(kFieldW / 2 + int(rand32() % 1200) - 600), float(kFieldH / 2), cosf(a), sinf(a)};
+    }
+    count = n;
+    const uint32_t dt = c.in.ms - lastMs > 100 ? 20 : c.in.ms - lastMs;
+    lastMs = c.in.ms;
+    const float cy = kFieldH / 2.0f, slope = float(kPitch / 2) / kRowPitch;  // the slanted sides
+    const float nx = 0.866f, ny = 0.5f;  // inward normal of the upper left side, roughly
+    for (int k = 0; k < n; k++) {
+        Ball& b = balls[k];
+        const float m = sqrtf(b.vx * b.vx + b.vy * b.vy);
+        b.x += b.vx / m * speed * dt;
+        b.y += b.vy / m * speed * dt;
+        if (b.y < 0) b.y = 0, b.vy = fabsf(b.vy);
+        if (b.y > kFieldH) b.y = kFieldH, b.vy = -fabsf(b.vy);
+        const float inset = fabsf(b.y - cy) * slope;
+        for (int side = 0; side < 2; side++) {
+            const bool left = side == 0;
+            if (left ? b.x >= inset : b.x <= kFieldW - inset) continue;
+            const float sx = left ? nx : -nx, sy = b.y < cy ? ny : -ny;  // inward normal
+            const float dot = b.vx * sx + b.vy * sy;
+            if (dot < 0) b.vx -= 2 * dot * sx, b.vy -= 2 * dot * sy;
+            b.x = left ? inset : kFieldW - inset;
+        }
+    }
+    for (auto& t : trace) t = scale(t, 205);
+    for (int k = 0; k < n; k++) {
+        const Rgb col = palette(c.look.pal, uint16_t(k * 65536 / n));
+        for (int i = 0; i < LED_COUNT; i++) {
+            const int d = dist(gPx[i] - int(balls[k].x), gPy[i] - int(balls[k].y));
+            if (d >= 300) continue;
+            const Rgb s = scale(col, uint8_t(255 - d * d * 255 / (300 * 300)));
+            trace[i] = Rgb{max8(trace[i].r, s.r), max8(trace[i].g, s.g), max8(trace[i].b, s.b)};
+        }
+    }
+    for (int i = 0; i < LED_COUNT; i++) fb[i] = scale(trace[i], c.look.backBright);
+}
+
+// --- equalizer -----------------------------------------------------------------------------------
+
+// Bars in 20 columns jumping as to music: a beat kicks the low end on the
+// left, noise moves the rest; a peak ball on each bar falls slowly.
+static void equalizer(Rgb* fb, const Ctx& c) {
+    static float level[20], peak[20];
+    static uint32_t lastMs = 0, peakAt[20];
+    const uint32_t ms = c.in.ms;
+    const float dt = (ms - lastMs > 100 ? 20 : ms - lastMs) / 1000.0f;
+    lastMs = ms;
+    const uint32_t period = 800 - c.look.speed * 4;  // the beat, 0.4..0.8 s
+    const float kick = expf(-float(ms % period) / 140.0f);
+    for (int k = 0; k < 20; k++) {
+        const float n = (noise16(uint32_t(k) * 0x9000 + 0x100000, 0x40000, ms * 90) - 32768) / 16000.0f;
+        const float bass = k < 8 ? (8 - k) / 8.0f : 0.0f;
+        float target = 1.8f + n * (3.0f + c.look.scale / 25.0f) + kick * bass * 3.5f + (k % 3 == 1 ? kick : 0);
+        target = target < 0.3f ? 0.3f : target > 7 ? 7 : target;
+        level[k] = fmaxf(target, level[k] - 9.0f * dt);  // jumps up, sinks slower
+        if (level[k] >= peak[k]) peak[k] = level[k], peakAt[k] = ms;
+        else if (ms - peakAt[k] > 300) peak[k] -= 2.5f * dt;
+    }
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int i = 0; i < LED_COUNT; i++) {
+        const int k = gGx[i] / 2, h = XY_H - 1 - gRow[i];  // h = 0 at the bottom
+        const Rgb col = palette(c.look.pal, uint16_t(h * 7000 + 14000));  // past the dark start
+        if (h < int(level[k])) fb[i] = scale(col, c.look.backBright);
+        else if (h < level[k] + 1) fb[i] = scale(col, scale8(uint8_t((level[k] - h) * 255), c.look.backBright));
+        else if (h == int(peak[k]) && peak[k] > 1) fb[i] = scale(rgb(255, 245, 230), scale8(150, c.look.backBright));
+    }
+}
+
+// --- mood light ----------------------------------------------------------------------------------
+
+// The whole clock in one colour drifting slowly through the palette, a
+// little lighter in the middle: a lamp more than a show.
+static void mood(Rgb* fb, const Ctx& c) {
+    const uint16_t base = uint16_t(c.count * 3);
+    const uint8_t breath = 225 + scale8(sin16(c.in.ms * 5) / 256 + 128, 30);
+    for (int i = 0; i < LED_COUNT; i++) {
+        const int dx = abs(gPx[i] - kFieldW / 2);
+        const uint16_t idx = base + uint16_t(dx * c.look.scale / 40);
+        fb[i] = palette(c.look.pal, idx, scale8(scale8(255 - dx * 60 / (kFieldW / 2), breath), c.look.backBright));
+    }
+}
+
 // --- dispatch ---------------------------------------------------------------------------------------
 
 static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
@@ -402,11 +701,19 @@ static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackLife: life(fb, c); break;
         case kBackHourglass: hourglass(fb, c); break;
         case kBackWeather: weather(fb, c); break;
+        case kBackHeart: heart(fb, c); break;
+        case kBackFireflies: fireflies(fb, c); break;
+        case kBackSwirl: swirl(fb, c); break;
+        case kBackSnake: snake(fb, c); break;
+        case kBackBounce: bounce(fb, c); break;
+        case kBackEqualizer: equalizer(fb, c); break;
+        case kBackMood: mood(fb, c); break;
         default: memset(fb, 0, sizeof(Rgb) * LED_COUNT); break;
     }
 }
 
-// Fire, stars and rain build up from a dark field. When one of them comes
+// Fire, stars, rain, the snake, the bouncing balls and the bars build up
+// from a dark field. When one of them comes
 // on (or back after the night or a chime), a few seconds of it run at once,
 // so it appears already going.
 void drawBackground(uint8_t back, const Ctx& c, Rgb* fb) {
@@ -415,7 +722,8 @@ void drawBackground(uint8_t back, const Ctx& c, Rgb* fb) {
     const bool fresh = back != lastBack || c.in.ms - lastMs > 1000;
     lastBack = back;
     lastMs = c.in.ms;
-    if (fresh && (back == kBackFire || back == kBackStars || back == kBackRain || back == kBackWeather)) {
+    if (fresh && (back == kBackFire || back == kBackStars || back == kBackRain || back == kBackWeather ||
+                  back == kBackSnake || back == kBackBounce || back == kBackEqualizer)) {
         FrameInput in = c.in;
         const Ctx warm{c.look, in, c.cfg, c.count};
         for (int k = 100; k > 0; k--) {

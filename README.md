@@ -313,22 +313,39 @@ LED pitch: `make docs`.
     AlexGyver), fire, plasma, ripples, stars, rain, lava lamp, sky (colour and
     sun position from the real sun at your location), Game of Life on the
     hexagonal grid, hourglass (sand fills the clock over the hour), weather
-    (sky, clouds, rain, snow or a storm from the forecast);
+    (sky, clouds, rain, snow or a storm from the forecast), and seven made to
+    be watched on their own: a beating heart sending out rings, fireflies, a
+    turning swirl, a snake that hunts for food on the ball grid, bouncing
+    balls with trails, an equalizer, and a mood light (the whole clock in one
+    slowly changing colour);
   - 31 palettes from AlexGyver's firmware, background brightness, speed,
     scale;
   - fonts: plain 3×5, slanted 3×5, wide 4×5; styles: solid colour, palette,
     rainbow, inverse (digits cut out of the background), glow (a halo around
-    the digits); the colon fades in and out;
+    the digits), none (the background alone, as an animation; the night
+    mode still shows the time); the colon fades in and out;
   - minute change: none, fade, roll, fall (balls drop out and new ones fall
     in), dissolve, random.
-- **Scenes**: the clock comes with six (warm plain digits, fire, aurora, the
-  real sky, a rainbow with the digits cut out, a sunset lava lamp) and has
-  room for two more; save, replace or delete them on the page, step through
-  them with the button, or let the clock change them every N minutes. A
-  settings reset brings the six back.
+- **Digits stand out**: the balls touch and light bleeds between them, so a
+  background ball close to a digit in colour and nearly as bright merges
+  with it. The background gives way where that happens: such a ball is
+  dimmed until it looks clearly darker than the digit (about a third as
+  bright to the eye, a tenth of the light), a ball of another colour a
+  little less. Balls next to a digit get the full effect, the rest half;
+  the colours away from the digits stay as they were. One setting for all
+  scenes, on by default; cut-out digits and the plain dark background are
+  left alone.
+- **Scenes**: the clock comes with ten: six with the time (warm plain
+  digits, fire, aurora, the real sky, a rainbow with the digits cut out, a
+  sunset lava lamp) and four animations without it (heart, fireflies,
+  swirl, snake), and has room for two more; save, replace or delete them on
+  the page, step through them with the button, or let the clock change them
+  every N minutes (switching by itself leaves out the animations, so the
+  time is never gone for long). A settings reset brings the ten back.
 - **Smooth changes**: a new scene, background or style, the night mode, the
   hourly animation and the scrolling address blend in over 0.6 s; brightness
-  glides. Fire, stars and rain appear already going.
+  glides. Fire, stars, rain, the snake, the bouncing balls and the equalizer
+  appear already going.
 - **Extras**: a seconds dot running around the edge once a minute, an hourly
   animation (rainbow wave or fireworks), the outside temperature every N
   minutes (colour from blue to red).
@@ -338,7 +355,9 @@ LED pitch: `make docs`.
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
   saved); double press — next background. Dots along the bottom row show for
-  a moment which scene (or background) of how many is on. Held for 2 s, the clock goes dark
+  a moment which scene (or background) of how many is on; the 20 backgrounds
+  do not fit the row's 17 balls, so they show as a bar up to the current
+  one. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label
   in the middle saying what letting go does:
   - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
@@ -400,9 +419,13 @@ The renderer (`engine.h` and the files next to it) has no Arduino
 dependencies. `make sim` builds it with the desktop compiler, runs a set of
 scenarios (every background, style, font and transition, the seconds dot, the
 temperature, the hourly animations, the night mode and its fade, the
-power-on intro, a scene change with its dots, the six factory scenes, the
+power-on intro, a scene change with its dots, the factory scenes, the
 scrolling address, the button hold ring, the update progress) and writes contact sheets to `build/sim/*.png`: several
-frames of one scenario under each other.
+frames of one scenario under each other. `contrast.png` shows hard looks as
+the eye sees them in a room (gamma 1/2.2 and some light bleeding into the
+touching balls, where the other sheets lift dim colours for a monitor):
+on the left with the background not giving way, on the right with the
+default.
 
 ## Recipient card
 

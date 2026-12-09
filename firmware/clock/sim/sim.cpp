@@ -2,9 +2,11 @@
 // and writes a contact sheet of a few frames as a PPM image.
 //
 //   make sim   ->  build/sim/<scenario>.png
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -47,12 +49,29 @@ struct Image {
 };
 
 // Shows the frame the way the balls glow: brightness applied, then a gamma
-// lift so dim colours stay visible on a monitor.
-static void drawFrame(Image& img, int row, const Rgb* fb, uint8_t bright) {
+// lift so dim colours stay visible on a monitor. `eye` instead shows the
+// light as the eye takes it in a room (gamma 1 / 2.2) with some of it
+// bleeding into the touching balls: that is where digits get lost.
+static void drawFrame(Image& img, int row, const Rgb* fb, uint8_t bright, bool eye = false) {
     for (int i = 0; i < LED_COUNT; i++) {
         Rgb c = scale(fb[i], bright);
-        auto lift = [](uint8_t v) { return uint8_t(v ? 30 + v * 225 / 255 : 0); };
-        c = Rgb{lift(c.r), lift(c.g), lift(c.b)};
+        if (eye) {
+            float sum[3] = {0, 0, 0};
+            int n = 0;
+            for (int d = 0; d < 6; d++)
+                if (gNb[i][d] != kNone) {
+                    const Rgb o = scale(fb[gNb[i][d]], bright);
+                    sum[0] += o.r, sum[1] += o.g, sum[2] += o.b, n++;
+                }
+            auto see = [&](uint8_t v, float s) {
+                const float lin = (0.85f * v + 0.15f * (n ? s / n : 0)) / 255.0f;
+                return uint8_t(255.0f * powf(lin, 1 / 2.2f) + 0.5f);
+            };
+            c = Rgb{see(c.r, sum[0]), see(c.g, sum[1]), see(c.b, sum[2])};
+        } else {
+            auto lift = [](uint8_t v) { return uint8_t(v ? 30 + v * 225 / 255 : 0); };
+            c = Rgb{lift(c.r), lift(c.g), lift(c.b)};
+        }
         const int x = kMargin + gPx[i] / kScale;
         const int y = row * kFrameH + kMargin + gPy[i] / kScale;
         img.dot(x, y, 15, Rgb{40, 40, 40});
@@ -138,6 +157,13 @@ int main(int argc, char** argv) {
         {"back_hourglass", look(kBackHourglass, 15), 12, 34, 0, {0, 500}, nullptr},
         {"back_weather_snow", look(kBackWeather, 0), 12, 34, 0, slow,
          [](Settings&, FrameInput& in) { in.weather.code = 73; }},
+        {"back_heart", look(kBackHeart, 21, kStyleHidden), 12, 34, 0, {0, 80, 300, 900}, nullptr},
+        {"back_fireflies", look(kBackFireflies, 6, kStyleHidden), 12, 34, 0, {0, 1500, 3000, 6000}, nullptr},
+        {"back_swirl", look(kBackSwirl, 9, kStyleHidden), 12, 34, 0, slow, nullptr},
+        {"back_snake", look(kBackSnake, 10, kStyleHidden), 12, 34, 0, {0, 3000, 9000, 20000}, nullptr},
+        {"back_bounce", look(kBackBounce, 9, kStyleHidden), 12, 34, 0, {0, 300, 600, 3000}, nullptr},
+        {"back_equalizer", look(kBackEqualizer, 0, kStyleHidden), 12, 34, 0, {0, 250, 500, 1500}, nullptr},
+        {"back_mood", look(kBackMood, 30, kStyleHidden), 12, 34, 0, {0, 20000}, nullptr},
         {"back_weather_storm", look(kBackWeather, 0), 12, 34, 0, slow,
          [](Settings&, FrameInput& in) { in.weather.code = 95; }},
         {"style_palette", look(kBackNone, 10, kStylePalette), 12, 34, 0, {0}, nullptr},
@@ -231,6 +257,62 @@ int main(int argc, char** argv) {
         }
         int status = 0;
         waitpid(pid, &status, 0);
+    }
+    // the digits against hard backgrounds as the eye sees them: each look
+    // with the background not giving way (left) and with the default
+    // (right), from the same moment
+    {
+        auto ink = [](Look l, uint32_t c) {
+            l.r = c >> 16, l.g = c >> 8, l.b = c;
+            return l;
+        };
+        const std::vector<Look> hard = {
+            ink(look(kBackFire, 1), 0xffbe78),       ink(look(kBackLava, 15), 0xff7000),
+            look(kBackGradient, 10, kStylePalette), ink(look(kBackPlasma, 9), 0xff3090),
+            ink(look(kBackNoise, 30, kStyleGlow), 0x30ff40), ink(look(kBackSky, 0), 0x00e0ff),
+        };
+        const int w = kFrameW, h = kFrameH;
+        const size_t bytes = size_t(2 * w) * h * hard.size() * 3;
+        auto* shared = static_cast<uint8_t*>(mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANON, -1, 0));
+        for (size_t k = 0; k < hard.size(); k++)
+            for (int side = 0; side < 2; side++) {
+                const pid_t pid = fork();
+                if (pid) {
+                    int status = 0;
+                    waitpid(pid, &status, 0);
+                    continue;
+                }
+                Settings cfg;
+                defaultSettings(cfg);
+                cfg.look = hard[k];
+                cfg.look.backBright = 200;
+                cfg.autoBright = 0;
+                cfg.bright = 255;
+                cfg.nightSrc = kNightOff;
+                cfg.chime = kChimeOff;
+                if (!side) cfg.contrast = 0;
+                FrameInput in{};
+                in.timeValid = true;
+                in.hour = 14;
+                in.minute = 25;
+                in.milli = 300;
+                in.utc = 1782000000 - 1782000000 % 86400 + 11 * 3600 + 25 * 60;
+                static Rgb fb[LED_COUNT];
+                uint8_t bright = 0;
+                for (int t = 0; t <= 2000; t += 20) {
+                    in.ms = 2000000 + t;
+                    bright = engineRender(cfg, in, fb);
+                }
+                Image one(w, h);
+                drawFrame(one, 0, fb, bright, true);
+                for (int y = 0; y < h; y++)
+                    memcpy(&shared[((k * h + y) * 2 * w + side * w) * 3], &one.px[y * w * 3], w * 3);
+                _exit(0);
+            }
+        Image img(2 * w, h * int(hard.size()));
+        memcpy(img.px.data(), shared, bytes);
+        munmap(shared, bytes);
+        img.save(out + "/contrast.ppm");
     }
     // the button hold overlay at a few points of the ring
     {
