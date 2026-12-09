@@ -71,14 +71,16 @@ uint8_t flashButton = 0;  // frames of button feedback
 uint16_t holdRing = 0;    // ring progress while the button is held, 0..65535
 uint32_t confirmUntil = 0;  // waiting for the confirming hold until then, 0 = not
 uint16_t fillRed = 0;       // confirming hold progress, 0..65535
-Weather weather{false, 0, 0};
-uint32_t weatherAt = 0;   // last successful fetch
+Weather weather{false, 0, 0};       // written by the weather task, under weatherMux
+volatile uint32_t weatherAt = 0;    // last successful fetch
 uint32_t weatherTryAt = 0;
-bool weatherDue = true;
+volatile bool weatherDue = true;
 uint8_t playlistScene = 0;
 uint32_t wifiRetries = 0;  // since boot, shown on /api/state
 uint32_t playlistAt = 0;
 bool portalSeen = false;  // Wi-Fi was set up since boot: show the new address
+
+static Weather currentWeather(uint32_t& at);
 
 // --- settings -------------------------------------------------------------------
 
@@ -136,8 +138,9 @@ static void renderFrame() {
     in.timeValid = timeValid();
     in.setupPortal = wm.getConfigPortalActive();
     in.light = uint16_t(lightLevel);
-    in.weather = weather;
-    if (weather.valid && in.ms - weatherAt > kWeatherStaleMs) in.weather.valid = false;
+    uint32_t at;
+    in.weather = currentWeather(at);
+    if (in.weather.valid && in.ms - at > kWeatherStaleMs) in.weather.valid = false;
     if (in.timeValid) {
         struct timeval tv;
         gettimeofday(&tv, nullptr);
@@ -171,37 +174,88 @@ static bool jsonNumber(const String& s, const char* key, int from, float& out) {
 }
 
 // open-meteo.com over plain HTTP: no TLS, which would need too much RAM.
-static void fetchWeather() {
+static bool fetchWeather(float lat, float lon, Weather& out) {
     char url[160];
     snprintf(url, sizeof(url),
              "http://api.open-meteo.com/v1/forecast?latitude=%.3f&longitude=%.3f&current=temperature_2m,weather_code",
-             cfg.lat, cfg.lon);
+             lat, lon);
     WiFiClient client;
     HTTPClient http;
-    http.setTimeout(2500);
-    if (!http.begin(client, url)) return;
+    http.setTimeout(5000);
+    if (!http.begin(client, url)) return false;
+    bool ok = false;
     if (http.GET() == HTTP_CODE_OK) {
         const String body = http.getString();
         const int cur = body.indexOf("\"current\":{");
         float t, code;
         if (cur >= 0 && jsonNumber(body, "\"temperature_2m\":", cur, t) && jsonNumber(body, "\"weather_code\":", cur, code)) {
-            weather = Weather{true, t, uint8_t(code)};
-            weatherAt = millis();
-            weatherDue = false;
+            out = Weather{true, t, uint8_t(code)};
+            ok = true;
             Serial.printf("weather: %.1f C, code %d\n", t, int(code));
         }
     }
     http.end();
+    return ok;
+}
+
+// The request runs in its own task: DNS and a slow server can take seconds,
+// and the animations must not stall meanwhile. The loop hands it the place
+// and gets the result back under weatherMux.
+static TaskHandle_t weatherTask = nullptr;
+static portMUX_TYPE weatherMux = portMUX_INITIALIZER_UNLOCKED;
+static volatile bool weatherBusy = false;
+static uint32_t weatherGen = 0;  // bumped when the place changes
+static struct {
+    float lat, lon;
+    uint32_t gen;
+} weatherJob;
+
+static void weatherWorker(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        Weather w{};
+        const bool ok = fetchWeather(weatherJob.lat, weatherJob.lon, w);
+        portENTER_CRITICAL(&weatherMux);
+        if (ok) {
+            weather = w;
+            weatherAt = millis();
+            if (weatherJob.gen == weatherGen) weatherDue = false;  // else the place changed: fetch again
+        }
+        weatherBusy = false;
+        portEXIT_CRITICAL(&weatherMux);
+    }
+}
+
+static void weatherSoon() {
+    portENTER_CRITICAL(&weatherMux);
+    weatherGen++;
+    weatherDue = true;
+    portEXIT_CRITICAL(&weatherMux);
+    weatherTryAt = millis() - kWeatherRetryMs;
 }
 
 static void pollWeather() {
     const uint32_t now = millis();
-    if (!cfg.weatherOn || !online || WiFi.status() != WL_CONNECTED) return;
+    if (!cfg.weatherOn || !online || WiFi.status() != WL_CONNECTED || weatherBusy) return;
+    if (!weatherTask && xTaskCreatePinnedToCore(weatherWorker, "weather", 8192, nullptr, 1, &weatherTask, 0) != pdPASS) {
+        weatherTask = nullptr;
+        return;
+    }
     if (!weatherDue && now - weatherAt >= kWeatherEveryMs) weatherDue = true;
     if (weatherDue && now - weatherTryAt >= kWeatherRetryMs) {
         weatherTryAt = now;
-        fetchWeather();
+        weatherJob = {cfg.lat, cfg.lon, weatherGen};
+        weatherBusy = true;
+        xTaskNotifyGive(weatherTask);
     }
+}
+
+static Weather currentWeather(uint32_t& at) {
+    portENTER_CRITICAL(&weatherMux);
+    const Weather w = weather;
+    at = weatherAt;
+    portEXIT_CRITICAL(&weatherMux);
+    return w;
 }
 
 // --- scenes ------------------------------------------------------------------------
@@ -342,13 +396,15 @@ static void sendState() {
         j += buf;
     }
     j += F("\",\"weather\":");
-    if (weather.valid) {
+    uint32_t at;
+    const Weather w = currentWeather(at);
+    if (w.valid) {
         j += F("{\"temp\":");
-        j += String(weather.temp, 1);
+        j += String(w.temp, 1);
         j += F(",\"code\":");
-        j += weather.code;
+        j += w.code;
         j += F(",\"age\":");
-        j += (millis() - weatherAt) / 60000;
+        j += (millis() - at) / 60000;
         j += '}';
     } else {
         j += F("null");
@@ -366,13 +422,9 @@ static void handleSet() {
     if (server.hasArg("lat") || server.hasArg("lon")) {
         if (server.hasArg("lat")) cfg.lat = constrain(server.arg("lat").toFloat(), -90.0f, 90.0f);
         if (server.hasArg("lon")) cfg.lon = constrain(server.arg("lon").toFloat(), -180.0f, 180.0f);
-        weatherDue = true;
-        weatherTryAt = millis() - kWeatherRetryMs;
+        weatherSoon();
     }
-    if (server.hasArg("weatherOn")) {
-        weatherDue = true;
-        weatherTryAt = millis() - kWeatherRetryMs;
-    }
+    if (server.hasArg("weatherOn")) weatherSoon();
     if (server.hasArg("tz")) {
         String tz = server.arg("tz");
         tz.trim();
@@ -606,8 +658,14 @@ void setup() {
     // With a saved network the clock never falls back to setup mode on its
     // own: after a power cut it may boot before the router, so it keeps
     // retrying (pollWifi). Setup mode needs no saved network or a long press.
-    if (wm.getWiFiIsSaved()) wm.setEnableConfigPortal(false);
-    if (wm.autoConnect(kApName)) startOnline();
+    // The connection is not waited for here (WiFiManager would block for up
+    // to a minute with a dark strip): loop() goes online once it is up.
+    if (wm.getWiFiIsSaved()) {
+        WiFi.setAutoReconnect(true);
+        WiFi.begin();
+    } else {
+        wm.autoConnect(kApName);  // no saved network: opens the setup portal at once
+    }
 }
 
 void loop() {
