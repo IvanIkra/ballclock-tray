@@ -26,6 +26,15 @@ enum Back : uint8_t {
     kBackBounce,     // balls bouncing off the edges, with trails
     kBackEqualizer,  // bars jumping as to music
     kBackMood,       // the whole clock in one slowly changing colour
+    kBackCode,       // columns of falling code with bright heads
+    kBackMeteors,    // shooting stars crossing the clock
+    kBackKaleido,    // a kaleidoscope: waves folded into six mirrored slices
+    kBackRadar,      // a sweeping beam that lights up blips
+    kBackPendulum,   // a row of pendulums drifting in and out of step
+    kBackBubbles,    // bubbles rising and wobbling
+    kBackAurora,     // northern lights: curtains of colour waving at the top
+    kBackWarp,       // stars rushing out from the middle
+    kBackDna,        // two strands twisting round each other
     kBackCount
 };
 
@@ -41,7 +50,8 @@ enum NightSource : uint8_t { kNightOff, kNightSchedule, kNightLight, kNightCount
 static const char* const kBackNames[kBackCount] = {
     "None", "Gradient", "Noise", "Fire", "Plasma", "Ripples", "Stars",
     "Rain", "Lava lamp", "Sky", "Life", "Hourglass", "Weather", "Heart",
-    "Fireflies", "Swirl", "Snake", "Bounce", "Equalizer", "Mood light",
+    "Fireflies", "Swirl", "Snake", "Bounce", "Equalizer", "Mood light", "Code rain",
+    "Meteors", "Kaleidoscope", "Radar", "Pendulums", "Bubbles", "Aurora", "Warp", "DNA",
 };
 static const char* const kStyleNames[kStyleCount] = {"Solid", "Palette", "Rainbow", "Inverse", "Glow", "None"};
 static const char* const kTransNames[kTransCount] = {"None", "Fade", "Roll", "Fall", "Dissolve", "Random"};

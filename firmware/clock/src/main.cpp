@@ -47,7 +47,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.3";  // shown on the settings page
+static constexpr char kVersion[] = "1.4";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -619,7 +619,11 @@ static void startOnline() {
     configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
     MDNS.begin(kHostname);
     MDNS.addService("http", "tcp", 80);
-    server.on("/", [] { server.send_P(200, "text/html", kPage); });
+    server.on("/", [] {
+        // never kept by the browser: after an update the page must match the firmware
+        server.sendHeader("Cache-Control", "no-store");
+        server.send_P(200, "text/html", kPage);
+    });
     server.on("/api/meta", sendMeta);
     server.on("/api/state", sendState);
     server.on("/api/set", HTTP_POST, handleSet);

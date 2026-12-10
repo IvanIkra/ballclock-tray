@@ -51,7 +51,7 @@ class PageTest(unittest.TestCase):
 
     def test_every_background_has_a_preview(self):
         # the scene tiles draw each background in backAt(); a missing case is black
-        body = re.search(r"function backAt\(L,i\)\{(.*?)\n\}", SCRIPT, re.S).group(1)
+        body = re.search(r"function backAt\(L,i,T\)\{(.*?)\n\}", SCRIPT, re.S).group(1)
         cases = {int(n) for n in re.findall(r"case (\d+):", body)}
         self.assertEqual(cases, set(range(1, len(mock.meta()["backs"]))))
 

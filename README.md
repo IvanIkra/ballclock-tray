@@ -313,17 +313,23 @@ LED pitch: `make docs`.
     AlexGyver), fire, plasma, ripples, stars, rain, lava lamp, sky (colour and
     sun position from the real sun at your location), Game of Life on the
     hexagonal grid, hourglass (sand fills the clock over the hour), weather
-    (sky, clouds, rain, snow or a storm from the forecast), and seven made to
-    be watched on their own: a beating heart sending out rings, fireflies, a
-    turning swirl, a snake that hunts for food on the ball grid, bouncing
-    balls with trails, an equalizer, and a mood light (the whole clock in one
-    slowly changing colour);
+    (sky, clouds, rain, snow or a storm from the forecast), and sixteen made
+    to be watched on their own: a beating heart sending out rings, fireflies,
+    a turning swirl, a snake that hunts for food on the ball grid, bouncing
+    balls with trails, an equalizer, a mood light (the whole clock in one
+    slowly changing colour), code rain, meteors, a kaleidoscope, a radar
+    sweep, a pendulum wave, rising bubbles, an aurora, a warp jump and a
+    turning DNA helix;
   - 31 palettes from AlexGyver's firmware, background brightness, speed,
     scale;
   - fonts: plain 3×5, slanted 3×5, wide 4×5; styles: solid colour, palette,
     rainbow, inverse (digits cut out of the background), glow (a halo around
-    the digits), none (the background alone, as an animation; the night
-    mode still shows the time); the colon fades in and out;
+    the digits); the colon fades in and out;
+  - **time or animation**: a switch at the top of the look; Animation hides
+    the digits (the night mode still shows the time) and opens a gallery of
+    moving previews, the animations first and then the backgrounds on their
+    own. Going back to the time restores the digits and the background from
+    before. Scene tiles with an animation carry its name with a ▶;
   - minute change: none, fade, roll, fall (balls drop out and new ones fall
     in), dissolve, random.
 - **Digits stand out**: the balls touch and light bleeds between them, so a
@@ -344,7 +350,9 @@ LED pitch: `make docs`.
   time is never gone for long). A settings reset brings the ten back.
 - **Smooth changes**: a new scene, background or style, the night mode, the
   hourly animation and the scrolling address blend in over 0.6 s; brightness
-  glides. Fire, stars, rain, the snake, the bouncing balls and the equalizer
+  glides. The previews on the settings page move as the clock does: the
+  newer animations keep no state, so the page runs the clock's own formulas,
+  and the older ones that do (fire, the snake, Life) are imitated. Fire, stars, rain, the snake, the bouncing balls and the equalizer
   appear already going.
 - **Extras**: a seconds dot running around the edge once a minute, an hourly
   animation (rainbow wave or fireworks), the outside temperature every N
@@ -355,7 +363,7 @@ LED pitch: `make docs`.
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
   saved); double press — next background. Dots along the bottom row show for
-  a moment which scene (or background) of how many is on; the 20 backgrounds
+  a moment which scene (or background) of how many is on; the 29 backgrounds
   do not fit the row's 17 balls, so they show as a bar up to the current
   one. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label

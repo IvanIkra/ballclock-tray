@@ -684,6 +684,192 @@ static void mood(Rgb* fb, const Ctx& c) {
     }
 }
 
+// --- animations made to be watched on their own ------------------------------------------
+// They keep no state: each frame follows from the time alone, so the settings
+// page draws the same moving picture (backAt in page.h). Phases are worked out
+// in double and wrapped before they meet the per-ball float maths: a float
+// holds milliseconds exactly only for the first few hours after power-on.
+
+static constexpr float kTau = 6.2831853f;
+
+static float clamp01(float x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+static float wrap(double x, double period) { return float(fmod(x, period)); }
+static float fracd(double x) { return float(x - floor(x)); }
+
+// A palette colour scaled by `v` (0..1) and the background level.
+static Rgb palv(const Ctx& c, float idx, float v) {
+    return palette(c.look.pal, uint16_t(int32_t(idx)), scale8(uint8_t(clamp01(v) * 255), c.look.backBright));
+}
+static Rgb white(float v, uint8_t bright) { return scale(rgb(255, 255, 255), scale8(uint8_t(clamp01(v) * 255), bright)); }
+
+// Falling code: a bright head in each of the 20 columns, its trail fading behind.
+static void codeRain(Rgb* fb, const Ctx& c) {
+    const int len = 3 + c.look.scale / 20;  // 3..8 balls
+    float head[20];
+    for (int k = 0; k < 20; k++) {
+        const double v = (2.0 + c.look.speed * 0.1) * (0.6 + hash8(k, 1) / 320.0);  // rows a second
+        head[k] = wrap(c.in.ms / 1000.0 * v + hash8(k, 3), 7.0 + len + hash8(k, 2) % 6) - 1;
+    }
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float d = head[gGx[i] / 2] - gRow[i];
+        if (d < -0.5f || d >= len) fb[i] = Rgb{0, 0, 0};
+        else if (d < 0.5f) fb[i] = blend(palv(c, 30000, 1), white(1, c.look.backBright), 150);
+        else fb[i] = palv(c, 18000 + d * 3000, (1 - d / len) * (1 - d / len));
+    }
+}
+
+// Shooting stars across the clock, top right to bottom left, each in its own colour.
+static void meteors(Rgb* fb, const Ctx& c) {
+    const int n = 2 + c.look.scale / 25;  // 2..6
+    const double period = 3200.0 - c.look.speed * 22;
+    const float dx = -0.8f, dy = 0.6f, trail = 900.0f + c.look.scale * 10;
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int m = 0; m < n; m++) {
+        const double at = (double(c.in.ms) + m * period / n + hash8(m, 9) * 7) / period;
+        const uint32_t e = uint32_t(at);
+        const float f = fracd(at);
+        const float hx = 1200.0f + hash8(m * 31 + e, 1) * 16.0f + dx * f * 5200, hy = -300.0f + dy * f * 5200;
+        const float idx = hash8(m * 17 + e, 2) * 256.0f;
+        for (int i = 0; i < LED_COUNT; i++) {
+            const float px = gPx[i] - hx, py = gPy[i] - hy;
+            const float along = -(px * dx + py * dy), across = fabsf(px * dy - py * dx);
+            if (along < -150 || along > trail || across > 170) continue;
+            const float v = sqrtf((1 - fmaxf(along, 0) / trail) * (1 - across / 170));
+            fb[i] = add(fb[i], along < 120 ? blend(palv(c, idx, v), white(v, c.look.backBright), 120) : palv(c, idx, v * v));
+        }
+    }
+}
+
+// Waves folded into six mirrored slices around the middle.
+static void kaleidoscope(Rgb* fb, const Ctx& c) {
+    const double t = c.count * 0.004;
+    const float turn = wrap(t * 0.15, kTau), p1 = wrap(t, kTau), p2 = wrap(t * 0.7, kTau), p3 = wrap(t * 1.3, kTau);
+    const float shift = wrap(t * 3000, 65536);
+    const float k = 0.0006f + c.look.scale * 0.000012f;
+    const float slice = kTau / 6;
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float dx = gPx[i] - kFieldW / 2.0f, dy = (gPy[i] - kFieldH / 2.0f) * 2.0f;
+        const float r = sqrtf(dx * dx + dy * dy);
+        float a = fmodf(atan2f(dy, dx) + 2 * kTau + turn, slice);
+        if (a > slice / 2) a = slice - a;
+        const float u = r * cosf(a) * k, w = r * sinf(a) * k;
+        const float v = sinf(u * 3 + p1) + sinf(w * 5 - p2) + sinf((u + w) * 2 + p3);
+        const float lit = 0.5f + v / 6;
+        fb[i] = palv(c, v * 9000 + shift + r * 3, 0.15f + 0.85f * lit * lit);
+    }
+}
+
+// A beam sweeping round the middle; blips light up as it passes and fade.
+static void radar(Rgb* fb, const Ctx& c) {
+    const double turn = c.in.ms * (0.15 + c.look.speed * 0.006) / 1000.0;  // turns so far
+    const float beam = fracd(turn) * kTau;
+    const float decay = 2.5f - c.look.scale * 0.02f;  // how fast the trail fades, per radian
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float dx = gPx[i] - kFieldW / 2.0f, dy = gPy[i] - kFieldH / 2.0f;
+        const float behind = fmodf(beam - atan2f(dy, dx) + 2 * kTau, kTau);
+        Rgb col = palv(c, 20000, 0.08f + 0.92f * expf(-behind * decay));
+        // blips: four balls a turn, glowing once the beam has passed them
+        const uint32_t pass = uint32_t(turn) - (behind > beam ? 1 : 0);
+        for (int b = 0; b < 4; b++)
+            if (i == hash8(b * 13 + pass, 5) % LED_COUNT) col = add(col, palv(c, 52000, expf(-behind * 0.6f)));
+        fb[i] = col;
+    }
+}
+
+// Pendulums in the 20 columns, each a little faster than the one before:
+// they fall out of step into waves and snakes and meet again.
+static void pendulums(Rgb* fb, const Ctx& c) {
+    const double cycle = 60.0 - c.look.speed * 0.45;  // seconds until they line up again
+    const float width = 0.55f + c.look.scale * 0.012f;
+    float y[20];
+    for (int k = 0; k < 20; k++) y[k] = 3.0f + 3.2f * sinf(wrap(c.in.ms / 1000.0 * (10 + k) / cycle, 1) * kTau);
+    for (int i = 0; i < LED_COUNT; i++) {
+        const int k = gGx[i] / 2;
+        const float v = 1 - fabsf(gRow[i] - y[k]) / width;
+        fb[i] = v > 0 ? palv(c, k * 3200, v) : Rgb{0, 0, 0};
+    }
+}
+
+// Bubbles rising from the bottom, wobbling, brighter at the rim.
+static void bubbles(Rgb* fb, const Ctx& c) {
+    const int n = 4 + c.look.scale / 12;  // 4..12
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int b = 0; b < n; b++) {
+        const double period = (3500.0 + hash8(b, 1) * 14) * 60 / (20 + c.look.speed);
+        const double at = (double(c.in.ms) + hash8(b, 2) * period / 255) / period;
+        const uint32_t e = uint32_t(at);
+        const float f = fracd(at);
+        const float r = 170.0f + hash8(b * 7 + e, 3) * 0.7f;
+        const float x = 300.0f + hash8(b * 7 + e, 4) * (kFieldW - 600) / 255.0f + sinf(f * 9 + b) * 180;
+        const float y = kFieldH + r - f * (kFieldH + 2 * r);
+        const float idx = hash8(b * 7 + e, 6) * 256.0f;
+        for (int i = 0; i < LED_COUNT; i++) {
+            const float d = sqrtf((gPx[i] - x) * (gPx[i] - x) + (gPy[i] - y) * (gPy[i] - y));
+            if (d >= r + 60) continue;
+            const float q = clamp01(d / r);
+            fb[i] = add(fb[i], palv(c, idx, (0.2f + 0.8f * q * q * q) * (d > r ? (r + 60 - d) / 60 : 1)));
+        }
+    }
+}
+
+// Northern lights: curtains waving along the top, fading downwards.
+static void aurora(Rgb* fb, const Ctx& c) {
+    const double t = c.count * 0.003;
+    const float q1 = wrap(t * 0.6, kTau), q2 = wrap(t * 0.3, kTau), q3 = wrap(t * 1.1, kTau), q4 = wrap(t * 0.4, kTau);
+    const float shift = wrap(t * 600, 65536);
+    const float k = 0.0009f + c.look.scale * 0.00002f;
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float x = gPx[i] * k;
+        const float w = 0.5f + 0.5f * sinf(x * 2.3f + q1 + 1.3f * sinf(x * 0.9f - q2));
+        const float fold = 0.5f + 0.5f * sinf(x * 5.1f - q3);
+        const float top = 1.6f + 1.2f * sinf(x * 1.7f + q4);  // where the curtain's hem is
+        const float down = clamp01(1 - (gRow[i] - top) / 3.5f) * clamp01(gRow[i] + 1.5f - top * 0.2f);
+        fb[i] = palv(c, gRow[i] * 4500 + w * 14000 + shift, down * (0.25f + 0.75f * w) * (0.6f + 0.4f * fold));
+    }
+}
+
+// Stars rushing out of the middle, stretching into streaks as they come close.
+static void warp(Rgb* fb, const Ctx& c) {
+    const int n = 14 + c.look.scale / 4;  // 14..39
+    const double period = 2400.0 - c.look.speed * 16;
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    for (int s = 0; s < n; s++) {
+        const double at = (double(c.in.ms) + hash8(s, 1) * period / 255) / period;
+        const uint32_t e = uint32_t(at);
+        const float f = fracd(at);
+        const float a = hash8(s * 11 + e, 2) * kTau / 256;
+        const float ca = cosf(a), sa = sinf(a);
+        const float head = 150 + f * f * 3000, len = 80 + f * f * 900;
+        const float idx = hash8(s * 11 + e, 3) * 256.0f;
+        for (int i = 0; i < LED_COUNT; i++) {
+            const float dx = gPx[i] - kFieldW / 2.0f, dy = (gPy[i] - kFieldH / 2.0f) * 2.2f;
+            const float along = dx * ca + dy * sa, across = fabsf(dy * ca - dx * sa);
+            if (across > 190 || along > head + 100 || along < head - len) continue;
+            const float v = (0.3f + 0.7f * f) * (1 - across / 190) * (along > head ? (head + 100 - along) / 100 : 1);
+            fb[i] = add(fb[i], blend(palv(c, idx, v), white(v, c.look.backBright), 110));
+        }
+    }
+}
+
+// Two strands twisting round each other, the one in front brighter, with rungs.
+static void dna(Rgb* fb, const Ctx& c) {
+    const float t = wrap(c.count * 0.006, kTau);
+    const float k = 0.0011f + c.look.scale * 0.00002f;
+    for (int i = 0; i < LED_COUNT; i++) {
+        const float ph = gPx[i] * k - t;
+        const float y1 = 3 + 2.6f * sinf(ph), y2 = 3 - 2.6f * sinf(ph);
+        const float front = cosf(ph);  // > 0: strand 1 is in front
+        const float d1 = fabsf(gRow[i] - y1), d2 = fabsf(gRow[i] - y2);
+        Rgb col{0, 0, 0};
+        if (d1 < 0.7f) col = add(col, palv(c, 9000, (1 - d1 / 0.7f) * (0.6f + 0.4f * front)));
+        if (d2 < 0.7f) col = add(col, palv(c, 42000, (1 - d2 / 0.7f) * (0.6f - 0.4f * front)));
+        // rungs on every fourth column, dim, between the strands
+        const float lo = fminf(y1, y2), hi = fmaxf(y1, y2);
+        if (gGx[i] / 2 % 4 == 0 && gRow[i] > lo + 0.6f && gRow[i] < hi - 0.6f) col = add(col, palv(c, 26000, 0.18f));
+        fb[i] = col;
+    }
+}
+
 // --- dispatch ---------------------------------------------------------------------------------------
 
 static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
@@ -708,6 +894,15 @@ static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackBounce: bounce(fb, c); break;
         case kBackEqualizer: equalizer(fb, c); break;
         case kBackMood: mood(fb, c); break;
+        case kBackCode: codeRain(fb, c); break;
+        case kBackMeteors: meteors(fb, c); break;
+        case kBackKaleido: kaleidoscope(fb, c); break;
+        case kBackRadar: radar(fb, c); break;
+        case kBackPendulum: pendulums(fb, c); break;
+        case kBackBubbles: bubbles(fb, c); break;
+        case kBackAurora: aurora(fb, c); break;
+        case kBackWarp: warp(fb, c); break;
+        case kBackDna: dna(fb, c); break;
         default: memset(fb, 0, sizeof(Rgb) * LED_COUNT); break;
     }
 }

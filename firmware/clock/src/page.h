@@ -72,6 +72,14 @@ display:flex;align-items:center;justify-content:center;font-weight:700;font-size
 .scene:not(.empty){background:#0b0a09}.scene .clockview{width:100%}
 .scene .x{position:absolute;right:.3rem;top:.25rem;display:none;background:#000b;color:#fff;font-size:.68rem;font-weight:600;padding:.05rem .35rem;border-radius:6px}
 .editing .scene:not(.empty) .x{display:flex}
+.scene .badge{position:absolute;right:.3rem;bottom:.2rem;background:#000b;color:#fff;font-size:.66rem;font-weight:600;padding:.05rem .4rem;border-radius:6px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.editing .scene .badge{display:none}
+.clockview canvas{display:block;width:100%;height:auto}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.2rem,1fr));gap:.45rem}
+.gtile{min-height:0;padding:.3rem .3rem .2rem;border-radius:10px;background:#0b0a09;border:2px solid var(--line);display:flex;flex-direction:column;gap:.2rem;text-align:left}
+.gtile canvas{display:block;width:100%;height:auto}
+.gtile small{font-size:.76rem;color:#f3ede4d9;padding-left:.1rem}
+.gtile.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
 .pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr));gap:.4rem;padding:.1rem}
 .pals:not(.all) .pal:nth-child(n+9):not(.on){display:none}
 .pal{min-height:0;padding:0;border-radius:9px;overflow:hidden;border:2px solid transparent;text-align:left}
@@ -159,9 +167,17 @@ main,header{max-width:92rem}
 </section>
 
 </div><div class="colB">
+<section id="secMode">
+<h2>The clock shows</h2>
+<div class="seg" id="mode"><button type="button" id="modeTime">The time</button><button type="button" id="modeAnim">An animation</button></div>
+<p class="hint" id="modeHint"></p>
+</section>
+
 <section id="secBack">
-<h2>Background</h2>
+<h2 id="backTitle">Background</h2>
 <div class="chips" id="backs"></div>
+<div id="anims" hidden><div class="gallery" id="animList"></div>
+<h3>Backgrounds on their own</h3><div class="gallery" id="alsoList"></div></div>
 <p class="hint" id="backHint"></p>
 <div id="palBox"><h3>Colours</h3><div class="pals" id="pals"></div>
 <div class="actions"><button class="small" id="morePals">More colours</button></div></div>
@@ -287,10 +303,13 @@ main,header{max-width:92rem}
 <li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
 <li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
 <li><b>Switch scenes by itself</b> steps through the saved scenes with the time, leaving out the animations; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes. The button on the clock reaches every scene.</li>
-<li>The pictures are close to the clock but still: on the clock most backgrounds move.</li>
+<li>Scenes with an animation carry its name with a <b>&#9654;</b> in the corner.</li>
+<li>The pictures move about as the clock does; fire, the snake, Life and a few others are only imitated.</li>
 </ul>
 
-<h2 id="h-look">Background and digits</h2>
+<h2 id="h-look">Time or animation</h2>
+<p><b>The clock shows</b>: <b>The time</b> puts the digits over a background; <b>An animation</b> opens a gallery of animations without the time. Tap one to show it; Colours, Speed and Size below change it. The gallery also has the backgrounds, running on their own. At night the time comes back, unless Night is off.</p>
+<h3>Backgrounds and animations</h3>
 <dl>
 <dt>Off</dt><dd>Only the digits light up.</dd>
 <dt>Gradient</dt><dd>Colours flowing across the clock; Direction turns the flow.</dd>
@@ -312,11 +331,19 @@ main,header{max-width:92rem}
 <dt>Bounce</dt><dd>Balls of light bouncing off the edges, with trails; Size sets how many.</dd>
 <dt>Equalizer</dt><dd>Bars jumping as to music, with a peak ball that falls slowly.</dd>
 <dt>Mood light</dt><dd>The whole clock in one slowly changing colour: a soft lamp for the evening.</dd>
+<dt>Code rain</dt><dd>Columns of falling code, a bright head on each; Size sets how long the trails are.</dd>
+<dt>Meteors</dt><dd>Shooting stars crossing the clock; Size sets how many.</dd>
+<dt>Kaleidoscope</dt><dd>Waves folded into six mirrored slices, slowly turning.</dd>
+<dt>Radar</dt><dd>A beam sweeping round the middle and lighting up blips; Size sets how long its trail glows.</dd>
+<dt>Pendulums</dt><dd>A row of pendulums, each a little faster than the one before: they fall out of step into waves and snakes and line up again.</dd>
+<dt>Bubbles</dt><dd>Bubbles rising and wobbling, brighter at the rim.</dd>
+<dt>Aurora</dt><dd>Northern lights: curtains of colour waving along the top.</dd>
+<dt>Warp</dt><dd>Stars rushing out of the middle towards you.</dd>
+<dt>DNA</dt><dd>Two strands twisting round each other.</dd>
 </dl>
-<p>With the digit style <b>No digits</b> any background becomes an animation without the time. Night mode still shows the time.</p>
 <p><b>Colours</b> are the palette the background takes its colours from. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
 <p><b>Digits stand out</b> dims the background where it comes close to the digits in colour and brightness: the balls touch, and a ball as bright as a digit and of its colour merges with it. Other colours keep more of their light. It is one setting for every scene; turn it down for brighter backgrounds, or up if the digits still get lost.</p>
-<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo); No digits (the background alone). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
+<p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
 
 <h2 id="h-bright">Brightness</h2>
 <ul>
@@ -366,17 +393,28 @@ const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k
 // What each background uses: p palette, b brightness, s speed, z size, a angle, place: location.
 const BACKS=[['Off','',''],['Gradient','pbsza'],['Noise','pbsz'],['Fire','pbsz'],['Plasma','pbsz'],['Ripples','pbsz'],
 ['Stars','pbsz'],['Rain','pbsz'],['Lava lamp','pbsz'],['Sky','b','place'],['Life','pbsz'],['Hourglass','pbsz'],['Weather','b','weather'],
-['Heart','pbsz'],['Fireflies','pbsz'],['Swirl','pbsz'],['Snake','pbsz'],['Bounce','pbsz'],['Equalizer','pbsz'],['Mood light','pbsz']];
+['Heart','pbsz'],['Fireflies','pbsz'],['Swirl','pbsz'],['Snake','pbsz'],['Bounce','pbsz'],['Equalizer','pbsz'],['Mood light','pbsz'],
+['Code rain','pbsz'],['Meteors','pbsz'],['Kaleidoscope','pbsz'],['Radar','pbsz'],['Pendulums','pbsz'],['Bubbles','pbsz'],['Aurora','pbsz'],['Warp','pbsz'],['DNA','pbsz']];
 const BACK_HINT=['Only the digits light up.','Colours flowing across the clock.','Slow clouds of colour.','Flames rising from the bottom.','Waves of colour.',
 'Drops spreading in rings.','Balls light up and fade.','Drops running down.','Slow blobs that merge.',
 'The colour of the sky outside, from the sun at your place.','Game of Life on the balls.','Sand fills the clock over the hour.',
 'Clouds, rain, snow or a storm, from the forecast for your place.',
 'A heart beating in the middle and sending out rings.','Soft lights drifting and blinking, like fireflies.','Spiral arms turning around the middle.',
 'A snake hunting for food; it grows with every bite.','Balls of light bouncing off the edges.','Bars jumping as to music.',
-'The whole clock in one slowly changing colour: a lamp more than a show.'];
+'The whole clock in one slowly changing colour: a lamp more than a show.',
+'Columns of falling code, a bright head on each; Size sets the trail.','Shooting stars crossing the clock; Size sets how many.',
+'Waves folded into six mirrored slices, as in a kaleidoscope.','A beam sweeping round the middle and lighting up blips.',
+'A row of pendulums falling out of step into waves and meeting again.','Bubbles rising and wobbling; Size sets how many.',
+'Northern lights: curtains of colour waving along the top.','Stars rushing out of the middle towards you.',
+'Two strands twisting round each other.'];
 const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Alcohol','Lava','Party','Rainbow','Rainbow stripes',
 'Clouds','Ocean','Forest','Sunset','Blue and red','Optimus','Warm','Cold','Hot','Pink','Comfy','Cyberpunk','Girl','Christmas',
 'Acid','Blue smoke','Gummy','Leo','Aurora'];
+// the gallery in Animation mode: made to be watched first, then backgrounds
+// that also work alone; each with the colours it looks best in (palette index)
+const ANIMS=[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],ALSO=[1,2,3,4,5,6,7,8,10,11,9,12];
+const BEST={1:10,2:30,3:1,4:9,5:10,6:12,7:7,8:15,10:10,11:15,13:21,14:6,15:9,16:10,17:9,18:0,19:30,20:14,21:9,22:10,23:14,24:10,25:13,26:30,27:19,28:9};
+const backName=b=>(BACKS[b]||BACKS[0])[0];
 const STYLES=['Solid colour','Palette','Rainbow','Cut out','Glow','No digits'];
 const FONTS=['Plain','Slanted','Wide'];
 const TRANS=['None','Fade','Roll','Fall','Dissolve','Random'];
@@ -501,7 +539,13 @@ setInterval(async()=>{
   }
 },1000);
 let lastPoll=Date.now();
-function apply(s){st=s;lastPoll=Date.now();render()}
+let firstVersion='';
+function apply(s){
+  // a page left open over a firmware update reloads, so it knows the new lists
+  if(s.version&&firstVersion&&s.version!=firstVersion&&!uploading)return location.reload();
+  firstVersion=firstVersion||s.version||'';
+  st=s;lastPoll=Date.now();render();
+}
 function toast(text){const t=$('toast');t.textContent=text;t.classList.add('on');clearTimeout(t.timer);t.timer=setTimeout(()=>t.classList.remove('on'),2200)}
 
 // --- building blocks -----------------------------------------------------------------
@@ -548,59 +592,104 @@ function choose(sel,v,label){
 }
 
 // --- previews: the clock drawn from its own layout, fonts and palettes --------------
-// A still frame of a look, close to what the clock shows: the same balls, the
-// same digits and the same palettes; moving backgrounds are caught at one moment.
+// Close to what the clock shows: the same balls, digits and palettes, and the
+// backgrounds moving. The animations from Code rain on are the clock's own
+// formulas (backgrounds.cpp); fire, the snake, Life and the others that keep
+// state on the clock are imitated.
 const PV={};
 function pvInit(){
   const b=meta.balls||[];PV.n=b.length/2;PV.gx=[];PV.row=[];PV.at={};
   for(let i=0;i<PV.n;i++){PV.gx.push(b[2*i]);PV.row.push(b[2*i+1]);PV.at[b[2*i]+','+b[2*i+1]]=i}
   PV.pal=(meta.palettes||[]).map(p=>[...Array(16)].map((_,k)=>rgb('#'+p.slice(k*6,k*6+6))));
   PV.sand=[...Array(PV.n).keys()].sort((a,c)=>((6-PV.row[a])*100+Math.abs(PV.gx[a]-19))-((6-PV.row[c])*100+Math.abs(PV.gx[c]-19)));
-  PV.cache=new Map();
+  PV.cov=new Map();
 }
-// The heart: half-widths of its rows from gx 19 (the top row has two lobes), and
-// a snake's body from the head with the food in front of it, for the stills.
+// The heart: half-widths of its rows from gx 19 (the top row has two lobes).
 const HEART=[4,5,4,3,2,1,0];
-const SNAKE=['30,1','24,3','22,3','20,3','18,3','16,3','14,3','13,4','12,5','11,6','9,6','7,6'];
-const W=4864,H=1332,s16=t=>Math.sin(t*Math.PI/32768)*32767;
+const W=4864,H=1332,TAU=Math.PI*2,K=[0,0,0],s16=t=>Math.sin(t*Math.PI/32768)*32767;
 const hsh=(a,b)=>{let x=Math.imul(a,0x9E3779B1)^Math.imul(b+0x7F4A7C15,0x85EBCA77);x^=x>>>15;x=Math.imul(x,0xC2B2AE3D);return x>>>24};
 function palAt(p,idx){idx=((Math.round(idx)%65536)+65536)%65536;const P=PV.pal[p]||PV.pal[0],i=idx>>12,f=(idx>>4&255)/256,a=P[i],c=P[(i+1)&15];return a.map((v,k)=>v+(c[k]-v)*f)}
-const mul=(c,k)=>c.map(v=>v*k),mix=(a,c,t)=>a.map((v,k)=>v+(c[k]-v)*t);
+const mul=(c,k)=>c.map(v=>v*k),mix=(a,c,t)=>a.map((v,k)=>v+(c[k]-v)*t),add=(a,c)=>a.map((v,k)=>Math.min(255,v+c[k]));
+const clamp=v=>v<0?0:v>1?1:v,frac=v=>v-Math.floor(v),pv=(p,idx,v)=>mul(palAt(p,idx),clamp(v));
+const bump=(t,at,len)=>t<at||t>=at+len?0:Math.sin(Math.PI*(t-at)/len);
+const tri=z=>{z=frac(z);return z<.5?z*2:2-z*2};
 function hue(x){const h=(x%256+256)%256/256*6,i=Math.floor(h),f=h-i,q=255*(1-f),t=255*f;return[[255,t,0],[q,255,0],[0,255,t],[0,q,255],[t,0,255],[255,0,q]][i%6]}
-function backAt(L,i){
-  const x=PV.gx[i]*128,y=PV.row[i]*222,p=L.pal,s=L.scale,t=1500;
+// ball i of a look's background at T ms, at full background level
+function backAt(L,i,T){
+  const x=PV.gx[i]*128,y=PV.row[i]*222,g=PV.gx[i],row=PV.row[i],p=L.pal,s=L.scale,sp=L.speed,cnt=Math.floor(T*sp/64);
   switch(L.back){
-    case 1:{const a=L.angle*Math.PI/128,ca=Math.cos(a),sa=Math.sin(a),cs=[0,W*ca,-H*sa,W*ca-H*sa],lo=Math.min(...cs),hi=Math.max(...cs);
-      return palAt(p,(x*ca-y*sa-lo)/Math.max(hi-lo,1)*1023*s)}
-    case 2:case 12:{const fx=(L.back==12?30:s)*Math.PI/60000,fy=fx*1.15;
-      const v=Math.sin(x*fx+1.7)+Math.sin(y*fy*2.2+.3)+Math.sin((x+y)*fx*.7+2.1)+Math.sin((x-y)*fx*1.3+.5);
+    case 1:{const a=L.angle*TAU/256,ca=Math.cos(a),sa=Math.sin(a),cs=[0,W*ca,-H*sa,W*ca-H*sa],lo=Math.min(...cs),hi=Math.max(...cs);
+      return palAt(p,(x*ca-y*sa-lo)/Math.max(hi-lo,1)*1023*s+cnt*2)}
+    case 2:case 12:{const fx=(L.back==12?30:s)*Math.PI/60000,fy=fx*1.15,a=L.back==12?T*.0004:cnt*.0016;
+      const v=Math.sin(x*fx+1.7+a)+Math.sin(y*fy*2.2+.3-a*.8)+Math.sin((x+y)*fx*.7+2.1+a*.6)+Math.sin((x-y)*fx*1.3+.5-a*.5);
       const c=palAt(L.back==12?12:p,32768+v*3600);return L.back==12?mul(c,160/255):c}
-    case 3:{const h=Math.max(0,Math.min(255,255*Math.pow(PV.row[i]/6,1.6)*.95+(hsh(i,3)-128)*.5));return palAt(p,h*240)}
-    case 4:{const k=2+Math.floor(s/5),cx=W/2+s16(t*3)*(W/2)/32768,cy=H/2+s16(t*5+10000)*H/32768;
+    case 3:{const h=Math.max(0,Math.min(255,255*Math.pow(row/6,1.6)*.95+(hsh(i,3+Math.floor(T/(120-sp*.8)))-128)*.6));return palAt(p,h*240)}
+    case 4:{const k=2+Math.floor(s/5),t=cnt,cx=W/2+s16(t*3)*(W/2)/32768,cy=H/2+s16(t*5+10000)*H/32768;
       const v=s16(x*k+t*8)+s16(y*k*2+t*5)+s16((x+y)*k/2-t*6)+s16(Math.hypot(x-cx,y-cy)*k+t*7);return palAt(p,v/6+t)}
-    case 5:{const w=150+s*4;let c=[0,0,0];for(const[rx,ry,r,col]of[[.3,.5,900,9000],[.76,.35,450,40000]]){const d=Math.abs(Math.hypot(x-rx*W,y-ry*H)-r);if(d<w)c=c.map((v,k)=>Math.min(255,v+palAt(p,col)[k]*(1-d/w)))}return c}
-    case 6:return hsh(i,6)<40?mul(palAt(p,hsh(i,7)<<8),hsh(i,8)/255):[0,0,0];
-    case 7:{const head=hsh(PV.gx[i],7)%9,d=head-PV.row[i];return hsh(PV.gx[i],5)<90&&d>=0&&d<3?mul(palAt(p,hsh(PV.gx[i],9)<<8),1-d/3):[0,0,0]}
-    case 8:{const fx=[7,11,5,13,9],fy=[13,7,11,5,17],ph=[0,20000,41000,9000,52000],tt=900,r=200+s*4;let f=0;
+    case 5:{const w=150+s*4;let c=K;for(let k=0;k<3;k++){const a=(T+k*900)/2400,e=Math.floor(a),age=(a-e)*2400,j=hsh(k*7+e,5)%PV.n,
+      d=Math.abs(Math.hypot(x-PV.gx[j]*128,y-PV.row[j]*222)-age*(1000+sp*25)/1000);if(d<w)c=add(c,mul(palAt(p,hsh(k*7+e,6)<<8),(1-d/w)*(1-age/2400)))}return c}
+    case 6:{const P=1400+hsh(i,5)*10,a=T*(1+sp/25)/P+hsh(i,6)/255,e=Math.floor(a),f=a-e;
+      return hsh(i*3+e,7)<25+s/2?mul(palAt(p,hsh(i,8)<<8),f<.1?f*10:(1-(f-.1)/.9)**2):K}
+    case 7:{if(hsh(g,5)>=170)return K;const hd=(T*(2+sp*.08)/1000+hsh(g,7)/255*9)%9,d=hd-row;return d>=0&&d<3?mul(palAt(p,hsh(g,9)<<8),1-d/3):K}
+    case 8:{const fx=[7,11,5,13,9],fy=[13,7,11,5,17],ph=[0,20000,41000,9000,52000],tt=Math.floor(cnt/4),r=200+s*4;let f=0;
       for(let b=0;b<5;b++){const bx=W/2+s16((tt*fx[b]+ph[b])&65535)*(W/2)/32768,by=H/2+s16((tt*fy[b]+ph[b]*3)&65535)*(H/2+150)/32768;
         f+=r*r/(((x-bx)**2+(y-by)**2)/64+1)}
       return palAt(p,(f<40?0:f>125?255:(f-40)*3)*240)}
-    case 9:{const c=mix(rgb('#1e5aff'),rgb('#78b4ff'),PV.row[i]/6),d=Math.hypot(x-.72*W,y-.25*H);return d<650?c.map((v,k)=>Math.min(255,v+[255,190,90][k]*(1-d/650))):c}
-    case 10:return hsh(i,10)<85?palAt(p,(hsh(i,11)%6)*3000+s*600):[0,0,0];
-    case 11:{const k=PV.sand.indexOf(i);return k<PV.n*.45?palAt(p,k*512*(s+10)/60):[0,0,0]}
-    case 13:{const g=PV.gx[i]-19,r=PV.row[i],inH=(g,r)=>r>=0&&r<7&&Math.abs(g)<=HEART[r]&&!(r==0&&g==0);
-      if(inH(g,r))return palAt(p,r*1500+2000);
-      return[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]].some(([a,b])=>inH(g+a,r+b))?mul(palAt(p,4000),.35):[0,0,0]}
-    case 14:{let c=[0,0,0];[[.22,.45],[.5,.7],[.78,.3],[.4,.15],[.9,.8]].forEach(([fx,fy],k)=>{const d=Math.hypot(x-fx*W,y-fy*H);
-      if(d<340)c=c.map((v,j)=>Math.min(255,v+palAt(p,30000+k*6000)[j]*(1-d*d/340/340)*(k%2?1:.5)))});return c}
-    case 15:{const arms=1+Math.floor(s/34),dx=x-W/2,dy=(y-H/2)*2,r=Math.hypot(dx,dy)*.0016,w=Math.atan2(dy,dx)*arms+r-3,arm=.5+.5*Math.sin(w);
-      return mul(palAt(p,w*65536/6.2831853/arms+r*4000),(25+230*arm*arm)/255)}
-    case 16:{const k=SNAKE.indexOf(PV.gx[i]+','+PV.row[i]);if(k==0)return[255,250,235];return k>0?mul(palAt(p,(k-1)*2200),1-(k-1)*.6/SNAKE.length):[0,0,0]}
-    case 17:{let c=[0,0,0];[[.2,.3],[.55,.75],[.8,.4]].forEach(([fx,fy],k)=>{for(let t=0;t<4;t++){const d=Math.hypot(x-(fx-t*.03)*W,y-(fy+t*.06)*H);
-      if(d<300)c=c.map((v,j)=>Math.max(v,palAt(p,k*21845)[j]*(1-d*d/90000)*(1-t*.25)))}});return c}
-    case 18:{const c=Math.floor(PV.gx[i]/2),hh=6-PV.row[i],top=1+hsh(c,18)%5+(c<6?1:0);return hh<top?palAt(p,hh*7000+14000):hh==top+1&&hsh(c,19)<120?[200,190,180]:[0,0,0]}
-    case 19:{const dx=Math.abs(x-W/2);return mul(palAt(p,dx*s/40),1-dx*60/255/(W/2))}
-    default:return[0,0,0];
+    case 9:{const c=mix(rgb('#1e5aff'),rgb('#78b4ff'),row/6),d=Math.hypot(x-.72*W,y-.25*H);return d<650?c.map((v,k)=>Math.min(255,v+[255,190,90][k]*(1-d/650))):c}
+    case 10:return hsh(i,10+Math.floor(T/700))<85?palAt(p,(hsh(i,11)%6)*3000+s*600):K;
+    case 11:{const k=PV.sand.indexOf(i);return k<PV.n*.45?palAt(p,k*512*(s+10)/60):K}
+    case 13:{const P=1700-sp*10,ph=T%P,beat=Math.min(1,bump(ph,0,170)+.55*bump(ph,230,200)),gg=g-19,
+      inH=(a,b)=>b>=0&&b<7&&Math.abs(a)<=HEART[b]&&!(b==0&&a==0);
+      if(inH(gg,row))return mul(palAt(p,row*1500+2000),(150+105*beat)/255);
+      let c=K;const dd=Math.hypot(x-19*128,(y-3*222)*2),wd=160+s*3;
+      for(let k=0;k<3;k++){const age=ph+k*P;if(age>=2400)continue;const df=Math.abs(dd-(700+age*1.2));if(df<wd)c=add(c,mul(palAt(p,4000),(1-df/wd)*(1-age/2400)*120/255))}
+      if([[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]].some(([a,b])=>inH(gg+a,row+b)))c=add(c,mul(palAt(p,4000),(15+80*beat)/255));
+      return c}
+    case 14:{const n=5+Math.floor(s/9);let c=K;for(let k=0;k<n;k++){
+      const fx=.5+.42*Math.sin(cnt*.0004*(1+hsh(k,3)/255)+k*2.1),fy=.5+.45*Math.sin(cnt*.00055*(1+hsh(k,4)/255)+k*1.3),d=Math.hypot(x-fx*W,y-fy*H);
+      if(d>=340)continue;const P=2600+hsh(k,1)*12,sv=Math.sin(((T+hsh(k,2)*40)%P)/P*TAU),lv=sv>0?(30+sv*sv*225)/255:30/255;
+      c=add(c,mul(palAt(p,30000+k*30000/n),lv*(1-d*d/340/340)))}return c}
+    case 15:{const arms=1+Math.floor(s/34),dx=x-W/2,dy=(y-H/2)*2,r=Math.hypot(dx,dy)*.0016,w=Math.atan2(dy,dx)*arms+r-cnt*.0025,arm=.5+.5*Math.sin(w);
+      return mul(palAt(p,w*65536/TAU/arms+r*4000),(25+230*arm*arm)/255)}
+    case 16:{const u=T*(.0004+sp*.00003),len=8+Math.floor(s/10);
+      for(let k=0;k<len;k++){const v=u-k*.09,a=19+16*Math.sin(v),b=3+3*Math.sin(v*2.3+1);
+        if(Math.abs(g-a)<1.1&&Math.abs(row-b)<.6)return k?mul(palAt(p,(k-1)*2200+cnt*3),1-k*.6/len):[255,250,235]}
+      return i==hsh(Math.floor(u/3),1)%PV.n?[200,190,180]:K}
+    case 17:{const n=2+Math.floor(s/25),v=(.35+sp*.012)/W;let c=K;
+      for(let k=0;k<n;k++)for(let tr=0;tr<4;tr++){const tt=T-tr*60,bx=tri(tt*v*.71+hsh(k,1)/255)*W,by=tri(tt*v*2.3+hsh(k,2)/255)*H,d=Math.hypot(x-bx,y-by);
+        if(d<300)c=c.map((q,j)=>Math.max(q,palAt(p,k*65536/n)[j]*(1-d*d/90000)*(1-tr*.25)))}
+      return c}
+    case 18:{const c2=g>>1,hh=6-row,P=800-sp*4,kick=Math.exp(-(T%P)/140),bass=c2<8?(8-c2)/8:0,
+      lv=Math.max(.3,Math.min(7,1.8+(Math.sin(T*.0021*(1+c2%4*.3)+c2*1.7)+Math.sin(T*.0013+c2))*(1.5+s/50)+kick*bass*3.5+(c2%3==1?kick:0)));
+      return hh<lv?mul(palAt(p,hh*7000+14000),Math.min(1,lv-hh)):K}
+    case 19:{const dx=Math.abs(x-W/2),br=(225+30*(.5+.5*Math.sin(T*5*TAU/65536)))/255;return mul(palAt(p,cnt*3+dx*s/40),(1-dx*60/255/(W/2))*br)}
+    case 20:{const k=g>>1,len=3+Math.floor(s/20),v=(2+sp*.1)*(.6+hsh(k,1)/320),d=(T/1000*v+hsh(k,3))%(7+len+hsh(k,2)%6)-1-row;
+      if(d<-.5||d>=len)return K;if(d<.5)return mix(palAt(p,30000),[255,255,255],150/256);return pv(p,18000+d*3000,(1-d/len)**2)}
+    case 21:{const n=2+Math.floor(s/25),P=3200-sp*22,dx=-.8,dy=.6,tr=900+s*10;let c=K;
+      for(let m=0;m<n;m++){const a=(T+m*P/n+hsh(m,9)*7)/P,e=Math.floor(a),f=a-e,hx=1200+hsh(m*31+e,1)*16+dx*f*5200,hy=-300+dy*f*5200,idx=hsh(m*17+e,2)*256;
+        const px=x-hx,py=y-hy,al=-(px*dx+py*dy),ac=Math.abs(px*dy-py*dx);if(al<-150||al>tr||ac>170)continue;
+        const v=Math.sqrt((1-Math.max(al,0)/tr)*(1-ac/170));c=add(c,al<120?mix(pv(p,idx,v),[255,255,255].map(q=>q*v),120/256):pv(p,idx,v*v))}
+      return c}
+    case 22:{const t=cnt*.004,k=.0006+s*.000012,sl=TAU/6,dx=x-W/2,dy=(y-H/2)*2,r=Math.hypot(dx,dy);let a=(Math.atan2(dy,dx)+2*TAU+t*.15)%sl;if(a>sl/2)a=sl-a;
+      const u=r*Math.cos(a)*k,w=r*Math.sin(a)*k,v=Math.sin(u*3+t)+Math.sin(w*5-t*.7)+Math.sin((u+w)*2+t*1.3),lit=.5+v/6;return pv(p,v*9000+t*3000+r*3,.15+.85*lit*lit)}
+    case 23:{const turn=T*(.15+sp*.006)/1000,beam=frac(turn)*TAU,bh=((beam-Math.atan2(y-H/2,x-W/2))%TAU+2*TAU)%TAU,pass=Math.floor(turn)-(bh>beam?1:0);
+      let c=pv(p,20000,.08+.92*Math.exp(-bh*(2.5-s*.02)));
+      for(let b=0;b<4;b++)if(i==hsh(b*13+pass,5)%PV.n)c=add(c,pv(p,52000,Math.exp(-bh*.6)));return c}
+    case 24:{const k=g>>1,yy=3+3.2*Math.sin(frac(T/1000*(10+k)/(60-sp*.45))*TAU),v=1-Math.abs(row-yy)/(.55+s*.012);return v>0?pv(p,k*3200,v):K}
+    case 25:{const n=4+Math.floor(s/12);let c=K;for(let b=0;b<n;b++){const P=(3500+hsh(b,1)*14)*60/(20+sp),a=(T+hsh(b,2)*P/255)/P,e=Math.floor(a),f=a-e,
+      r=170+hsh(b*7+e,3)*.7,bx=300+hsh(b*7+e,4)*(W-600)/255+Math.sin(f*9+b)*180,by=H+r-f*(H+2*r),d=Math.hypot(x-bx,y-by);if(d>=r+60)continue;
+      const q=clamp(d/r);c=add(c,pv(p,hsh(b*7+e,6)*256,(.2+.8*q**3)*(d>r?(r+60-d)/60:1)))}return c}
+    case 26:{const t=cnt*.003,xx=x*(.0009+s*.00002),w=.5+.5*Math.sin(xx*2.3+t*.6+1.3*Math.sin(xx*.9-t*.3)),fo=.5+.5*Math.sin(xx*5.1-t*1.1),
+      top=1.6+1.2*Math.sin(xx*1.7+t*.4),dn=clamp(1-(row-top)/3.5)*clamp(row+1.5-top*.2);return pv(p,row*4500+w*14000+t*600,dn*(.25+.75*w)*(.6+.4*fo))}
+    case 27:{const n=14+Math.floor(s/4),P=2400-sp*16,dx=x-W/2,dy=(y-H/2)*2.2;let c=K;
+      for(let k=0;k<n;k++){const a0=(T+hsh(k,1)*P/255)/P,e=Math.floor(a0),f=a0-e,a=hsh(k*11+e,2)*TAU/256,ca=Math.cos(a),sa=Math.sin(a),
+        hd=150+f*f*3000,ln=80+f*f*900,al=dx*ca+dy*sa,ac=Math.abs(dy*ca-dx*sa);if(ac>190||al>hd+100||al<hd-ln)continue;
+        const v=(.3+.7*f)*(1-ac/190)*(al>hd?(hd+100-al)/100:1);c=add(c,mix(pv(p,hsh(k*11+e,3)*256,v),[255,255,255].map(q=>q*v),110/256))}
+      return c}
+    case 28:{const t=cnt*.006,ph=x*(.0011+s*.00002)-t,y1=3+2.6*Math.sin(ph),y2=3-2.6*Math.sin(ph),fr=Math.cos(ph),d1=Math.abs(row-y1),d2=Math.abs(row-y2);let c=K;
+      if(d1<.7)c=add(c,pv(p,9000,(1-d1/.7)*(.6+.4*fr)));if(d2<.7)c=add(c,pv(p,42000,(1-d2/.7)*(.6-.4*fr)));
+      if((g>>1)%4==0&&row>Math.min(y1,y2)+.6&&row<Math.max(y1,y2)-.6)c=add(c,pv(p,26000,.18));return c}
+    default:return K;
   }
 }
 // The clock's engineGiveWay (face.cpp): the background dims where it could be
@@ -612,37 +701,66 @@ function giveWay(b,c,amt){
   const ratio=lum(b)/Math.max(lum(c),1),limit=target**2.2;
   return ratio<=limit?b:mul(b,limit/ratio);
 }
-function lookSvg(L,time){
-  const key=JSON.stringify(L)+time+st.contrast;if(PV.cache.has(key))return PV.cache.get(key);
-  const F=(meta.glyphs||[])[L.font]||(meta.glyphs||[])[0],cov=new Array(PV.n).fill(0),diag=(x,y)=>x<0||y<0||x>=20||y>=7?-1:meta.diag[y*20+x]-1;
+// which balls the digits of `time` in font f cover, 1 or 0
+function coverage(f,time){
+  const key=f+' '+time;if(PV.cov.has(key))return PV.cov.get(key);
+  const F=(meta.glyphs||[])[f]||(meta.glyphs||[])[0],cov=new Array(PV.n).fill(0),diag=(x,y)=>x<0||y<0||x>=20||y>=7?-1:meta.diag[y*20+x]-1;
   const m=/^(\d\d?):(\d\d)$/.exec(time||'')||[0,'12','34'],hh=+m[1],d=[hh>=10?Math.floor(hh/10):-1,hh%10,+m[2][0],+m[2][1]];
   if(F)[1,5,11,15].forEach((sx,k)=>{if(d[k]<0)return;for(let c=0;c<F.w;c++){const col=F.g[d[k]*4+c];for(let r=0;r<5;r++)if(col>>r&1){const j=diag(sx+c,1+r);if(j>=0)cov[j]=1}}});
   for(const[cx,cy]of[[9,2],[F?F.colon:9,4]]){const j=diag(cx,cy);if(j>=0)cov[j]=1}
-  const ink=[L.r,L.g,L.b],bb=L.backBright/255,out=[];
+  if(PV.cov.size>40)PV.cov.clear();
+  PV.cov.set(key,cov);return cov;
+}
+// the colour of every ball of look L at T ms
+function lookColors(L,time,T){
+  const hidden=L.style==5,cov=hidden?null:coverage(L.font,time),ink=[L.r,L.g,L.b],bb=L.backBright/255,out=[];
   for(let i=0;i<PV.n;i++){
-    const bg=mul(backAt(L,i),bb);
-    let col=L.style==1?palAt(L.pal,PV.gx[i]*128*13+32768):L.style==2?hue(PV.gx[i]*128/20):ink,c;
-    if(L.style==5)c=bg;
-    else if(L.style==3)c=cov[i]?[0,0,0]:L.back==0?mul(ink,110/255):bg;
-    else{let halo=cov[i];for(const[dx,dy]of[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]]){const j=PV.at[(PV.gx[i]+dx)+','+(PV.row[i]+dy)];if(j!==undefined)halo=Math.max(halo,cov[j])}
-      const back=giveWay(bg,col,(st.contrast||0)*(128+halo*127)/255);
-      c=L.style==4?mix(back,col,Math.max(cov[i],halo*50/255)):mix(back,col,cov[i])}
-    out.push(c);
+    const bg=mul(backAt(L,i,T),bb);
+    if(hidden){out.push(bg);continue}
+    const col=L.style==1?palAt(L.pal,PV.gx[i]*128*13+32768):L.style==2?hue(PV.gx[i]*128/20):ink;
+    if(L.style==3){out.push(cov[i]?K:L.back==0?mul(ink,110/255):bg);continue}
+    let halo=cov[i];for(const[dx,dy]of[[2,0],[1,-1],[-1,-1],[-2,0],[-1,1],[1,1]]){const j=PV.at[(PV.gx[i]+dx)+','+(PV.row[i]+dy)];if(j!==undefined)halo=Math.max(halo,cov[j])}
+    const back=giveWay(bg,col,(st.contrast||0)*(128+halo*127)/255);
+    out.push(L.style==4?mix(back,col,Math.max(cov[i],halo*50/255)):mix(back,col,cov[i]));
   }
+  return out;
+}
+// A canvas showing a look; `look` is the look or a function giving it. The
+// ones on screen move (tick below); the rest wait until they are scrolled to.
+const LIVE=new Set();
+function clockCanvas(look,big){
+  const cv=h('canvas',{width:big?1024:512,height:big?318:159,'aria-hidden':'true'});
+  cv.look=look;LIVE.add(cv);paintCanvas(cv,performance.now());
+  return cv;
+}
+function paintCanvas(cv,T){
+  const L=typeof cv.look=='function'?cv.look():cv.look;if(!L||!PV.n)return;
+  const out=lookColors(L,st.time,T),g=cv.getContext('2d'),k=cv.width/5120,r=116*k;
+  g.clearRect(0,0,cv.width,cv.height);
   // dim colours lifted as on the simulator's sheets, so a dark ball still reads
   const lift=v=>v<1?0:Math.round(30+v*225/255);
-  let svg='<svg viewBox="0 0 5120 1588" aria-hidden="true">';
-  for(let i=0;i<PV.n;i++){const c=out[i],lit=c.some(v=>v>=1);
-    svg+=`<circle cx="${PV.gx[i]*128+128}" cy="${PV.row[i]*222+128}" r="116" fill="${lit?hex(...c.map(lift)):'#1d1b19'}"/>`}
-  svg+='</svg>';
-  if(PV.cache.size>60)PV.cache.clear();
-  PV.cache.set(key,svg);return svg;
+  for(let i=0;i<PV.n;i++){const c=out[i];
+    g.fillStyle=c.some(v=>v>=1)?hex(...c.map(lift)):'#1d1b19';
+    g.beginPath();g.arc((PV.gx[i]*128+128)*k,(PV.row[i]*222+128)*k,r,0,TAU);g.fill()}
+}
+let tickAt=0;
+function tick(now){
+  requestAnimationFrame(tick);
+  if(document.hidden||now-tickAt<70||!st)return;
+  tickAt=now;
+  for(const cv of LIVE){
+    if(!cv.isConnected){LIVE.delete(cv);continue}
+    const r=cv.getBoundingClientRect();
+    if(r.width&&r.bottom>0&&r.top<innerHeight)paintCanvas(cv,now);
+  }
 }
 const lookOf=a=>Object.fromEntries(LOOK.map((k,j)=>[k,a[j]]));
+const curLook=()=>lookOf(LOOK.map(k=>st[k]));
 function renderHero(){
   if(!PV.n)return;
   $('hero').hidden=false;
-  $('heroClock').innerHTML=lookSvg(lookOf(LOOK.map(k=>st[k])),st.time);
+  if(!$('heroClock').firstChild)$('heroClock').append(clockCanvas(curLook,true));
+  $('heroNote').textContent=st.style==5?'Your animation, about as the clock shows it':'Your look, about as the clock shows it';
   $('heroScene').textContent=st.scene>=0?'Scene '+(st.scene+1):'not saved';
 }
 
@@ -652,9 +770,10 @@ function renderScenes(){
   const box=$('scenes');box.classList.toggle('editing',editing);
   box.replaceChildren(...st.looks.map((lk,i)=>{
     if(!lk)return h('button',{type:'button',class:'scene empty','aria-label':'Save the current look as scene '+(i+1),on:{click:()=>saveScene(i)}},'+');
-    const v=h('span',{class:'clockview'});v.innerHTML=lookSvg(lookOf(lk),st.time);
-    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),'aria-label':'Scene '+(i+1)+': '+(BACKS[lk[0]]||BACKS[0])[0],on:{click:()=>sceneTap(i)}},
-      v,h('span',{class:'n'},String(i+1)),h('span',{class:'x'},'Edit'));
+    const anim=lk[7]==5,name=backName(lk[0]);
+    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),'aria-label':'Scene '+(i+1)+': '+name+(anim?', animation':''),on:{click:()=>sceneTap(i)}},
+      h('span',{class:'clockview'},clockCanvas(lookOf(lk))),h('span',{class:'n'},String(i+1)),
+      anim?h('span',{class:'badge'},'\u25B6 '+name):'',h('span',{class:'x'},'Edit'));
   }));
   const saved=st.looks.filter(Boolean).length;
   $('sceneHint').textContent=editing?'Tap a scene to replace it with the current look or to delete it. Tap + to add one.':
@@ -712,6 +831,38 @@ function renderBack(){
     const want={backBright:'b',speed:'s',scale:'z',angle:'a'}[key];
     if(want)input.parentElement.hidden=!uses.includes(want);
   }
+}
+function renderMode(){
+  const anim=st.style==5;
+  mark($('mode'),anim?1:0);
+  $('modeHint').textContent=anim?'An animation without the time'+(st.nightSrc?'; at night the clock shows the time again.':'.'):'The time over a background of your choice.';
+  $('secDigits').hidden=anim;
+  $('backTitle').textContent=anim?'Animation':'Background';
+  $('backs').hidden=anim;$('anims').hidden=!anim;
+  for(const b of $('anims').querySelectorAll('.gtile')){const on=+b.dataset.b==st.back;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+}
+function setMode(anim){
+  if(anim==(st.style==5))return;
+  // the clock look is kept on the phone, so coming back from an animation
+  // brings back its digits and background
+  if(anim){
+    try{localStorage.setItem('clockLook',JSON.stringify({style:st.style,back:st.back,pal:st.pal}))}catch(e){}
+    set(st.back?{style:5}:{style:5,back:13,pal:BEST[13]});
+  }else{
+    let was={};try{was=JSON.parse(localStorage.getItem('clockLook'))||{}}catch(e){}
+    const p={style:was.style>=0&&was.style<5?was.style:0};
+    if(ANIMS.includes(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
+    set(p);
+  }
+}
+function pickAnim(b){
+  const p={back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5};
+  if(BACKS[b][2]=='weather'&&!st.weatherOn){p.weatherOn=1;toast('Weather forecast turned on')}
+  set(p);
+}
+function animTile(b){
+  return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pickAnim(b)}},
+    clockCanvas(()=>({...curLook(),back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5})),h('small',{},backName(b)));
 }
 function renderDigits(){
   mark($('styles'),st.style);mark($('fonts'),st.font);mark($('trans'),st.trans);
@@ -784,7 +935,7 @@ function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderHero();renderScenes();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
+  renderHero();renderScenes();renderMode();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
@@ -799,6 +950,9 @@ function build(){
   slider(bs,'scale','Size',0,100,v=>v+'%');
   slider(bs,'angle','Direction',0,255,v=>Math.round(v*360/256)+'°');
   chips($('styles'),STYLES,'style');
+  $('styles').lastChild.hidden=true;  // No digits: the Animation switch above
+  $('modeTime').onclick=()=>setMode(false);$('modeAnim').onclick=()=>setMode(true);
+  $('animList').replaceChildren(...ANIMS.map(animTile));$('alsoList').replaceChildren(...ALSO.map(animTile));
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
   $('s_contrast').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background where it comes close to the digits in colour and brightness, so they read from across the room. For every scene.'));
@@ -871,7 +1025,8 @@ function helpInit(){
 const TOUR=[
   [null,'Welcome to your clock','This page sets it up from any phone or computer on the same Wi-Fi. A short tour of what is where?'],
   ['secScenes','Scenes','Finished looks. Tap one to show it on the clock. On the clock itself, tap the ring on the top edge for the next scene, double tap for the next background.'],
-  ['secBack','Your own look','Pick a background, its colours and the digits here and below; the clock follows at once. Then tap + under Scenes to keep the look.'],
+  ['secMode','Time or animation','Show the time over a background, or switch to An animation: a gallery of animations without the time.'],
+  ['secBack','Your own look','Pick a background or an animation, its colours and the digits here and below; the clock follows at once. Then tap + under Scenes to keep the look.'],
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
   ['secNight','Night','From 23:00 to 7:00 only dim digits stay on. Change the hours and the colour here, or turn it off.'],
   ['secPlace','Your town','Find it here: it sets the time zone, the colour of the sky and the weather.'],
@@ -972,7 +1127,8 @@ async function reset(wifi){
     try{meta=await req('/api/meta');st=await req('/api/state');break}
     catch(e){offline=true;status();await new Promise(r=>setTimeout(r,3000))}
   }
-  offline=false;document.body.classList.remove('loading');pvInit();build();render();status();
+  firstVersion=st.version||'';
+  offline=false;document.body.classList.remove('loading');pvInit();build();render();status();requestAnimationFrame(tick);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
   helpInit();tourInit();
   if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}
