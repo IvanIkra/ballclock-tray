@@ -104,7 +104,23 @@ def meta() -> dict:
         "trans": name_list("settings.h", "kTransNames"),
         "chimes": name_list("settings.h", "kChimeNames"),
         "nights": name_list("settings.h", "kNightNames"),
+        "mixKinds": name_list("settings.h", "kMixKindNames"),
+        "blends": name_list("settings.h", "kBlendNames"),
     }
+
+
+def _const(name: str) -> int:
+    return int(re.search(name + r" = (\d+);", (SRC / "settings.h").read_text()).group(1))
+
+
+BACK_MIX, MIX_SLOTS, BACK_PAINT, PAINT_SLOTS = (_const(n) for n in ("kBackMix", "kMixSlots", "kBackPaint", "kPaintSlots"))
+MIX_BYTES = 56  # sizeof(Mix)
+
+
+def back_ok(b: int) -> bool:
+    """sanitizeLook(): a built-in background or an own animation's slot."""
+    builtin = len(name_list("settings.h", "kBackNames"))
+    return b < builtin or BACK_MIX <= b < BACK_MIX + MIX_SLOTS or BACK_PAINT <= b < BACK_PAINT + PAINT_SLOTS
 
 
 def factory_scenes() -> list[dict | None]:
@@ -147,6 +163,8 @@ class Clock:
         self.scenes = factory_scenes()
         self.lat, self.lon, self.tz, self.place = 55.75, 37.62, "MSK-3", "Moscow"
         self.weather = None
+        self.mixes = [None] * MIX_SLOTS  # hex, as the clock sends them
+        self.anim_rev = 1
 
     def look(self):
         return {k: self.cfg[k] for k in LOOK}
@@ -159,6 +177,7 @@ class Clock:
         s["looks"] = [[sc[k] for k in LOOK] if sc else None for sc in self.scenes]
         s.update(rssi=-68, uptime=int(time.time() - self.started), wifiRetries=0, light=540)
         s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, place=self.place, ip="192.0.2.10")
+        s["animRev"] = self.anim_rev
         s["version"] = "mock"
         s["time"] = time.strftime("%H:%M")
         s["weather"] = self.weather
@@ -172,6 +191,8 @@ class Clock:
                 except ValueError:
                     v = 0  # String.toInt() in the firmware
                 self.cfg[name] = max(lo, min(hi, v))
+        if not back_ok(self.cfg["back"]):
+            self.cfg["back"] = 0
         if self.cfg["brightMin"] > self.cfg["brightMax"]:
             self.cfg["brightMin"], self.cfg["brightMax"] = self.cfg["brightMax"], self.cfg["brightMin"]
         if "lat" in args:
@@ -196,7 +217,7 @@ class Clock:
             slot = int(args.get("slot", ""))
         except ValueError:
             slot = 0
-        if not 0 <= slot < 8:
+        if not 0 <= slot < len(self.scenes):
             return False
         op = args.get("op")
         if op == "save":
@@ -205,6 +226,33 @@ class Clock:
             self.cfg.update(self.scenes[slot])
         elif op == "clear":
             self.scenes[slot] = None
+        return True
+
+    def anims(self) -> dict:
+        return {"rev": self.anim_rev, "mix": self.mixes}
+
+    def mix(self, args: dict[str, str]) -> bool:
+        """handleMix(): slot and data as hex, or op=clear; a cleared one's
+        looks fall back to the plain time."""
+        try:
+            slot = int(args.get("slot", ""))
+        except ValueError:
+            return False
+        if not 0 <= slot < MIX_SLOTS:
+            return False
+        if args.get("op") == "clear":
+            self.mixes[slot] = None
+            for look in [self.cfg, *[sc for sc in self.scenes if sc]]:
+                if look["back"] == BACK_MIX + slot:
+                    look["back"] = 0
+                    if look["style"] == 5:
+                        look["style"] = 0
+        else:
+            data = args.get("data", "")
+            if len(data) != 2 * MIX_BYTES or not re.fullmatch(r"[0-9a-fA-F]*", data):
+                return False
+            self.mixes[slot] = data.lower()
+        self.anim_rev += 1
         return True
 
 
@@ -240,6 +288,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(meta())
         elif path == "/api/state":
             self._json(CLOCK.state())
+        elif path == "/api/anims":
+            self._json(CLOCK.anims())
         elif path == "/update":
             self.send_response(302)
             self.send_header("Location", "/#update")
@@ -268,6 +318,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CLOCK.state())
             else:
                 self._send(400, b"bad slot", "text/plain")
+        elif path == "/api/mix":
+            self._send(204) if CLOCK.mix(args) else self._send(400, b"bad slot or data", "text/plain")
         elif path in ("/api/chime", "/api/trans"):
             self._send(204)
         elif path == "/api/reset":

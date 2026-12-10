@@ -27,7 +27,7 @@ class PageTest(unittest.TestCase):
     def test_sent_keys_are_firmware_fields(self):
         fields = set(mock.fields())
         sent = set(re.findall(r"set\(\{(\w+):", SCRIPT))
-        sent |= set(re.findall(r"slider\(\w+,'(\w+)'", SCRIPT))
+        sent |= set(re.findall(r"\bslider\(\w+,'(\w+)'", SCRIPT))
         sent |= {k for keys in re.findall(r"colors\([^)]*\[('[^)]*')\]\)", SCRIPT) for k in re.findall(r"'(\w+)'", keys)}
         sent |= set(re.findall(r"chips\(\$\('\w+'\),\w+,'(\w+)'", SCRIPT))
         extra = {"lat", "lon", "tz", "place"}  # handled by name in handleSet()
@@ -45,6 +45,9 @@ class PageTest(unittest.TestCase):
             ("TRANS", "trans"),
             ("CHIMES", "chimes"),
             ("NIGHTS", "nights"),
+            ("MIX_KINDS", "mixKinds"),
+            ("BLENDS", "blends"),
+            ("BLEND_HINT", "blends"),
         ):
             with self.subTest(page):
                 self.assertEqual(js_len(page), len(m[firmware]))
@@ -54,6 +57,26 @@ class PageTest(unittest.TestCase):
         body = re.search(r"function backAt\(L,i,T\)\{(.*?)\n\}", SCRIPT, re.S).group(1)
         cases = {int(n) for n in re.findall(r"case (\d+):", body)}
         self.assertEqual(cases, set(range(1, len(mock.meta()["backs"]))))
+
+    def test_own_animations_match_the_firmware(self):
+        text = (CLOCK / "src" / "settings.h").read_text()
+        consts = re.search(r"const BACK_MIX=(\d+),MIX_SLOTS=(\d+);", SCRIPT).groups()
+        self.assertEqual(tuple(map(int, consts)), (mock.BACK_MIX, mock.MIX_SLOTS))
+        layer = re.search(r"struct MixLayer \{\s*uint8_t ([\w, ]+);", text).group(1)
+        page = re.findall(r"'(\w+)'", re.search(r"const MIX_FIELDS=\[(.*?)\];", SCRIPT).group(1))
+        self.assertEqual(page, [n.strip() for n in layer.split(",")])
+        name = int(re.search(r"char name\[(\d+)\];  // UTF-8", text).group(1))
+        self.assertIn(f"new Uint8Array({name}+8*3)", SCRIPT)
+        self.assertEqual(name + 8 * int(re.search(r"kMixLayers = (\d+);", text).group(1)), mock.MIX_BYTES)
+        # every layer kind has a preview and its sliders, as the clock draws it
+        body = re.search(r"function layerColors\(l,ms\)\{(.*?)\n\}", SCRIPT, re.S).group(1)
+        cases = {int(n) for n in re.findall(r"case (\d+):", body)}
+        kinds = len(mock.meta()["mixKinds"])
+        self.assertEqual(cases, set(range(1, kinds)))
+        sliders = re.search(r"const MIX_SLIDERS=\[(.*?)\];", SCRIPT, re.S).group(1)
+        self.assertEqual(len(re.findall(r"null|\{[^}]*\}", sliders)), kinds)
+        for preset in re.findall(r"\[\[(\d+(?:,\d+){7})\]", SCRIPT):
+            self.assertLess(int(preset.split(",")[0]), kinds)
 
     def test_look_order_matches_struct(self):
         text = (CLOCK / "src" / "settings.h").read_text()

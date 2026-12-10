@@ -55,6 +55,10 @@ struct Ctx {
 };
 
 void drawBackground(uint8_t back, const Ctx& c, Rgb* fb);
+// The owner's layered animations (settings.h): kBackMix + slot shows one;
+// nullptr empties the slot (it draws dark). The pointer is kept, so the Mix
+// must stay where it is.
+void engineSetMix(int slot, const Mix* mix);
 void drawChime(uint8_t kind, uint32_t elapsed, Rgb* fb);
 void drawStarsOver(Rgb* fb, uint8_t density, uint8_t bright);  // night sky stars
 float sunElevation(time_t utc, float lat, float lon, float* hourAngle);

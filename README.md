@@ -330,6 +330,17 @@ LED pitch: `make docs`.
     moving previews, the animations first and then the backgrounds on their
     own. Going back to the time restores the digits and the background from
     before. Scene tiles with an animation carry its name with a ▶;
+  - **your own animations**: up to four, each of up to three layers. A
+    layer is a kind of motion (colour wash, gradient, waves, clouds,
+    sparkles, comets, rings, orbits, rain, scanner, pulse, spiral, bouncing
+    dots) with its own palette, brightness, speed, size, amount and
+    direction, mixed onto the layers behind it by adding, keeping the
+    brighter, covering or masking. They are built on the page, which runs
+    the clock's formulas for its previews, and the clock follows every
+    change at once. They live in small files on the spare flash partition
+    (LittleFS), not in the settings, so adding them left the settings as
+    they were; a deleted one turns the scenes that showed it into the plain
+    time;
   - minute change: none, fade, roll, fall (balls drop out and new ones fall
     in), dissolve, random.
 - **Digits stand out**: the balls touch and light bleeds between them, so a

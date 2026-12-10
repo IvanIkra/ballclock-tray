@@ -870,6 +870,222 @@ static void dna(Rgb* fb, const Ctx& c) {
     }
 }
 
+// --- the owner's layered animations ----------------------------------------------------
+// Each layer kind is worked out from the time alone, like the animations
+// above, so the page's builder previews them with the same formulas (mixAt in
+// page.h). `T` is the layer's own time in seconds, scaled by its speed.
+
+static const Mix* gMixes[kMixSlots];
+
+void engineSetMix(int slot, const Mix* mix) {
+    if (slot >= 0 && slot < kMixSlots) gMixes[slot] = mix;
+}
+
+static float tri(double z) {
+    const float f = fracd(z);
+    return f < 0.5f ? f * 2 : 2 - f * 2;
+}
+
+static Rgb layerCol(const MixLayer& l, float idx, float v) {
+    return palette(l.pal, uint16_t(int32_t(idx)), scale8(uint8_t(clamp01(v) * 255), l.bright));
+}
+
+// One layer into out[]; ms is the clock's millis().
+static void drawLayer(const MixLayer& l, uint32_t ms, Rgb* out) {
+    const double sp = l.speed / 50.0, T = ms / 1000.0 * sp, msp = ms * sp;
+    const float a = l.angle * kTau / 256, dx = cosf(a), dy = sinf(a);
+    const float W = kFieldW, H = kFieldH;
+    memset(out, 0, sizeof(Rgb) * LED_COUNT);
+    switch (l.kind) {
+        case kMixWash: {
+            const float shift = wrap(T * 4000, 65536);
+            for (int i = 0; i < LED_COUNT; i++) out[i] = layerCol(l, shift + gPx[i] * l.amount * 0.15f, 1);
+            break;
+        }
+        case kMixGradient: {
+            const float shift = wrap(T * 8000, 65536), reps = 0.25f + l.size / 50.0f;
+            for (int i = 0; i < LED_COUNT; i++) out[i] = layerCol(l, (gPx[i] * dx + gPy[i] * dy) / W * 65536 * reps + shift, 1);
+            break;
+        }
+        case kMixWaves: {
+            const float k = 0.0005f + (100 - l.size) * 0.00003f;
+            const float p1 = wrap(T * 2, kTau), p2 = wrap(T * 1.6, kTau), p3 = wrap(T * 1.2, kTau), sh = wrap(T * 3000, 65536);
+            for (int i = 0; i < LED_COUNT; i++) {
+                const float v = sinf(gPx[i] * k + p1) + sinf(gPy[i] * k * 2.2f - p2) + sinf((gPx[i] + gPy[i]) * k * 0.7f + p3);
+                out[i] = layerCol(l, v * 9000 + sh, 1 - l.amount / 100.0f * (0.5f - v / 6));
+            }
+            break;
+        }
+        case kMixClouds: {
+            const float k = 0.0004f + (100 - l.size) * 0.00002f, gap = l.amount / 200.0f;
+            const float q1 = wrap(T * 0.7, kTau), q2 = wrap(T * 0.4, kTau), q3 = wrap(T * 0.5, kTau), sh = wrap(T * 1500, 65536);
+            for (int i = 0; i < LED_COUNT; i++) {
+                const float x = gPx[i] * k, y = gPy[i] * k;
+                const float v = sinf(x * 1.3f + q1 + sinf(y * 3 + q2)) + sinf(y * 2.6f - q3 + sinf(x * 0.8f));
+                out[i] = layerCol(l, v * 12000 + sh, (0.5f + v / 4 - gap) / (1 - gap));
+            }
+            break;
+        }
+        case kMixSparkles: {
+            const double period = 600.0 + l.size * 30;
+            for (int i = 0; i < LED_COUNT; i++) {
+                const double at = msp / period + hash8(i, 1) / 255.0;
+                const uint32_t e = uint32_t(at);
+                if (hash8(i * 3 + e, 2) >= 2 + l.amount * 1.3f) continue;
+                const float f = fracd(at);
+                out[i] = layerCol(l, hash8(i * 5 + e, 3) * 256.0f, f < 0.15f ? f / 0.15f : powf(1 - (f - 0.15f) / 0.85f, 2));
+            }
+            break;
+        }
+        case kMixComets: {
+            const int n = 1 + l.amount / 15;
+            const float trail = 300.0f + l.size * 15;
+            const float spanA = W * fabsf(dx) + H * fabsf(dy) + 2 * trail + 400, spanX = H * fabsf(dx) + W * fabsf(dy);
+            const double period = 3000.0;
+            for (int k = 0; k < n; k++) {
+                const double at = (msp + k * period / n + hash8(k, 9) * 13) / period;
+                const uint32_t e = uint32_t(at);
+                const float f = fracd(at), lane = (hash8(k * 7 + e, 1) / 255.0f - 0.5f) * spanX;
+                const float hx = W / 2 + dx * (f - 0.5f) * spanA - dy * lane, hy = H / 2 + dy * (f - 0.5f) * spanA + dx * lane;
+                const float idx = hash8(k * 7 + e, 2) * 256.0f;
+                for (int i = 0; i < LED_COUNT; i++) {
+                    const float px = gPx[i] - hx, py = gPy[i] - hy;
+                    const float along = -(px * dx + py * dy), across = fabsf(px * dy - py * dx);
+                    if (across >= 150 || along <= -150 || along >= trail) continue;
+                    const float v = (along < 0 ? 1 + along / 150 : powf(1 - along / trail, 1.5f)) * (1 - across / 150);
+                    out[i] = add(out[i], layerCol(l, idx + fmaxf(along, 0) * 8, v));
+                }
+            }
+            break;
+        }
+        case kMixRings: {
+            const int m = 1 + l.amount / 25;
+            const float width = 120.0f + l.size * 4;
+            for (int k = 0; k < m; k++) {
+                const double at = msp / 2400.0 + double(k) / m;
+                const uint32_t e = uint32_t(at);
+                const float f = fracd(at), r = f * 2600;
+                const int c = hash8(k * 7 + e, 4) % LED_COUNT;
+                const float idx = hash8(k * 7 + e, 3) * 256.0f;
+                for (int i = 0; i < LED_COUNT; i++) {
+                    const float diff = fabsf(dist(gPx[i] - gPx[c], gPy[i] - gPy[c]) - r);
+                    if (diff < width) out[i] = add(out[i], layerCol(l, idx, (1 - diff / width) * (1 - f)));
+                }
+            }
+            break;
+        }
+        case kMixOrbits: {
+            const int n = 1 + l.amount / 15;
+            const float rx = (0.15f + l.size * 0.0075f) * W / 2, ry = rx * 0.27f;
+            for (int k = 0; k < n; k++) {
+                const float dir = k % 2 ? -1 : 1;
+                const float th = dir * wrap(T * 1.5 * (1 + (k % 3) * 0.3), kTau) + k * kTau / n;
+                for (int j = 0; j < 4; j++) {
+                    const float t = th - dir * j * 0.15f;
+                    const float bx = W / 2 + rx * cosf(t), by = H / 2 + ry * sinf(t);
+                    for (int i = 0; i < LED_COUNT; i++) {
+                        const float d2 = (gPx[i] - bx) * (gPx[i] - bx) + (gPy[i] - by) * (gPy[i] - by);
+                        if (d2 >= 260.0f * 260) continue;
+                        const Rgb s = layerCol(l, k * 65536.0f / n, (1 - d2 / (260.0f * 260)) * (1 - j * 0.25f));
+                        out[i] = Rgb{max8(out[i].r, s.r), max8(out[i].g, s.g), max8(out[i].b, s.b)};
+                    }
+                }
+            }
+            break;
+        }
+        case kMixRain: {
+            const int len = 1 + l.size / 25;
+            const double cycle = 10.0 + len + (100 - l.amount) / 10.0;
+            float head[20];
+            uint32_t epoch[20];
+            for (int k = 0; k < 20; k++) {
+                const double at = ms / 1000.0 * (4 + hash8(k, 1) / 64.0) * sp + hash8(k, 3);
+                epoch[k] = uint32_t(at / cycle);
+                head[k] = float(at - epoch[k] * cycle) - 1;
+            }
+            for (int i = 0; i < LED_COUNT; i++) {
+                const int k = gGx[i] / 2;
+                if (hash8(k * 3 + epoch[k], 4) > 60 + l.amount * 2) continue;
+                const float d = head[k] - gRow[i];
+                if (d < -0.5f || d >= len) continue;
+                out[i] = layerCol(l, hash8(k * 5 + epoch[k], 2) * 256.0f, d < 0.5f ? 1 : (1 - d / len) * (1 - d / len));
+            }
+            break;
+        }
+        case kMixScanner: {
+            const int nb = 1 + l.amount / 34;
+            const float width = 0.03f + l.size * 0.003f, span = W * fabsf(dx) + H * fabsf(dy);
+            for (int i = 0; i < LED_COUNT; i++) {
+                const float pr = ((gPx[i] - W / 2) * dx + (gPy[i] - H / 2) * dy) / span + 0.5f;
+                float best = 0;
+                int bj = 0;
+                for (int j = 0; j < nb; j++) {
+                    const float v = 1 - fabsf(pr - tri(T * 0.25 + double(j) / nb)) / width;
+                    if (v > best) best = v, bj = j;
+                }
+                if (best > 0) out[i] = layerCol(l, bj * 16384 + pr * 20000, best);
+            }
+            break;
+        }
+        case kMixPulse: {
+            const float s = powf(0.5f - 0.5f * cosf(wrap(T * 0.5, 1) * kTau), 1 + l.size / 20.0f);
+            const float lo = l.amount / 100.0f;
+            const Rgb c = layerCol(l, wrap(T * 2000, 65536), lo + (1 - lo) * s);
+            for (int i = 0; i < LED_COUNT; i++) out[i] = c;
+            break;
+        }
+        case kMixSpiral: {
+            const int arms = 1 + l.amount / 25;
+            const float k = 0.0008f + l.size * 0.00003f, ph = wrap(T * 2, kTau);
+            for (int i = 0; i < LED_COUNT; i++) {
+                const float x = gPx[i] - W / 2, y = (gPy[i] - H / 2) * 2;
+                const float r = sqrtf(x * x + y * y), w = atan2f(y, x) * arms + r * k - ph;
+                const float arm = 0.5f + 0.5f * sinf(w);
+                out[i] = layerCol(l, w * 65536 / kTau / arms + r * 3, arm * arm);
+            }
+            break;
+        }
+        case kMixDots: {
+            const int n = 1 + l.amount / 15;
+            const float r = 180.0f + l.size * 4;
+            for (int k = 0; k < n; k++) {
+                const float bx = tri(T * 0.11 * (1 + hash8(k, 1) / 255.0) + hash8(k, 2) / 255.0) * W;
+                const float by = tri(T * 0.37 * (1 + hash8(k, 3) / 255.0) + hash8(k, 4) / 255.0) * H;
+                for (int i = 0; i < LED_COUNT; i++) {
+                    const float d2 = (gPx[i] - bx) * (gPx[i] - bx) + (gPy[i] - by) * (gPy[i] - by);
+                    if (d2 >= r * r) continue;
+                    const Rgb s = layerCol(l, k * 65536.0f / n, 1 - d2 / (r * r));
+                    out[i] = Rgb{max8(out[i].r, s.r), max8(out[i].g, s.g), max8(out[i].b, s.b)};
+                }
+            }
+            break;
+        }
+        default: break;
+    }
+}
+
+static void drawMix(int slot, const Ctx& c, Rgb* fb) {
+    memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+    const Mix* m = gMixes[slot];
+    if (!m) return;
+    static Rgb layer[LED_COUNT];
+    for (const MixLayer& l : m->layer) {
+        if (l.kind == kMixOff || l.kind >= kMixKindCount) continue;
+        drawLayer(l, c.in.ms, layer);
+        for (int i = 0; i < LED_COUNT; i++) {
+            const Rgb s = layer[i];
+            const uint8_t top = max8(s.r, max8(s.g, s.b));
+            switch (l.blend) {
+                case kBlendLighten: fb[i] = Rgb{max8(fb[i].r, s.r), max8(fb[i].g, s.g), max8(fb[i].b, s.b)}; break;
+                case kBlendOver: fb[i] = add(scale(fb[i], 255 - top), s); break;  // covers by its own brightness
+                case kBlendMask: fb[i] = scale(fb[i], top); break;  // lets the layers below through where it is lit
+                default: fb[i] = add(fb[i], s); break;
+            }
+        }
+    }
+    for (int i = 0; i < LED_COUNT; i++) fb[i] = scale(fb[i], c.look.backBright);
+}
+
 // --- dispatch ---------------------------------------------------------------------------------------
 
 static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
@@ -903,7 +1119,10 @@ static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackAurora: aurora(fb, c); break;
         case kBackWarp: warp(fb, c); break;
         case kBackDna: dna(fb, c); break;
-        default: memset(fb, 0, sizeof(Rgb) * LED_COUNT); break;
+        default:
+            if (isMixBack(back)) drawMix(back - kBackMix, c, fb);
+            else memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+            break;
     }
 }
 

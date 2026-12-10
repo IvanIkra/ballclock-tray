@@ -134,6 +134,26 @@ static Look look(uint8_t back, uint8_t pal, uint8_t style = kStyleSolid, uint8_t
     return l;
 }
 
+// Layered animations to try every layer kind and blend; slot 0 is swapped in
+// by each mix_ scenario. Layer: kind, palette, brightness, speed, size, amount, direction, blend.
+static Mix gSample[6] = {
+    {"Sea", {{kMixWaves, 13, 200, 40, 60, 60, 0, kBlendAdd}, {kMixSparkles, 19, 255, 50, 40, 40, 0, kBlendLighten}, {}}},
+    {"Drive", {{kMixClouds, 23, 120, 30, 50, 30, 0, kBlendAdd}, {kMixComets, 9, 255, 60, 40, 45, 0, kBlendAdd},
+               {kMixRings, 10, 200, 50, 50, 30, 0, kBlendAdd}}},
+    {"Scan", {{kMixGradient, 10, 255, 40, 30, 0, 0, kBlendAdd}, {kMixScanner, 0, 255, 50, 60, 50, 0, kBlendMask}, {}}},
+    {"Disco", {{kMixSpiral, 9, 200, 50, 40, 50, 0, kBlendAdd}, {kMixOrbits, 11, 255, 50, 50, 60, 0, kBlendLighten},
+               {kMixPulse, 19, 255, 40, 30, 30, 0, kBlendMask}}},
+    {"Storm", {{kMixWash, 27, 90, 30, 0, 40, 0, kBlendAdd}, {kMixRain, 19, 255, 50, 50, 60, 0, kBlendOver}, {}}},
+    {"Play", {{kMixDots, 10, 255, 50, 40, 60, 0, kBlendAdd}, {kMixComets, 25, 200, 40, 60, 20, 64, kBlendLighten}, {}}},
+};
+
+static void useSample(Settings& c, int k) {
+    engineSetMix(0, &gSample[k]);
+    c.look.back = kBackMix;
+    c.look.style = kStyleHidden;
+    c.look.backBright = 255;
+}
+
 int main(int argc, char** argv) {
     const std::string out = argc > 1 ? argv[1] : ".";
     engineBegin(42);
@@ -173,6 +193,12 @@ int main(int argc, char** argv) {
         {"back_aurora", look(kBackAurora, 30, kStyleHidden), 12, 34, 0, {0, 3000, 6000, 9000}, nullptr},
         {"back_warp", look(kBackWarp, 19, kStyleHidden), 12, 34, 0, {0, 300, 600, 900}, nullptr},
         {"back_dna", look(kBackDna, 9, kStyleHidden), 12, 34, 0, {0, 1000, 2000, 3000}, nullptr},
+        {"mix_sea", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 0); }},
+        {"mix_drive", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 1); }},
+        {"mix_scan", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 2); }},
+        {"mix_disco", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 3); }},
+        {"mix_storm", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 4); }},
+        {"mix_play", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 5); }},
         {"back_weather_storm", look(kBackWeather, 0), 12, 34, 0, slow,
          [](Settings&, FrameInput& in) { in.weather.code = 95; }},
         {"style_palette", look(kBackNone, 10, kStylePalette), 12, 34, 0, {0}, nullptr},

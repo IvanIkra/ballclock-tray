@@ -80,6 +80,13 @@ display:flex;align-items:center;justify-content:center;font-weight:700;font-size
 .gtile canvas{display:block;width:100%;height:auto}
 .gtile small{font-size:.76rem;color:#f3ede4d9;padding-left:.1rem}
 .gtile.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
+.gtile.new{align-items:center;justify-content:center;border-style:dashed;background:none;aspect-ratio:auto;min-height:4.4rem}
+.gtile.new b{font-size:1.4rem;font-weight:400;color:var(--dim)}
+#secMix{margin:.6rem 0 .2rem;padding:.6rem .7rem .3rem;border:1px solid var(--a);border-radius:12px;background:var(--bg)}
+.layer{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.5rem}
+.layer select{width:auto;max-width:60%}
+.layer .sw{flex:1;height:1.1rem;border-radius:6px;max-width:7rem}
+.blend{margin:.3rem 0 .2rem}.blend .seg button{min-height:2.1rem;font-size:.85rem}.blend .hint{margin-top:.25rem}
 .pals{display:grid;grid-template-columns:repeat(auto-fill,minmax(6.6rem,1fr));gap:.4rem;padding:.1rem}
 .pals:not(.all) .pal:nth-child(n+9):not(.on){display:none}
 .pal{min-height:0;padding:0;border-radius:9px;overflow:hidden;border:2px solid transparent;text-align:left}
@@ -176,7 +183,14 @@ main,header{max-width:92rem}
 <section id="secBack">
 <h2 id="backTitle">Background</h2>
 <div class="chips" id="backs"></div>
-<div id="anims" hidden><div class="gallery" id="animList"></div>
+<div id="anims" hidden><h3 style="margin-top:0">Your own</h3><div class="gallery" id="ownList"></div>
+<div id="secMix" hidden>
+<div class="row"><input type="text" id="mixName" maxlength="31" aria-label="Name" autocomplete="off" style="flex:1">
+<button type="button" class="small" id="mixCopy">Copy</button><button type="button" class="small danger" id="mixDelete">Delete</button></div>
+<p class="hint">Up to three layers, each a kind of motion in its own colours, drawn from the back to the front. The clock follows every change at once.</p>
+<div id="layers"></div>
+</div>
+<h3>Animations</h3><div class="gallery" id="animList"></div>
 <h3>Backgrounds on their own</h3><div class="gallery" id="alsoList"></div></div>
 <p class="hint" id="backHint"></p>
 <div id="palBox"><h3>Colours</h3><div class="pals" id="pals"></div>
@@ -309,6 +323,7 @@ main,header{max-width:92rem}
 
 <h2 id="h-look">Time or animation</h2>
 <p><b>The clock shows</b>: <b>The time</b> puts the digits over a background; <b>An animation</b> opens a gallery of animations without the time. Tap one to show it; Colours, Speed and Size below change it. The gallery also has the backgrounds, running on their own. At night the time comes back, unless Night is off.</p>
+<p><b>Your own</b>: tap <b>Make your own</b> at the top of the gallery for an animation of up to three layers. Each layer is a kind of motion (a colour wash, a gradient, waves, clouds, sparkles, comets, rings, orbits, rain, a scanner, a pulse, a spiral or bouncing dots) in its own colours, brightness, speed and size. The layers are drawn from the back to the front: <b>Add</b> adds a layer's light, <b>Lighten</b> keeps the brighter, <b>Over</b> covers what is behind, and <b>Mask</b> shows the layers behind only where it is lit. The clock keeps four of them; <b>Copy</b> starts a new one from the one on screen.</p>
 <h3>Backgrounds and animations</h3>
 <dl>
 <dt>Off</dt><dd>Only the digits light up.</dd>
@@ -414,7 +429,12 @@ const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Al
 // that also work alone; each with the colours it looks best in (palette index)
 const ANIMS=[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],ALSO=[1,2,3,4,5,6,7,8,10,11,9,12];
 const BEST={1:10,2:30,3:1,4:9,5:10,6:12,7:7,8:15,10:10,11:15,13:21,14:6,15:9,16:10,17:9,18:0,19:30,20:14,21:9,22:10,23:14,24:10,25:13,26:30,27:19,28:9};
-const backName=b=>(BACKS[b]||BACKS[0])[0];
+const BACK_MIX=100,MIX_SLOTS=4;  // settings.h: kBackMix, kMixSlots
+const backName=b=>isMix(b)?(MIXES[b-BACK_MIX]||{name:'Own animation'}).name||'Untitled':(BACKS[b]||BACKS[0])[0];
+const MIX_KINDS=['Off','Colour wash','Gradient','Waves','Clouds','Sparkles','Comets','Rings','Orbits','Rain','Scanner','Pulse','Spiral','Bouncing dots'];
+const BLENDS=['Add','Lighten','Over','Mask'];
+const BLEND_HINT=['Adds its light to the layers below.','Keeps the brighter of this layer and the ones below.',
+'Covers the layers below where it is lit.','Shows the layers below only where this one is lit; it is not drawn itself.'];
 const STYLES=['Solid colour','Palette','Rainbow','Cut out','Glow','No digits'];
 const FONTS=['Plain','Slanted','Wide'];
 const TRANS=['None','Fade','Roll','Fall','Dissolve','Random'];
@@ -544,7 +564,9 @@ function apply(s){
   // a page left open over a firmware update reloads, so it knows the new lists
   if(s.version&&firstVersion&&s.version!=firstVersion&&!uploading)return location.reload();
   firstVersion=firstVersion||s.version||'';
-  st=s;lastPoll=Date.now();render();
+  st=s;lastPoll=Date.now();
+  if(s.animRev!==undefined&&s.animRev!=animRevKnown)setTimeout(syncAnims,50);
+  render();
 }
 function toast(text){const t=$('toast');t.textContent=text;t.classList.add('on');clearTimeout(t.timer);t.timer=setTimeout(()=>t.classList.remove('on'),2200)}
 
@@ -711,11 +733,75 @@ function coverage(f,time){
   if(PV.cov.size>40)PV.cov.clear();
   PV.cov.set(key,cov);return cov;
 }
+// The owner's layered animations: the clock's drawLayer and drawMix
+// (backgrounds.cpp), ball by ball. MIXES holds them as the page edits them.
+const MIXES=[null,null,null,null];
+const isMix=b=>b>=BACK_MIX&&b<BACK_MIX+MIX_SLOTS;
+function layerColors(l,ms){
+  const n=PV.n,out=new Array(n).fill(K),sp=l.speed/50,T=ms/1000*sp,msp=ms*sp,a=l.angle*TAU/256,dx=Math.cos(a),dy=Math.sin(a);
+  const col=(idx,v)=>mul(palAt(l.pal,idx),clamp(v)*l.bright/255),X=i=>PV.gx[i]*128,Y=i=>PV.row[i]*222;
+  const max3=(c,s)=>c.map((v,k)=>Math.max(v,s[k]));
+  switch(l.kind){
+    case 1:for(let i=0;i<n;i++)out[i]=col(T*4000+X(i)*l.amount*.15,1);break;
+    case 2:{const reps=.25+l.size/50;for(let i=0;i<n;i++)out[i]=col((X(i)*dx+Y(i)*dy)/W*65536*reps+T*8000,1);break}
+    case 3:{const k=.0005+(100-l.size)*.00003;for(let i=0;i<n;i++){const x=X(i),y=Y(i),v=Math.sin(x*k+T*2)+Math.sin(y*k*2.2-T*1.6)+Math.sin((x+y)*k*.7+T*1.2);
+      out[i]=col(v*9000+T*3000,1-l.amount/100*(.5-v/6))}break}
+    case 4:{const k=.0004+(100-l.size)*.00002,gap=l.amount/200;for(let i=0;i<n;i++){const x=X(i)*k,y=Y(i)*k,v=Math.sin(x*1.3+T*.7+Math.sin(y*3+T*.4))+Math.sin(y*2.6-T*.5+Math.sin(x*.8));
+      out[i]=col(v*12000+T*1500,(.5+v/4-gap)/(1-gap))}break}
+    case 5:{const P=600+l.size*30;for(let i=0;i<n;i++){const at=msp/P+hsh(i,1)/255,e=Math.floor(at);if(hsh(i*3+e,2)>=2+l.amount*1.3)continue;
+      const f=at-e;out[i]=col(hsh(i*5+e,3)*256,f<.15?f/.15:(1-(f-.15)/.85)**2)}break}
+    case 6:{const m=1+Math.floor(l.amount/15),tr=300+l.size*15,sa=W*Math.abs(dx)+H*Math.abs(dy)+2*tr+400,sx=H*Math.abs(dx)+W*Math.abs(dy);
+      for(let k=0;k<m;k++){const at=(msp+k*3000/m+hsh(k,9)*13)/3000,e=Math.floor(at),f=at-e,lane=(hsh(k*7+e,1)/255-.5)*sx,
+        hx=W/2+dx*(f-.5)*sa-dy*lane,hy=H/2+dy*(f-.5)*sa+dx*lane,idx=hsh(k*7+e,2)*256;
+        for(let i=0;i<n;i++){const px=X(i)-hx,py=Y(i)-hy,al=-(px*dx+py*dy),ac=Math.abs(px*dy-py*dx);if(ac>=150||al<=-150||al>=tr)continue;
+          out[i]=add(out[i],col(idx+Math.max(al,0)*8,(al<0?1+al/150:(1-al/tr)**1.5)*(1-ac/150)))}}
+      break}
+    case 7:{const m=1+Math.floor(l.amount/25),w=120+l.size*4;for(let k=0;k<m;k++){const at=msp/2400+k/m,e=Math.floor(at),f=at-e,c=hsh(k*7+e,4)%n,idx=hsh(k*7+e,3)*256;
+      for(let i=0;i<n;i++){const d=Math.abs(Math.hypot(X(i)-X(c),Y(i)-Y(c))-f*2600);if(d<w)out[i]=add(out[i],col(idx,(1-d/w)*(1-f)))}}break}
+    case 8:{const m=1+Math.floor(l.amount/15),rx=(.15+l.size*.0075)*W/2,ry=rx*.27;for(let k=0;k<m;k++){const dir=k%2?-1:1,th=dir*((T*1.5*(1+(k%3)*.3))%TAU)+k*TAU/m;
+      for(let j=0;j<4;j++){const t=th-dir*j*.15,bx=W/2+rx*Math.cos(t),by=H/2+ry*Math.sin(t);
+        for(let i=0;i<n;i++){const d2=(X(i)-bx)**2+(Y(i)-by)**2;if(d2<67600)out[i]=max3(out[i],col(k*65536/m,(1-d2/67600)*(1-j*.25)))}}}break}
+    case 9:{const len=1+Math.floor(l.size/25),cyc=10+len+(100-l.amount)/10;for(let i=0;i<n;i++){const k=PV.gx[i]>>1,at=ms/1000*(4+hsh(k,1)/64)*sp+hsh(k,3),e=Math.floor(at/cyc);
+      if(hsh(k*3+e,4)>60+l.amount*2)continue;const d=at-e*cyc-1-PV.row[i];if(d<-.5||d>=len)continue;out[i]=col(hsh(k*5+e,2)*256,d<.5?1:(1-d/len)**2)}break}
+    case 10:{const nb=1+Math.floor(l.amount/34),w=.03+l.size*.003,span=W*Math.abs(dx)+H*Math.abs(dy);for(let i=0;i<n;i++){const pr=((X(i)-W/2)*dx+(Y(i)-H/2)*dy)/span+.5;
+      let best=0,bj=0;for(let j=0;j<nb;j++){const v=1-Math.abs(pr-tri(T*.25+j/nb))/w;if(v>best){best=v;bj=j}}if(best>0)out[i]=col(bj*16384+pr*20000,best)}break}
+    case 11:{const s=(.5-.5*Math.cos(frac(T*.5)*TAU))**(1+l.size/20),lo=l.amount/100,c=col(T*2000,lo+(1-lo)*s);out.fill(c);break}
+    case 12:{const arms=1+Math.floor(l.amount/25),k=.0008+l.size*.00003;for(let i=0;i<n;i++){const x=X(i)-W/2,y=(Y(i)-H/2)*2,r=Math.hypot(x,y),w=Math.atan2(y,x)*arms+r*k-(T*2)%TAU,
+      arm=.5+.5*Math.sin(w);out[i]=col(w*65536/TAU/arms+r*3,arm*arm)}break}
+    case 13:{const m=1+Math.floor(l.amount/15),r=180+l.size*4;for(let k=0;k<m;k++){const bx=tri(T*.11*(1+hsh(k,1)/255)+hsh(k,2)/255)*W,by=tri(T*.37*(1+hsh(k,3)/255)+hsh(k,4)/255)*H;
+      for(let i=0;i<n;i++){const d2=(X(i)-bx)**2+(Y(i)-by)**2;if(d2<r*r)out[i]=max3(out[i],col(k*65536/m,1-d2/r/r))}}break}
+  }
+  return out;
+}
+function mixColors(m,ms){
+  let fb=new Array(PV.n).fill(K);if(!m)return fb;
+  for(const l of m.layers){
+    if(!l.kind)continue;
+    const s=layerColors(l,ms);
+    fb=fb.map((c,i)=>{const x=s[i],top=Math.max(...x);
+      return l.blend==1?c.map((v,k)=>Math.max(v,x[k])):l.blend==2?add(mul(c,1-top/255),x):l.blend==3?mul(c,top/255):add(c,x)});
+  }
+  return fb;
+}
+// a Mix as the clock keeps it: the name in 32 bytes, then 8 bytes a layer
+const MIX_FIELDS=['kind','pal','bright','speed','size','amount','angle','blend'];
+function fitBytes(n,max){n=n.replace(/[\x00-\x1f]/g,'');const e=new TextEncoder();while(e.encode(n).length>max)n=n.slice(0,-1);return n}
+function mixHex(m){
+  const b=new Uint8Array(32+8*3);b.set(new TextEncoder().encode(fitBytes(m.name||'',31)));
+  m.layers.forEach((l,j)=>MIX_FIELDS.forEach((f,k)=>b[32+j*8+k]=l[f]));
+  return[...b].map(v=>v.toString(16).padStart(2,'0')).join('');
+}
+function mixFromHex(x){
+  const b=new Uint8Array(x.match(/../g).map(v=>parseInt(v,16))),end=b.indexOf(0);
+  return{name:new TextDecoder().decode(b.slice(0,end<0||end>31?31:end)),
+    layers:[0,1,2].map(j=>Object.fromEntries(MIX_FIELDS.map((f,k)=>[f,b[32+j*8+k]])))};
+}
 // the colour of every ball of look L at T ms
 function lookColors(L,time,T){
   const hidden=L.style==5,cov=hidden?null:coverage(L.font,time),ink=[L.r,L.g,L.b],bb=L.backBright/255,out=[];
+  const own=isMix(L.back)?mixColors(MIXES[L.back-BACK_MIX],T):null;
   for(let i=0;i<PV.n;i++){
-    const bg=mul(backAt(L,i,T),bb);
+    const bg=mul(own?own[i]:backAt(L,i,T),bb);
     if(hidden){out.push(bg);continue}
     const col=L.style==1?palAt(L.pal,PV.gx[i]*128*13+32768):L.style==2?hue(PV.gx[i]*128/20):ink;
     if(L.style==3){out.push(cov[i]?K:L.back==0?mul(ink,110/255):bg);continue}
@@ -825,11 +911,13 @@ function renderBack(){
   let n=$('needWeather');
   if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This background needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
   if(!needWeather&&n)n.remove();
-  $('palBox').hidden=!(uses.includes('p')||st.style==1);
+  const own=isMix(st.back);
+  if(own){$('backHint').textContent='Your own animation, made of layers: change it below.';$('backHint').hidden=false}
+  $('palBox').hidden=own||!(uses.includes('p')||st.style==1);
   mark($('pals'),st.pal);
   for(const[input,,key]of sliders){
     const want={backBright:'b',speed:'s',scale:'z',angle:'a'}[key];
-    if(want)input.parentElement.hidden=!uses.includes(want);
+    if(want)input.parentElement.hidden=own?want!='b':!uses.includes(want);
   }
 }
 function renderMode(){
@@ -851,7 +939,7 @@ function setMode(anim){
   }else{
     let was={};try{was=JSON.parse(localStorage.getItem('clockLook'))||{}}catch(e){}
     const p={style:was.style>=0&&was.style<5?was.style:0};
-    if(ANIMS.includes(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
+    if(ANIMS.includes(st.back)||isMix(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
     set(p);
   }
 }
@@ -863,6 +951,108 @@ function pickAnim(b){
 function animTile(b){
   return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pickAnim(b)}},
     clockCanvas(()=>({...curLook(),back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5})),h('small',{},backName(b)));
+}
+// --- own animations: the gallery's first row and the layer builder ------------------
+let animRevKnown=0,animFetching=false,ownBuilt='',builtSlot=-1;
+const mixSlot=b=>isMix(b)?b-BACK_MIX:-1;
+// one request per slot in the queue: edits made while one is on the way merge
+function sendMix(k,params){
+  const last=queue[queue.length-1];
+  if(last&&last.url=='/api/mix'&&!last.sent&&last.params.slot==k)Object.assign(last.params,params);
+  else queue.push({url:'/api/mix',params:{slot:k,...params}});
+  pump();
+}
+const saveMix=k=>sendMix(k,{op:'',data:mixHex(MIXES[k])});
+// another phone or computer changed them: fetch them again, keeping what is
+// edited here if it is the same
+async function syncAnims(){
+  if(animFetching||busy||queue.length)return;
+  animFetching=true;
+  try{
+    const a=await req('/api/anims');animRevKnown=a.rev;
+    (a.mix||[]).forEach((x,k)=>{if(x!==(MIXES[k]?mixHex(MIXES[k]):null)){MIXES[k]=x?mixFromHex(x):null;builtSlot=-1}});
+    render();
+  }catch(e){}finally{animFetching=false}
+}
+const PRESETS=[
+  ['Sea',[[3,13,200,40,60,60,0,0],[5,19,255,50,40,40,0,1]]],
+  ['Night drive',[[4,23,120,30,50,30,0,0],[6,9,255,60,40,45,0,0],[7,10,200,50,50,30,0,0]]],
+  ['Disco',[[12,9,200,50,40,50,0,0],[8,11,255,50,50,60,0,1],[11,19,255,40,30,30,0,3]]],
+  ['Storm',[[1,27,90,30,0,40,0,0],[9,19,255,50,50,60,0,2]]],
+];
+function newMix(from){
+  const k=MIXES.findIndex(m=>!m);
+  if(k<0)return toast('All four places are taken: delete one first');
+  let m;
+  if(from)m=JSON.parse(JSON.stringify(from));
+  else{const[name,ls]=PRESETS[Math.floor(Math.random()*PRESETS.length)];
+    m={name,layers:[0,1,2].map(j=>Object.fromEntries(MIX_FIELDS.map((f,q)=>[f,(ls[j]||[0,0,255,50,50,50,0,0])[q]])))}}
+  m.name=fitBytes(from?m.name+' 2':m.name,31);
+  MIXES[k]=m;builtSlot=-1;saveMix(k);set({back:BACK_MIX+k,style:5});
+  toast(from?'Copied: change it below':'A new animation: change it below');
+  setTimeout(()=>$('secMix').scrollIntoView({behavior:'smooth',block:'start'}),100);
+}
+function deleteMix(k){
+  if(!confirm('Delete "'+MIXES[k].name+'"? Scenes with it show the plain time instead.'))return;
+  sendMix(k,{op:'clear',data:''});MIXES[k]=null;builtSlot=-1;
+  // the clock turns looks with it into the plain time; the page stays with animations
+  const was=st.back==BACK_MIX+k&&st.style==5;
+  st.looks.forEach(lk=>{if(lk&&lk[0]==BACK_MIX+k){lk[0]=0;if(lk[7]==5)lk[7]=0}});
+  if(st.back==BACK_MIX+k){st.back=0;if(st.style==5)st.style=0}
+  if(was){const o=MIXES.findIndex(Boolean);set(o>=0?{back:BACK_MIX+o,style:5}:{back:13,pal:BEST[13],style:5})}
+  render();toast('Deleted');
+}
+function renderOwn(){
+  const key=MIXES.map(m=>m?m.name:'').join('|');
+  if(key!=ownBuilt){
+    ownBuilt=key;
+    const tiles=MIXES.map((m,k)=>m&&h('button',{type:'button',class:'gtile','data-b':BACK_MIX+k,'aria-pressed':'false','aria-label':m.name,on:{click:()=>set({back:BACK_MIX+k,style:5})}},
+      clockCanvas(()=>({...curLook(),back:BACK_MIX+k,style:5})),h('small',{},m.name||'Untitled'))).filter(Boolean);
+    if(MIXES.some(m=>!m))tiles.push(h('button',{type:'button',class:'gtile new',on:{click:()=>newMix()}},h('b',{},'+'),h('small',{},'Make your own')));
+    $('ownList').replaceChildren(...tiles);
+  }
+}
+// what each layer kind uses: z size, n amount, a direction, with their names
+const MIX_SLIDERS=[null,{n:'Spread'},{z:'Repeats',a:1},{z:'Wave length',n:'Contrast'},{z:'Cloud size',n:'Gaps'},{z:'Fade',n:'How many'},
+{z:'Trail',n:'How many',a:1},{z:'Width',n:'How often'},{z:'Orbit',n:'How many'},{z:'Drop length',n:'How many'},{z:'Width',n:'Bars',a:1},
+{z:'Sharpness',n:'Lowest'},{z:'Twist',n:'Arms'},{z:'Dot size',n:'How many'}];
+function mslider(box,label,val,min,max,fmt,on){
+  const out=h('output',{},fmt(val));
+  const input=h('input',{type:'range','aria-label':label,on:{input:e=>{out.textContent=fmt(+e.target.value);on(+e.target.value)}}});
+  input.min=min;input.max=max;input.value=val;
+  box.append(h('div',{class:'slider'},h('label',{},label),out,input));
+}
+function buildMix(k){
+  builtSlot=k;const m=MIXES[k],box=$('layers');
+  $('mixName').value=m.name;
+  box.replaceChildren(...m.layers.map((l,j)=>{
+    const card=h('div',{class:'layer'}),changed=()=>saveMix(k);
+    const kind=h('select',{'aria-label':'Layer '+(j+1),on:{change:e=>{l.kind=+e.target.value;changed();buildMix(k)}}});
+    options(kind,MIX_KINDS.map((n,i)=>[i,i?n:'Nothing']));kind.value=String(l.kind);
+    card.append(h('div',{class:'row'},h('b',{},j?'Layer '+(j+1):'Layer 1, at the back'),kind));
+    if(!l.kind)return card;
+    if(j){
+      const seg=h('div',{class:'seg'},...BLENDS.map((n,i)=>h('button',{type:'button',class:i==l.blend?'on':'',on:{click:()=>{l.blend=i;changed();buildMix(k)}}},n)));
+      card.append(h('div',{class:'blend'},seg,h('p',{class:'hint'},BLEND_HINT[l.blend])));
+    }
+    const pal=h('select',{'aria-label':'Colours',on:{change:e=>{l.pal=+e.target.value;sw.style.background=palCss(l.pal);changed()}}}),sw=h('span',{class:'sw'});
+    options(pal,PALS.map((n,i)=>[i,n]));pal.value=String(l.pal);sw.style.background=palCss(l.pal);
+    card.append(h('div',{class:'row'},h('label',{},'Colours'),sw,pal));
+    const u=MIX_SLIDERS[l.kind]||{},sl=h('div');
+    mslider(sl,'Brightness',l.bright,0,255,pct,v=>{l.bright=v;changed()});
+    mslider(sl,'Speed',l.speed,0,100,v=>v+'%',v=>{l.speed=v;changed()});
+    if(u.z)mslider(sl,u.z,l.size,0,100,v=>v+'%',v=>{l.size=v;changed()});
+    if(u.n)mslider(sl,u.n,l.amount,0,100,v=>v+'%',v=>{l.amount=v;changed()});
+    if(u.a)mslider(sl,'Direction',l.angle,0,255,v=>Math.round(v*360/256)+'°',v=>{l.angle=v;changed()});
+    card.append(sl);
+    return card;
+  }));
+}
+function renderMix(){
+  const k=mixSlot(st.back),show=st.style==5&&k>=0&&!!MIXES[k];
+  $('secMix').hidden=!show;
+  if(show&&builtSlot!=k)buildMix(k);
+  if(!show)builtSlot=-1;
 }
 function renderDigits(){
   mark($('styles'),st.style);mark($('fonts'),st.font);mark($('trans'),st.trans);
@@ -935,7 +1125,7 @@ function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderHero();renderScenes();renderMode();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
+  renderOwn();renderHero();renderScenes();renderMode();renderMix();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
@@ -952,6 +1142,9 @@ function build(){
   chips($('styles'),STYLES,'style');
   $('styles').lastChild.hidden=true;  // No digits: the Animation switch above
   $('modeTime').onclick=()=>setMode(false);$('modeAnim').onclick=()=>setMode(true);
+  $('mixName').onchange=e=>{const k=mixSlot(st.back);if(k<0||!MIXES[k])return;MIXES[k].name=fitBytes(e.target.value.trim()||'Untitled',31);e.target.value=MIXES[k].name;saveMix(k);ownBuilt='';render()};
+  $('mixDelete').onclick=()=>{const k=mixSlot(st.back);if(k>=0&&MIXES[k])deleteMix(k)};
+  $('mixCopy').onclick=()=>{const k=mixSlot(st.back);if(k>=0&&MIXES[k])newMix(MIXES[k])};
   $('animList').replaceChildren(...ANIMS.map(animTile));$('alsoList').replaceChildren(...ALSO.map(animTile));
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
@@ -1128,6 +1321,7 @@ async function reset(wifi){
     catch(e){offline=true;status();await new Promise(r=>setTimeout(r,3000))}
   }
   firstVersion=st.version||'';
+  try{const a=await req('/api/anims');animRevKnown=a.rev;(a.mix||[]).forEach((x,k)=>MIXES[k]=x?mixFromHex(x):null)}catch(e){}
   offline=false;document.body.classList.remove('loading');pvInit();build();render();status();requestAnimationFrame(tick);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
   helpInit();tourInit();

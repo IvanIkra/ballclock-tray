@@ -60,6 +60,52 @@ static const char* const kNightNames[kNightCount] = {"Off", "Schedule", "Light s
 
 static constexpr int kSceneCount = 12;
 
+// --- the owner's own animations ---------------------------------------------------
+// Kept in files of their own (LittleFS), not in Settings, so they leave the
+// settings layout as it was. A look shows one by its `back`: kBackMix + slot
+// for a layered one, kBackPaint + slot for a painted one.
+static constexpr uint8_t kBackMix = 100;
+static constexpr int kMixSlots = 4;
+static constexpr uint8_t kBackPaint = 110;
+static constexpr int kPaintSlots = 4;
+inline bool isMixBack(uint8_t b) { return b >= kBackMix && b < kBackMix + kMixSlots; }
+inline bool isPaintBack(uint8_t b) { return b >= kBackPaint && b < kBackPaint + kPaintSlots; }
+
+// A layered animation: up to three layers drawn bottom to top, each a kind of
+// motion in a palette, mixed onto the ones below.
+enum MixKind : uint8_t {
+    kMixOff, kMixWash, kMixGradient, kMixWaves, kMixClouds, kMixSparkles, kMixComets,
+    kMixRings, kMixOrbits, kMixRain, kMixScanner, kMixPulse, kMixSpiral, kMixDots, kMixKindCount
+};
+enum MixBlend : uint8_t { kBlendAdd, kBlendLighten, kBlendOver, kBlendMask, kBlendCount };
+static const char* const kMixKindNames[kMixKindCount] = {
+    "Off", "Colour wash", "Gradient", "Waves", "Clouds", "Sparkles", "Comets",
+    "Rings", "Orbits", "Rain", "Scanner", "Pulse", "Spiral", "Bouncing dots",
+};
+static const char* const kBlendNames[kBlendCount] = {"Add", "Lighten", "Over", "Mask"};
+
+static constexpr int kMixLayers = 3;
+struct MixLayer {
+    uint8_t kind, pal, bright, speed, size, amount, angle, blend;  // speed, size, amount 0..100
+};
+struct Mix {
+    char name[32];  // UTF-8, zero-padded
+    MixLayer layer[kMixLayers];
+};
+static_assert(sizeof(Mix) == 56, "the page sends a Mix as 56 bytes");
+
+inline void sanitizeMix(Mix& m) {
+    m.name[sizeof(m.name) - 1] = 0;
+    for (auto& l : m.layer) {
+        if (l.kind >= kMixKindCount) l.kind = kMixOff;
+        if (l.pal >= 31) l.pal = 0;
+        if (l.speed > 100) l.speed = 100;
+        if (l.size > 100) l.size = 100;
+        if (l.amount > 100) l.amount = 100;
+        if (l.blend >= kBlendCount) l.blend = kBlendAdd;
+    }
+}
+
 struct Look {
     uint8_t back;
     uint8_t pal;
@@ -187,7 +233,7 @@ inline void defaultSettings(Settings& s) {
 
 // Fixes values that could come from an older or damaged flash image.
 inline void sanitizeLook(Look& l) {
-    if (l.back >= kBackCount) l.back = kBackNone;
+    if (l.back >= kBackCount && !isMixBack(l.back) && !isPaintBack(l.back)) l.back = kBackNone;
     if (l.pal >= 31) l.pal = 0;
     if (l.speed > 100) l.speed = 100;
     if (l.scale > 100) l.scale = 100;
@@ -206,7 +252,7 @@ struct Field {
 
 #define SF(name, member, lo, hi) {name, offsetof(Settings, member), sizeof(Settings::member), lo, hi}
 static const Field kFields[] = {
-    SF("back", look.back, 0, kBackCount - 1),
+    SF("back", look.back, 0, 113),  // up to kBackPaint + kPaintSlots - 1; sanitizeLook drops the gaps
     SF("pal", look.pal, 0, 30),
     SF("backBright", look.backBright, 0, 255),
     SF("speed", look.speed, 0, 100),

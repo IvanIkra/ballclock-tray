@@ -28,6 +28,7 @@
 #include <EEPROM.h>
 #include <ESPmDNS.h>
 #include <HTTPClient.h>
+#include <LittleFS.h>
 #include <WebServer.h>
 #include <WiFi.h>
 #include <NeoPixelBus.h>
@@ -47,7 +48,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.4";  // shown on the settings page
+static constexpr char kVersion[] = "1.5";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -152,9 +153,51 @@ static void loadSettings() {
 
 static void saveLater() { saveAt = millis() + 3000; }
 
+// --- the owner's own animations ------------------------------------------------------
+// One small file each on the spare flash partition (LittleFS), apart from the
+// settings, whose layout stays as it was: /mix0../mix3 hold a Mix as is.
+
+static Mix mixes[kMixSlots];
+static bool mixUsed[kMixSlots];
+static uint8_t mixDirty = 0;  // bit k: /mix<k> to be written with the next save
+static bool filesOk = false;
+static uint32_t animRev = 1;  // changes with every edit, so other open pages fetch them again
+
+static String mixPath(int k) { return String("/mix") + k; }
+
+static void loadAnims() {
+    filesOk = LittleFS.begin(true);  // formats the partition on the first start
+    if (!filesOk) Serial.println("files: LittleFS did not mount, own animations are not kept");
+    for (int k = 0; k < kMixSlots; k++) {
+        File f;
+        if (filesOk) f = LittleFS.open(mixPath(k), "r");
+        mixUsed[k] = f && f.read(reinterpret_cast<uint8_t*>(&mixes[k]), sizeof(Mix)) == sizeof(Mix);
+        if (f) f.close();
+        if (mixUsed[k]) sanitizeMix(mixes[k]);
+        engineSetMix(k, mixUsed[k] ? &mixes[k] : nullptr);
+    }
+}
+
+static void saveAnims() {
+    for (int k = 0; k < kMixSlots && filesOk; k++) {
+        if (!(mixDirty >> k & 1)) continue;
+        if (!mixUsed[k]) {
+            LittleFS.remove(mixPath(k));
+            continue;
+        }
+        File f = LittleFS.open(mixPath(k), "w");
+        if (f) {
+            f.write(reinterpret_cast<const uint8_t*>(&mixes[k]), sizeof(Mix));
+            f.close();
+        }
+    }
+    mixDirty = 0;
+}
+
 static void saveSettings() {
     EEPROM.put(0, cfg);
     EEPROM.commit();
+    saveAnims();
 }
 
 // --- output ----------------------------------------------------------------------
@@ -371,6 +414,10 @@ static void sendMeta() {
     appendList(j, "chimes", kChimeNames, kChimeCount);
     j += ',';
     appendList(j, "nights", kNightNames, kNightCount);
+    j += ',';
+    appendList(j, "mixKinds", kMixKindNames, kMixKindCount);
+    j += ',';
+    appendList(j, "blends", kBlendNames, kBlendCount);
     // palette colours for the swatches on the page: 16 x "rrggbb" each
     j += F(",\"palettes\":[");
     for (int p = 0; p < PALETTE_COUNT; p++) {
@@ -455,7 +502,9 @@ static void sendState() {
         }
         j += ']';
     }
-    j += F("],\"version\":\"");
+    j += F("],\"animRev\":");
+    j += animRev;
+    j += F(",\"version\":\"");
     j += kVersion;
     j += F("\",\"ip\":\"");
     j += WiFi.localIP().toString();
@@ -507,6 +556,7 @@ static void handleSet() {
         if (server.hasArg(f.name)) fieldSet(cfg, f, server.arg(f.name).toInt());
     }
     if (cfg.brightMin > cfg.brightMax) std::swap(cfg.brightMin, cfg.brightMax);
+    sanitizeLook(cfg.look);  // back between the built-in and the own animations
     if (server.hasArg("lat") || server.hasArg("lon")) {
         if (server.hasArg("lat")) cfg.lat = constrain(server.arg("lat").toFloat(), -90.0f, 90.0f);
         if (server.hasArg("lon")) cfg.lon = constrain(server.arg("lon").toFloat(), -180.0f, 180.0f);
@@ -533,6 +583,84 @@ static void handleSet() {
     }
     saveLater();
     sendState();
+}
+
+// --- own animations over HTTP: bytes as hex, so they pass in a form and in JSON ------
+
+static void appendHex(String& j, const void* data, size_t n) {
+    static const char kHex[] = "0123456789abcdef";
+    const uint8_t* b = static_cast<const uint8_t*>(data);
+    for (size_t i = 0; i < n; i++) {
+        j += kHex[b[i] >> 4];
+        j += kHex[b[i] & 15];
+    }
+}
+
+static bool parseHex(const String& s, void* data, size_t n) {
+    if (s.length() != n * 2) return false;
+    uint8_t* b = static_cast<uint8_t*>(data);
+    for (size_t i = 0; i < 2 * n; i++) {
+        const char c = s[i];
+        const int d = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+        if (d < 0) return false;
+        b[i / 2] = i % 2 ? b[i / 2] << 4 | d : d;
+    }
+    return true;
+}
+
+// {"rev":n,"mix":["hex" or null, ...]}
+static void sendAnims() {
+    String j;
+    j.reserve(32 + kMixSlots * (2 * sizeof(Mix) + 3));
+    j += F("{\"rev\":");
+    j += animRev;
+    j += F(",\"mix\":[");
+    for (int k = 0; k < kMixSlots; k++) {
+        if (k) j += ',';
+        if (!mixUsed[k]) {
+            j += F("null");
+            continue;
+        }
+        j += '"';
+        appendHex(j, &mixes[k], sizeof(Mix));
+        j += '"';
+    }
+    j += F("]}");
+    server.send(200, F("application/json"), j);
+}
+
+// The look and the scenes that showed a deleted animation fall back to the plain time.
+static void forgetBack(uint8_t back) {
+    auto fix = [back](Look& l) {
+        if (l.back != back) return;
+        l.back = kBackNone;
+        if (l.style == kStyleHidden) l.style = kStyleSolid;
+    };
+    fix(cfg.look);
+    for (auto& s : cfg.scenes) fix(s);
+}
+
+// slot = 0..3 and data = the Mix as hex, or op = clear. Written to flash with
+// the next deferred save, so dragging a slider does not wear it.
+static void handleMix() {
+    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
+    if (k < 0 || k >= kMixSlots) return server.send(400, F("text/plain"), F("bad slot"));
+    if (server.arg("op") == "clear") {
+        mixUsed[k] = false;
+        engineSetMix(k, nullptr);
+        forgetBack(kBackMix + k);
+    } else {
+        Mix m;
+        if (!parseHex(server.arg("data"), &m, sizeof(m))) return server.send(400, F("text/plain"), F("bad data"));
+        sanitizeMix(m);
+        mixes[k] = m;
+        mixUsed[k] = true;
+        engineSetMix(k, &mixes[k]);
+    }
+    mixDirty |= 1 << k;
+    animRev++;
+    saveLater();
+    server.send(204);
 }
 
 // op = save | load | clear, slot = 0..7
@@ -628,6 +756,8 @@ static void startOnline() {
     server.on("/api/state", sendState);
     server.on("/api/set", HTTP_POST, handleSet);
     server.on("/api/scene", HTTP_POST, handleScene);
+    server.on("/api/anims", sendAnims);
+    server.on("/api/mix", HTTP_POST, handleMix);
     server.on("/api/chime", HTTP_POST, [] {
         engineChimeNow(millis());
         server.send(204);
@@ -798,6 +928,7 @@ void setup() {
     analogReadResolution(10);  // 0..1023, the scale the engine expects
     analogSetPinAttenuation(kLightPin, ADC_11db);  // up to about 3.1 V
     loadSettings();
+    loadAnims();
     setenv("TZ", cfg.tz, 1);
     tzset();
     engineBegin(uint32_t(ESP.getEfuseMac()) ^ esp_random());
