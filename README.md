@@ -330,17 +330,19 @@ LED pitch: `make docs`.
     moving previews, the animations first and then the backgrounds on their
     own. Going back to the time restores the digits and the background from
     before. Scene tiles with an animation carry its name with a ▶;
-  - **your own animations**: up to four, each of up to three layers. A
-    layer is a kind of motion (colour wash, gradient, waves, clouds,
-    sparkles, comets, rings, orbits, rain, scanner, pulse, spiral, bouncing
-    dots) with its own palette, brightness, speed, size, amount and
-    direction, mixed onto the layers behind it by adding, keeping the
-    brighter, covering or masking. They are built on the page, which runs
-    the clock's formulas for its previews, and the clock follows every
-    change at once. They live in small files on the spare flash partition
-    (LittleFS), not in the settings, so adding them left the settings as
-    they were; a deleted one turns the scenes that showed it into the plain
-    time;
+  - **your own animations**, made in a studio: a screen of its own with
+    the animation pinned at the top while it is changed. Up to four
+    layered ones start from ready-made mixes (Sea, Storm, Fireplace…):
+    up to three layers, each a kind of motion (colour wash, gradient,
+    waves, clouds, sparkles, comets, rings, orbits, rain, scanner, pulse,
+    spiral, bouncing dots) with its own palette, brightness, speed, size,
+    amount and direction, shown on its own in a small preview, mixed onto
+    the layers behind by adding, keeping the brighter, covering or masking,
+    and hidden for a while if wanted. The page runs the clock's formulas
+    for its previews, and the clock follows every change at once. They
+    live in small files on the spare flash partition (LittleFS), not in
+    the settings, so adding them left the settings as they were; a deleted
+    one turns the scenes that showed it into the plain time;
   - **painted animations**: up to four more, drawn ball by ball on a big
     picture of the clock in 16 colours of the owner's choice. Up to 32
     frames each, with copy, move, shift, mirror, undo, a faint view of the

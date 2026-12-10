@@ -1099,7 +1099,7 @@ static void drawMix(int slot, const Ctx& c, Rgb* fb) {
     if (!m) return;
     static Rgb layer[LED_COUNT];
     for (const MixLayer& l : m->layer) {
-        if (l.kind == kMixOff || l.kind >= kMixKindCount) continue;
+        if (l.kind == kMixOff || l.kind >= kMixKindCount || l.blend & kLayerHidden) continue;
         drawLayer(l, c.in.ms, layer);
         for (int i = 0; i < LED_COUNT; i++) {
             const Rgb s = layer[i];

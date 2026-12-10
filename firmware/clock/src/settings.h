@@ -87,6 +87,7 @@ static const char* const kMixKindNames[kMixKindCount] = {
 static const char* const kBlendNames[kBlendCount] = {"Add", "Lighten", "Over", "Mask"};
 
 static constexpr int kMixLayers = 3;
+static constexpr uint8_t kLayerHidden = 0x80;  // in MixLayer::blend: kept, but not drawn
 struct MixLayer {
     uint8_t kind, pal, bright, speed, size, amount, angle, blend;  // speed, size, amount 0..100
 };
@@ -128,7 +129,10 @@ inline void sanitizeMix(Mix& m) {
         if (l.speed > 100) l.speed = 100;
         if (l.size > 100) l.size = 100;
         if (l.amount > 100) l.amount = 100;
+        const uint8_t hidden = l.blend & kLayerHidden;
+        l.blend &= ~kLayerHidden;
         if (l.blend >= kBlendCount) l.blend = kBlendAdd;
+        l.blend |= hidden;
     }
 }
 
