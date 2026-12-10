@@ -124,6 +124,15 @@ def back_ok(b: int) -> bool:
     return b < builtin or BACK_MIX <= b < BACK_MIX + MIX_SLOTS or BACK_PAINT <= b < BACK_PAINT + PAINT_SLOTS
 
 
+def scene_name(name: str) -> str:
+    """setSceneName() in main.cpp: no quotes, backslashes or control
+    characters, at most 23 bytes, cut at a whole character."""
+    name = "".join(c for c in name if c >= " " and c not in '"\\')
+    while len(name.encode()) > 23:
+        name = name[:-1]
+    return name
+
+
 def factory_scenes() -> list[dict | None]:
     """The saved scenes after a reset: factoryScene() in settings.h, the
     rest of the slots empty."""
@@ -162,6 +171,7 @@ class Clock:
     def reset(self):
         self.cfg = dict(DEFAULTS)
         self.scenes = factory_scenes()
+        self.names = [""] * len(self.scenes)
         self.lat, self.lon, self.tz, self.place = 55.75, 37.62, "MSK-3", "Moscow"
         self.weather = None
         self.mixes = [None] * MIX_SLOTS  # hex, as the clock sends them
@@ -177,6 +187,7 @@ class Clock:
         s["scenes"] = sum(1 << i for i, sc in enumerate(self.scenes) if sc)
         s["scene"] = next((i for i, sc in enumerate(self.scenes) if sc == look), -1)
         s["looks"] = [[sc[k] for k in LOOK] if sc else None for sc in self.scenes]
+        s["names"] = list(self.names)
         s.update(rssi=-68, uptime=int(time.time() - self.started), wifiRetries=0, light=540)
         s.update(lat=round(self.lat, 3), lon=round(self.lon, 3), tz=self.tz, place=self.place, ip="192.0.2.10")
         s["animRev"] = self.anim_rev
@@ -223,11 +234,18 @@ class Clock:
             return False
         op = args.get("op")
         if op == "save":
+            if "name" in args:
+                self.names[slot] = scene_name(args["name"])
+            elif not self.scenes[slot]:
+                self.names[slot] = ""  # a new scene starts unnamed
             self.scenes[slot] = self.look()
+        elif op == "name":
+            self.names[slot] = scene_name(args.get("name", ""))
         elif op == "load" and self.scenes[slot]:
             self.cfg.update(self.scenes[slot])
         elif op == "clear":
             self.scenes[slot] = None
+            self.names[slot] = ""
         return True
 
     def anims(self) -> dict:

@@ -78,6 +78,20 @@ class PageTest(unittest.TestCase):
         for preset in re.findall(r"\[\[(\d+(?:,\d+){7})\]", SCRIPT):
             self.assertLess(int(preset.split(",")[0]), kinds)
 
+    def test_look_groups_hold_every_background_once(self):
+        groups = re.search(r"const GROUPS=\[(.*?)\];", SCRIPT).group(1)
+        backs = [int(n) for lst in re.findall(r"\[((?:\d+,?)+)\]", groups) for n in lst.split(",")]
+        self.assertEqual(sorted(backs), list(range(len(mock.meta()["backs"]))))
+        for b in re.findall(r"(\d+):\d+", re.search(r"const BEST=\{(.*?)\}", SCRIPT).group(1)):
+            self.assertIn(int(b), backs)
+
+    def test_scene_names_fit_the_firmware(self):
+        text = (CLOCK / "src" / "main.cpp").read_text()
+        size = int(re.search(r"kNameBytes = (\d+);", text).group(1))
+        self.assertIn(f"fitBytes(n.replace(/[\"\\\\]/g,'').trim(),{size - 1})", SCRIPT)
+        self.assertIn(f"maxlength:'{size - 1}'", SCRIPT)
+        self.assertEqual(mock.scene_name('a"b\\c' + "я" * 20), "abc" + "я" * 10)
+
     def test_paintings_match_the_firmware(self):
         text = (CLOCK / "src" / "settings.h").read_text()
         page = re.search(r"const BACK_PAINT=(\d+),PAINT_SLOTS=(\d+),PAINT_FRAMES=(\d+);", SCRIPT).groups()

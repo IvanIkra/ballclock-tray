@@ -282,7 +282,10 @@ LED pitch: `make docs`.
     the same way: the page gets the ball layout, the digit grid and the fonts
     from the clock (`/api/meta`) and draws a still frame of each look with
     the clock's palettes and its background formulas; the one on the clock
-    is outlined; tap + to keep the current look, Edit to replace or delete;
+    is outlined; tap + to keep the current look and give it a name of its
+    own (Morning, Party…; without one it is called after what it shows),
+    Edit to rename, replace or delete; the name shows under the tile and
+    under the preview at the top;
     switching scenes by itself is a switch, with how often shown under it
     (presets from every minute to once a day, or your own hours and minutes);
   - backgrounds, palettes as colour strips and digit colours as swatches;
@@ -325,11 +328,13 @@ LED pitch: `make docs`.
   - fonts: plain 3×5, slanted 3×5, wide 4×5; styles: solid colour, palette,
     rainbow, inverse (digits cut out of the background), glow (a halo around
     the digits); the colon fades in and out;
-  - **time or animation**: a switch at the top of the look; Animation hides
-    the digits (the night mode still shows the time) and opens a gallery of
-    moving previews, the animations first and then the backgrounds on their
-    own. Going back to the time restores the digits and the background from
-    before. Scene tiles with an animation carry its name with a ▶;
+  - **one look gallery**: every background and animation in one place,
+    grouped by feel (Calm, Lively, Sky and weather, Your own), each a
+    moving tile; on a phone each group is a row that swipes sideways.
+    **Show the time** puts the digits over the chosen look or leaves the
+    look alone (the night mode still shows the time); Dark without the
+    time leaves every ball off. Under the gallery, only the settings the
+    chosen look has. Scene tiles without the time say so;
   - **your own animations**, made in a studio: a screen of its own with
     the animation pinned at the top while it is changed. Up to four
     layered ones start from ready-made mixes (Sea, Storm, Fireplace…):
@@ -364,8 +369,10 @@ LED pitch: `make docs`.
   sunset lava lamp) and four animations without it (heart, fireflies,
   swirl, snake), and has room for two more; save, replace or delete them on
   the page, step through them with the button, or let the clock change them
-  every N minutes (switching by itself leaves out the animations, so the
-  time is never gone for long). A settings reset brings the ten back.
+  every N minutes (switching by itself leaves out the scenes without the
+  time, so it is never gone for long). Their names live in a small file
+  next to the own animations, so naming them left the settings as they
+  were. A settings reset brings the ten back, unnamed.
 - **Smooth changes**: a new scene, background or style, the night mode, the
   hourly animation and the scrolling address blend in over 0.6 s; brightness
   glides. The previews on the settings page move as the clock does: the

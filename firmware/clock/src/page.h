@@ -64,18 +64,23 @@ input[type=range]{grid-column:1/-1;width:100%;accent-color:var(--a);height:1.6re
 .clockview svg{display:block;width:100%;height:auto}
 #hero{margin:.2rem 0 .9rem;padding:.7rem .6rem;border-radius:var(--r);background:#0b0a09;border:1px solid var(--line)}
 #hero p{margin:.45rem .2rem 0;font-size:.8rem;color:#f3ede48c;display:flex;justify-content:space-between;gap:.5rem}
-.scene{position:relative;aspect-ratio:3.3;border-radius:12px;border:2px solid var(--line);padding:.2rem .3rem;overflow:hidden;min-height:0;
-display:flex;align-items:center;justify-content:center;font-weight:700;font-size:1.05rem;background:var(--bg)}
-.scene.empty{border-style:dashed;color:var(--dim);font-weight:400;font-size:1.4rem}
+.scene{position:relative;border-radius:12px;border:2px solid var(--line);padding:.25rem .3rem .2rem;overflow:hidden;min-height:0;
+display:flex;flex-direction:column;align-items:stretch;gap:.15rem;text-align:left;background:var(--bg)}
+.scene.empty{border-style:dashed;color:var(--dim);font-weight:400;font-size:1.4rem;align-items:center;justify-content:center;min-height:4.6rem}
+.scene .cap{display:flex;gap:.35rem;align-items:baseline;font-size:.8rem;font-weight:600;white-space:nowrap;overflow:hidden}
+.scene .cap span{overflow:hidden;text-overflow:ellipsis}.scene .cap small{color:var(--dim);font-weight:400;flex:none}
+#sceneEdit{margin-top:.6rem;padding:.6rem .7rem;border:1px solid var(--a);border-radius:12px}
+#sceneEdit .row{padding-top:0}#sceneEdit input{flex:1;min-width:0}
 .scene.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
-.scene .n{position:absolute;left:.35rem;top:.15rem;font-size:.7rem;color:#fff;text-shadow:0 0 3px #000;font-weight:600}
+
 .scene:not(.empty){background:#0b0a09}.scene .clockview{width:100%}
 .scene .x{position:absolute;right:.3rem;top:.25rem;display:none;background:#000b;color:#fff;font-size:.68rem;font-weight:600;padding:.05rem .35rem;border-radius:6px}
 .editing .scene:not(.empty) .x{display:flex}
-.scene .badge{position:absolute;right:.3rem;bottom:.2rem;background:#000b;color:#fff;font-size:.66rem;font-weight:600;padding:.05rem .4rem;border-radius:6px;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.editing .scene .badge{display:none}
 .clockview canvas{display:block;width:100%;height:auto}
 .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.2rem,1fr));gap:.45rem}
+.strip{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:8.2rem;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:.35rem;scrollbar-width:thin}
+.strip>*{scroll-snap-align:start}
+#effBox{margin-top:.4rem;border-top:1px solid var(--line)}
 .gtile{min-height:0;padding:.3rem .3rem .2rem;border-radius:10px;background:#0b0a09;border:2px solid var(--line);display:flex;flex-direction:column;gap:.2rem;text-align:left}
 .gtile canvas{display:block;width:100%;height:auto}
 .gtile small{font-size:.76rem;color:#f3ede4d9;padding-left:.1rem}
@@ -163,6 +168,7 @@ code{font:.85em ui-monospace,Menlo,monospace}
 /* Tablet and landscape: the look on the left, the rest of the settings on the right */
 @media (min-width:760px){
 main,header{max-width:62rem;padding-left:1.2rem;padding-right:1.2rem}
+.strip{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(8.2rem,1fr));overflow:visible}
 .cols{display:flex;gap:1rem;align-items:flex-start}
 .colL,.colC{flex:1;min-width:0}
 #helpPage article{max-width:44rem}
@@ -187,12 +193,12 @@ main,header{max-width:92rem}
 <p id="loading">Connecting to the clock…</p>
 <div id="offline">The clock does not answer. Check that it is plugged in and that this phone or computer is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
 <div class="cols"><div class="colL"><div class="colA">
-<div id="hero" class="clockview" hidden><div id="heroClock"></div><p><span id="heroNote">Your look, about as the clock shows it</span><span id="heroScene"></span></p></div>
+<div id="hero" class="clockview" hidden><div id="heroClock"></div><p><span id="heroScene"></span><span id="heroNote"></span></p></div>
 
 <section id="secScenes">
 <h2>Scenes <button class="small" id="editScenes">Edit</button></h2>
 <div class="scenes" id="scenes"></div>
-<div class="actions" id="sceneEdit" hidden></div>
+<div id="sceneEdit" hidden></div>
 <p class="hint" id="sceneHint"></p>
 <div class="actions" id="sceneSave" hidden></div>
 <div class="row" style="margin-top:.4rem"><label for="autoScene">Switch scenes by itself<br><small class="hint" id="autoHint"></small></label><input type="checkbox" class="switch" id="autoScene"></div>
@@ -201,30 +207,26 @@ main,header{max-width:92rem}
 </section>
 
 </div><div class="colB">
-<section id="secMode">
-<h2>The clock shows</h2>
-<div class="seg" id="mode"><button type="button" id="modeTime">The time</button><button type="button" id="modeAnim">An animation</button></div>
-<p class="hint" id="modeHint"></p>
-</section>
-
-<section id="secBack">
-<h2 id="backTitle">Background</h2>
-<div class="chips" id="backs"></div>
-<div id="anims" hidden><h3 style="margin-top:0">Your own</h3><div class="gallery" id="ownList"></div>
+<section id="secLook">
+<h2>Look</h2>
+<div class="row" style="padding-top:0"><label for="showTime">Show the time<br><small class="hint" id="timeHint"></small></label><input type="checkbox" class="switch" id="showTime"></div>
+<div id="looks"></div>
+<h3>Your own</h3>
+<div class="gallery strip" id="ownList"></div>
 <div class="actions" style="margin-top:.5rem"><button type="button" class="small primary" id="ownEdit" hidden></button></div>
-<h3>Animations</h3><div class="gallery" id="animList"></div>
-<h3>Backgrounds on their own</h3><div class="gallery" id="alsoList"></div></div>
+<div id="effBox">
+<h3 id="effTitle"></h3>
 <p class="hint" id="backHint"></p>
 <div id="palBox"><h3>Colours</h3><div class="pals" id="pals"></div>
 <div class="actions"><button class="small" id="morePals">More colours</button></div></div>
 <div id="backSliders"></div>
+</div>
 </section>
 
 <section id="secDigits">
 <h2>Digits</h2>
 <h3 style="margin-top:0">Style</h3>
 <div class="chips" id="styles"></div>
-<p class="hint" id="noDigitsHint" hidden>The clock shows the background alone, as an animation. At night the time comes back.</p>
 <div id="colorBox"><h3>Colour</h3><div class="colors" id="colors"></div></div>
 <div id="contrastBox"></div>
 <div id="shapeBox"><h3>Font</h3>
@@ -236,7 +238,7 @@ main,header{max-width:92rem}
 
 <section id="secBright">
 <h2>Brightness</h2>
-<p class="hint" style="margin:0 0 .4rem">How bright the whole clock is, digits and background together. The background's own level, next to the digits, is under Background.</p>
+<p class="hint" style="margin:0 0 .4rem">How bright the whole clock is, digits and background together. The background's own level, next to the digits, is under Look.</p>
 <div class="row"><label for="autoBright">Follow the room light<br><small class="hint">dim in a dark room, bright by day</small></label><input type="checkbox" class="switch" id="autoBright"></div>
 <div id="brightSliders"></div>
 <p class="note" id="lightNow"></p>
@@ -376,20 +378,23 @@ main,header{max-width:92rem}
 <ul>
 <li>Tap a scene to show it on the clock. The tile with the orange frame is on now.</li>
 <li>To keep a look of your own, set it up below and tap <b>+</b>.</li>
-<li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you replace or delete any scene.</li>
-<li><b>Switch scenes by itself</b> steps through the saved scenes with the time, leaving out the animations; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes. The button on the clock reaches every scene.</li>
-<li>Scenes with an animation carry its name with a <b>&#9654;</b> in the corner.</li>
+<li>A new scene asks for a name: Morning, Party, whatever you like. Without one it is called after what it shows.</li>
+<li>Changed a scene? <b>Save changes</b> keeps them in it; <b>Edit</b> lets you rename, replace or delete any scene.</li>
+<li><b>Switch scenes by itself</b> steps through the saved scenes with the time, leaving out those without it; <b>Next scene</b> sets how often: from every minute to once a day, or your own hours and minutes. The button on the clock reaches every scene.</li>
+<li>Scenes without the time say <b>no time</b> under the picture.</li>
 <li>The pictures move about as the clock does; fire, the snake, Life and a few others are only imitated.</li>
 </ul>
 
-<h2 id="h-look">Time or animation</h2>
-<p><b>The clock shows</b>: <b>The time</b> puts the digits over a background; <b>An animation</b> opens a gallery of animations without the time. Tap one to show it; Colours, Speed and Size below change it. The gallery also has the backgrounds, running on their own. At night the time comes back, unless Night is off.</p>
-<p><b>Your own</b>: <b>Make your own</b> at the top of the animation gallery opens the studio, a screen of its own with the animation pinned at the top while you change it; <b>Done</b> or the phone's Back returns. Start from a ready-made layered animation (Sea, Storm, Fireplace…) or a painting, empty or with a heart. Later, <b>Edit</b> under the row, or a second tap on the chosen tile, opens it again. The clock keeps four of each kind; <b>Copy</b> starts a new one from the one in the studio.</p>
+<h2 id="h-look">The look</h2>
+<p>Everything the clock can show is in one gallery under <b>Look</b>, grouped by feel: <b>Calm</b> backgrounds, <b>Lively</b> animations, <b>Sky and weather</b> from outside, and <b>Your own</b>. On a phone each group is a row: swipe it sideways for more. The pictures move about as the clock does.</p>
+<p><b>Show the time</b> puts the digits over whatever is chosen; turned off, the clock shows the look alone. <b>Dark</b> without the time leaves every ball off: the clock looks switched off, and with Night on it still shows the time at night.</p>
+<p>Under the gallery are the settings of the chosen look: its <b>Colours</b>, <b>Background level</b> (or <b>Brightness</b> without the time), <b>Speed</b>, <b>Size</b> and <b>Direction</b>, where it has them.</p>
+<p><b>Your own</b>: <b>Make your own</b> at the end of the Your own row opens the studio, a screen of its own with the animation pinned at the top while you change it; <b>Done</b> or the phone's Back returns. Start from a ready-made layered animation (Sea, Storm, Fireplace…) or a painting, empty or with a heart. Later, <b>Edit</b> under the row, or a second tap on the chosen tile, opens it again. The clock keeps four of each kind; <b>Copy</b> starts a new one from the one in the studio.</p>
 <p><b>Layered</b>: up to three layers, each one kind of motion (a colour wash, a gradient, waves, clouds, sparkles, comets, rings, orbits, rain, a scanner, a pulse, a spiral or bouncing dots) in its own colours, brightness, speed and size. Layer 1 is the background; each next layer goes over the ones before it: <b>Add</b> adds its light, <b>Lighten</b> keeps the brighter, <b>Over</b> covers what is behind, <b>Mask</b> shows the layers behind only where it is lit. Every layer shows its own small preview; tap it to change it, <b>Hide</b> takes it away for a while, on the clock too, until <b>Show</b>.</p>
 <p><b>Painted</b>: tap or drag over the big clock to paint in the colour picked below it, tap a ball of that colour again to rub it out; the striped circle rubs out too. Up to 32 frames: add a copy or an empty one, move them, show the frame before faintly, set how long each shows and whether they fade into each other; Fill, Clear, the arrows (move the picture) and Mirror work on the frame on screen, Undo takes back the last ones.</p>
 <h3>Backgrounds and animations</h3>
 <dl>
-<dt>Off</dt><dd>Only the digits light up.</dd>
+<dt>Dark</dt><dd>No background: only the digits light up, or, without the time, nothing at all.</dd>
 <dt>Gradient</dt><dd>Colours flowing across the clock; Direction turns the flow.</dd>
 <dt>Noise</dt><dd>Slow clouds of colour.</dd>
 <dt>Fire</dt><dd>Flames rising from the bottom.</dd>
@@ -488,12 +493,15 @@ const BACK_HINT=['Only the digits light up.','Colours flowing across the clock.'
 const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Alcohol','Lava','Party','Rainbow','Rainbow stripes',
 'Clouds','Ocean','Forest','Sunset','Blue and red','Optimus','Warm','Cold','Hot','Pink','Comfy','Cyberpunk','Girl','Christmas',
 'Acid','Blue smoke','Gummy','Leo','Aurora'];
-// the gallery in Animation mode: made to be watched first, then backgrounds
-// that also work alone; each with the colours it looks best in (palette index)
-const ANIMS=[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],ALSO=[1,2,3,4,5,6,7,8,10,11,9,12];
+// The look gallery: every background and animation, by feel; each with the
+// colours it looks best in (palette index). Your own come after them.
+const GROUPS=[['Calm',[0,19,1,2,8,4,26,6,14,5,11]],['Lively',[3,7,13,15,16,17,18,20,21,22,23,24,25,27,28,10]],['Sky and weather',[9,12]]];
 const BEST={1:10,2:30,3:1,4:9,5:10,6:12,7:7,8:15,10:10,11:15,13:21,14:6,15:9,16:10,17:9,18:0,19:30,20:14,21:9,22:10,23:14,24:10,25:13,26:30,27:19,28:9};
 const BACK_MIX=100,MIX_SLOTS=4;  // settings.h: kBackMix, kMixSlots
-const backName=b=>{const o=ownOf(b);return o?(o.list[b-o.base]||{name:'Own animation'}).name||'Untitled':(BACKS[b]||BACKS[0])[0]};
+const backName=b=>{const o=ownOf(b);return o?(o.list[b-o.base]||{name:'Own animation'}).name||'Untitled':b?(BACKS[b]||BACKS[0])[0]:'Dark'};
+// a scene's name: the owner's, or what it shows
+const sceneName=i=>(st.names||[])[i]||(st.looks[i]?backName(st.looks[i][0]):'');
+const fitSceneName=n=>fitBytes(n.replace(/["\\]/g,'').trim(),23);
 const MIX_KINDS=['Off','Colour wash','Gradient','Waves','Clouds','Sparkles','Comets','Rings','Orbits','Rain','Scanner','Pulse','Spiral','Bouncing dots'];
 const BLENDS=['Add','Lighten','Over','Mask'];
 const BLEND_HINT=['Adds its light to the layers below.','Keeps the brighter of this layer and the ones below.',
@@ -938,8 +946,8 @@ function renderHero(){
   if(!PV.n)return;
   $('hero').hidden=false;
   if(!$('heroClock').firstChild)$('heroClock').append(clockCanvas(curLook,true));
-  $('heroNote').textContent=st.style==5?'Your animation, about as the clock shows it':'Your look, about as the clock shows it';
-  $('heroScene').textContent=st.scene>=0?'Scene '+(st.scene+1):'not saved';
+  $('heroScene').textContent=st.scene>=0?(st.scene+1)+' \u00B7 '+sceneName(st.scene):'Not saved as a scene';
+  $('heroNote').textContent=st.style==5?'without the time':'about as the clock shows it';
 }
 
 // --- sections ----------------------------------------------------------------------------
@@ -948,13 +956,13 @@ function renderScenes(){
   const box=$('scenes');box.classList.toggle('editing',editing);
   box.replaceChildren(...st.looks.map((lk,i)=>{
     if(!lk)return h('button',{type:'button',class:'scene empty','aria-label':'Save the current look as scene '+(i+1),on:{click:()=>saveScene(i)}},'+');
-    const anim=lk[7]==5,name=backName(lk[0]);
-    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),'aria-label':'Scene '+(i+1)+': '+name+(anim?', animation':''),on:{click:()=>sceneTap(i)}},
-      h('span',{class:'clockview'},clockCanvas(lookOf(lk))),h('span',{class:'n'},String(i+1)),
-      anim?h('span',{class:'badge'},'\u25B6 '+name):'',h('span',{class:'x'},'Edit'));
+    const name=sceneName(i),time=lk[7]!=5;
+    return h('button',{type:'button',class:'scene'+(i==(editing?editSlot:st.scene)?' on':''),'aria-label':'Scene '+(i+1)+': '+name+(time?'':', without the time'),on:{click:()=>sceneTap(i)}},
+      h('span',{class:'clockview'},clockCanvas(lookOf(lk))),
+      h('span',{class:'cap'},h('small',{},String(i+1)),h('span',{},name),time?'':h('small',{},'no time')),h('span',{class:'x'},'Edit'));
   }));
   const saved=st.looks.filter(Boolean).length;
-  $('sceneHint').textContent=editing?'Tap a scene to replace it with the current look or to delete it. Tap + to add one.':
+  $('sceneHint').textContent=editing?'Tap a scene to rename it, replace it with the current look or delete it. Tap + to add one.':
     !saved?'Set up a look below, then tap + to keep it. The button on the clock steps through saved scenes.':
     st.scene<0?'The current look is not saved. Tap + to keep it.':'Tap a scene to show it. The button on the clock steps through them.';
   if(!saved)editing=false;
@@ -966,7 +974,7 @@ function renderScenes(){
   $('editScenes').hidden=!saved;$('editScenes').textContent=editing?'Done':'Edit';
   renderSceneEdit();
   const auto=st.playlist>0;
-  const timed=st.looks.filter(l=>l&&l[7]!=5).length;  // the animations without the time are left out
+  const timed=st.looks.filter(l=>l&&l[7]!=5).length;  // the looks without the time are left out
   $('autoScene').checked=auto;$('autoScene').disabled=timed<2&&!auto;
   $('autoHint').textContent=timed<2?'needs two saved scenes with the time':'goes through the saved scenes with the time in turn';
   $('playlistBox').hidden=!auto;
@@ -977,72 +985,94 @@ function renderScenes(){
 }
 const PLAYLIST=[[1,'every minute'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour'],[120,'every 2 hours'],[1440,'once a day']];
 let customOpen=false;
-function saveScene(i){send('/api/scene',{op:'save',slot:i});st.looks[i]=LOOK.map(k=>st[k]);st.scene=i;render();toast('Saved as scene '+(i+1))}
-let editSlot=-1;
+let editSlot=-1,naming=-1,editBuilt='';
+function saveScene(i){
+  const fresh=!st.looks[i];
+  send('/api/scene',{op:'save',slot:i});st.looks[i]=LOOK.map(k=>st[k]);st.scene=i;
+  if(fresh){(st.names=st.names||[])[i]='';naming=i}  // a new scene: offer to name it
+  render();toast('Saved as scene '+(i+1));
+}
+function nameScene(i,name){
+  name=fitSceneName(name);
+  if(name==((st.names||[])[i]||''))return;
+  (st.names=st.names||[])[i]=name;send('/api/scene',{op:'name',slot:i,name});render();
+}
 function sceneTap(i){
+  naming=-1;
   if(!editing){send('/api/scene',{op:'load',slot:i});st.scene=i;LOOK.forEach((k,j)=>st[k]=st.looks[i][j]);render();return}
   editSlot=i;render();
 }
+// under the tiles: the name of a scene just saved, or all that can be done to
+// the one tapped while editing
 function renderSceneEdit(){
-  const box=$('sceneEdit'),i=editSlot;
-  box.hidden=!editing||i<0||!st.looks[i];
-  if(box.hidden)return;
-  box.replaceChildren(h('span',{style:'align-self:center;font-weight:600'},'Scene '+(i+1)+':'),
+  const box=$('sceneEdit'),i=editing?editSlot:naming;
+  box.hidden=i<0||!st.looks[i];
+  if(box.hidden){editBuilt='';return}
+  const key=i+(editing?'e':'n');
+  if(key==editBuilt)return;
+  editBuilt=key;
+  const input=h('input',{type:'text',maxlength:'23',autocomplete:'off','aria-label':'Name of scene '+(i+1),placeholder:backName(st.looks[i][0]),
+    on:{change:e=>nameScene(i,e.target.value),keydown:e=>{if(e.key=='Enter'){e.target.blur();if(!editing){naming=-1;render()}}}}});
+  input.value=(st.names||[])[i]||'';
+  const row=h('div',{class:'row'},h('label',{},'Name'),input);
+  if(!editing){
+    box.replaceChildren(h('p',{class:'hint',style:'margin:0 0 .4rem'},'Saved as scene '+(i+1)+'. A name of its own, if you like; without one it is called after what it shows.'),row,
+      h('div',{class:'actions'},h('button',{type:'button',class:'small primary',on:{click:()=>{nameScene(i,input.value);naming=-1;render()}}},'Done')));
+    return;
+  }
+  box.replaceChildren(h('b',{},'Scene '+(i+1)),row,h('div',{class:'actions'},
     h('button',{type:'button',class:'small',on:{click:()=>{editSlot=-1;saveScene(i)}}},'Replace with the current look'),
-    h('button',{type:'button',class:'small danger',on:{click:()=>{send('/api/scene',{op:'clear',slot:i});st.looks[i]=null;editSlot=-1;render();toast('Scene '+(i+1)+' deleted')}}},'Delete'));
+    h('button',{type:'button',class:'small danger',on:{click:()=>{send('/api/scene',{op:'clear',slot:i});st.looks[i]=null;(st.names||[])[i]='';editSlot=-1;render();toast('Scene '+(i+1)+' deleted')}}},'Delete')));
 }
-function renderBack(){
-  const b=BACKS[st.back]||BACKS[0],uses=b[1];
-  mark($('backs'),st.back);
-  let hint=BACK_HINT[st.back]||'';
+// --- the look: one gallery of every background and animation, with or without the time
+function lookTile(b){
+  return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pick(b)}},
+    clockCanvas(()=>({...curLook(),back:b,pal:b==st.back?st.pal:BEST[b]??st.pal})),h('small',{},backName(b)));
+}
+function pick(b){
+  if(b==st.back)return;
+  const p={back:b,pal:BEST[b]??st.pal};
+  if(BACKS[b]&&BACKS[b][2]=='weather'&&!st.weatherOn){p.weatherOn=1;toast('Weather forecast turned on')}
+  set(p);
+}
+// the time off keeps the digits' style on this phone, so it comes back as it was
+function showTime(on){
+  if(on==(st.style!=5))return;
+  if(!on){try{localStorage.setItem('digitStyle',st.style)}catch(e){}set({style:5});return}
+  let was=0;try{was=+localStorage.getItem('digitStyle')||0}catch(e){}
+  set({style:was>=0&&was<5?was:0});
+}
+let lookShown=false;
+function renderLook(){
+  const time=st.style!=5,own=!!ownOf(st.back),b=BACKS[st.back]||BACKS[0],uses=own?'b':b[1];
+  $('showTime').checked=time;
+  $('timeHint').textContent=time?'the digits over the look below':'the look alone'+(st.nightSrc?'; at night the time comes back':'');
+  $('secDigits').hidden=!time;
+  for(const t of $('secLook').querySelectorAll('.gtile[data-b]')){const on=+t.dataset.b==st.back;t.classList.toggle('on',on);t.setAttribute('aria-pressed',on)}
+  if(!lookShown){
+    // the chosen tile in sight in its row
+    lookShown=true;
+    const t=$('secLook').querySelector('.gtile.on'),row=t&&t.parentElement;
+    if(row&&row.scrollWidth>row.clientWidth)row.scrollLeft=t.offsetLeft-row.offsetLeft-8;
+  }
+  $('effTitle').textContent=backName(st.back);
+  let hint=own?'Your own animation: Edit above opens it in the studio.':st.back?BACK_HINT[st.back]||'':
+    time?'No background: only the digits light up.':'Nothing lights up: the clock looks switched off'+(st.nightSrc?', and at night it shows the time.':'.');
   if(b[2]=='place')hint+=' Place: '+placeText()+'.';
-  if(b[2]=='weather')hint+=st.weatherOn?' Place: '+placeText()+'.':'';
-  $('backHint').textContent=hint;
-  $('backHint').hidden=!hint;
-  const needWeather=b[2]=='weather'&&!st.weatherOn;
+  if(b[2]=='weather'&&st.weatherOn)hint+=' Place: '+placeText()+'.';
+  $('backHint').textContent=hint;$('backHint').hidden=!hint;
+  const needWeather=!own&&b[2]=='weather'&&!st.weatherOn;
   let n=$('needWeather');
-  if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This background needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
+  if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This one needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
   if(!needWeather&&n)n.remove();
-  const own=!!ownOf(st.back);
-  if(own){$('backHint').textContent='Your own animation: Edit under Your own opens it in the studio.';$('backHint').hidden=false}
-  $('palBox').hidden=own||!(uses.includes('p')||st.style==1);
+  $('palBox').hidden=own||!(uses.includes('p')||(time&&st.style==1));
   mark($('pals'),st.pal);
   for(const[input,,key]of sliders){
     const want={backBright:'b',speed:'s',scale:'z',angle:'a'}[key];
-    if(want)input.parentElement.hidden=own?want!='b':!uses.includes(want);
+    if(want)input.parentElement.hidden=!st.back||!uses.includes(want);
   }
-}
-function renderMode(){
-  const anim=st.style==5;
-  mark($('mode'),anim?1:0);
-  $('modeHint').textContent=anim?'An animation without the time'+(st.nightSrc?'; at night the clock shows the time again.':'.'):'The time over a background of your choice.';
-  $('secDigits').hidden=anim;
-  $('backTitle').textContent=anim?'Animation':'Background';
-  $('backs').hidden=anim;$('anims').hidden=!anim;
-  for(const b of $('anims').querySelectorAll('.gtile')){const on=+b.dataset.b==st.back;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
-}
-function setMode(anim){
-  if(anim==(st.style==5))return;
-  // the clock look is kept on the phone, so coming back from an animation
-  // brings back its digits and background
-  if(anim){
-    try{localStorage.setItem('clockLook',JSON.stringify({style:st.style,back:st.back,pal:st.pal}))}catch(e){}
-    set(st.back?{style:5}:{style:5,back:13,pal:BEST[13]});
-  }else{
-    let was={};try{was=JSON.parse(localStorage.getItem('clockLook'))||{}}catch(e){}
-    const p={style:was.style>=0&&was.style<5?was.style:0};
-    if(ANIMS.includes(st.back)||ownOf(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
-    set(p);
-  }
-}
-function pickAnim(b){
-  const p={back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5};
-  if(BACKS[b][2]=='weather'&&!st.weatherOn){p.weatherOn=1;toast('Weather forecast turned on')}
-  set(p);
-}
-function animTile(b){
-  return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pickAnim(b)}},
-    clockCanvas(()=>({...curLook(),back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5})),h('small',{},backName(b)));
+  $('s_backBright').parentElement.querySelector('label').textContent=time?'Background level':'Brightness';
+  $('levelHint').hidden=!time;
 }
 // --- own animations: the gallery's "Your own" row and the studio -------------------
 // Both kinds go the same way: kept in MIXES and PAINTS as the page edits them,
@@ -1104,17 +1134,16 @@ function newOwn(o,m){
   const k=o.list.findIndex(x=>!x);
   if(k<0)return toast('All four places are taken: delete one first');
   m.name=fitBytes(m.name,31);o.list[k]=m;builtFor='';openLayer=0;
-  saveOwn(o,k);set({back:o.base+k,style:5});studioGo('edit',true);
+  saveOwn(o,k);set({back:o.base+k});studioGo('edit',true);
   $('studio').scrollTop=0;
 }
 function deleteOwn(o,k){
   if(!confirm('Delete "'+o.list[k].name+'"? Scenes with it show the plain time instead.'))return;
   sendOwn(o,k,{op:'clear',data:''});o.list[k]=null;builtFor='';
-  // the clock turns looks with it into the plain time; the page stays with animations
-  const b=o.base+k,was=st.back==b&&st.style==5;
+  // the clock turns looks with it into the plain time (forgetBack in main.cpp)
+  const b=o.base+k;
   st.looks.forEach(lk=>{if(lk&&lk[0]==b){lk[0]=0;if(lk[7]==5)lk[7]=0}});
   if(st.back==b){st.back=0;if(st.style==5)st.style=0}
-  if(was){const x=OWN.flatMap(o=>o.list.map((m,j)=>m&&o.base+j)).find(Boolean);set(x?{back:x,style:5}:{back:13,pal:BEST[13],style:5})}
   if(!$('studio').hidden)studioClose();
   render();toast('Deleted');
 }
@@ -1124,19 +1153,19 @@ function renderOwn(){
   if(key!=ownBuilt){
     ownBuilt=key;
     const tiles=OWN.flatMap(o=>o.list.map((m,k)=>m&&h('button',{type:'button',class:'gtile','data-b':o.base+k,'aria-pressed':'false','aria-label':m.name,
-      on:{click:()=>st.back==o.base+k&&st.style==5?studioGo('edit'):set({back:o.base+k,style:5})}},
-      clockCanvas(()=>({...curLook(),back:o.base+k,style:5})),h('small',{},m.name||'Untitled'))).filter(Boolean));
+      on:{click:()=>st.back==o.base+k?studioGo('edit'):pick(o.base+k)}},
+      clockCanvas(()=>({...curLook(),back:o.base+k})),h('small',{},m.name||'Untitled'))).filter(Boolean));
     tiles.push(h('button',{type:'button',class:'gtile new',on:{click:()=>studioGo('new')}},h('b',{},'+'),h('small',{},'Make your own')));
     $('ownList').replaceChildren(...tiles);
   }
-  const o=ownOf(st.back),m=o&&st.style==5&&o.list[st.back-o.base];
+  const o=ownOf(st.back),m=o&&o.list[st.back-o.base];
   $('ownEdit').hidden=!m;
   if(m)$('ownEdit').textContent='✎ Edit “'+(m.name||'Untitled')+'”';
 }
 // --- the studio
 function renderStudio(){
   if($('studio').hidden||!st){builtFor='';pt.play=false;return}
-  const o=ownOf(st.back),k=o?st.back-o.base:-1,edit=location.hash=='#edit'&&st.style==5&&o&&!!o.list[k];
+  const o=ownOf(st.back),k=o?st.back-o.base:-1,edit=location.hash=='#edit'&&o&&!!o.list[k];
   $('studioNew').hidden=edit;$('studioEdit').hidden=!edit;
   if(!edit){
     $('studioTitle').textContent='Make your own';
@@ -1318,7 +1347,7 @@ function renderDigits(){
   $('transNow').disabled=st.trans==0;
   const none=st.style==5;
   $('colorBox').hidden=none||st.style==1||st.style==2||(st.style==3&&st.back!=0);
-  $('shapeBox').hidden=none;$('noDigitsHint').hidden=!none;
+  $('shapeBox').hidden=none;
   // nothing to give way on a dark background, and cut-out digits need the light around them
   $('contrastBox').hidden=none||st.style==3||st.back==0;
   markColor($('colors'),hex(st.r,st.g,st.b));
@@ -1384,30 +1413,29 @@ function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderOwn();renderHero();renderScenes();renderMode();renderStudio();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
+  renderOwn();renderHero();renderScenes();renderLook();renderStudio();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
 function build(){
-  chips($('backs'),BACKS.map(b=>b[0]),'back',i=>BACKS[i][2]=='weather'&&!st.weatherOn?(toast('Weather forecast turned on'),{weatherOn:1}):{});
+  $('looks').replaceChildren(...GROUPS.flatMap(([name,list])=>[h('h3',{},name),h('div',{class:'gallery strip'},...list.map(lookTile))]));
+  $('showTime').onchange=e=>showTime(e.target.checked);
   $('morePals').onclick=()=>{const a=$('pals').classList.toggle('all');$('morePals').textContent=a?'Fewer colours':'More colours'};
   $('pals').replaceChildren(...PALS.map((n,i)=>h('button',{type:'button',class:'pal','aria-label':n,on:{click:()=>set({pal:i})}},h('span',{style:'background:'+palCss(i)}),h('small',{},n))));
   const bs=$('backSliders');
-  slider(bs,'backBright','Background level',0,255,v=>v?pct(v)+' of the digits':'off');
-  $('s_backBright').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background only; the digits stay as bright as they are. Lower it to make the digits stand out.'));
+  slider(bs,'backBright','Background level',0,255,v=>!v?'off':st.style==5?pct(v):pct(v)+' of the digits');
+  $('s_backBright').parentElement.append(h('p',{class:'hint',id:'levelHint',style:'grid-column:1/-1;margin:0'},'Dims the background only; the digits stay as bright as they are. Lower it to make the digits stand out.'));
   slider(bs,'speed','Speed',0,100,v=>v+'%');
   slider(bs,'scale','Size',0,100,v=>v+'%');
   slider(bs,'angle','Direction',0,255,v=>Math.round(v*360/256)+'°');
   chips($('styles'),STYLES,'style');
-  $('styles').lastChild.hidden=true;  // No digits: the Animation switch above
-  $('modeTime').onclick=()=>setMode(false);$('modeAnim').onclick=()=>setMode(true);
+  $('styles').lastChild.hidden=true;  // No digits: Show the time, above
   const cur=()=>{const o=ownOf(st.back),k=o?st.back-o.base:-1;return o&&o.list[k]?[o,k]:[]};
   $('ownName').onchange=e=>{const[o,k]=cur();if(!o)return;o.list[k].name=fitBytes(e.target.value.trim()||'Untitled',31);e.target.value=o.list[k].name;saveOwn(o,k);render()};
   $('ownDelete').onclick=()=>{const[o,k]=cur();if(o)deleteOwn(o,k)};
   $('ownCopy').onclick=()=>{const[o,k]=cur();if(o)newOwn(o,{...o.from(o.hex(o.list[k])),name:o.list[k].name+' 2'})};
   $('ownEdit').onclick=()=>studioGo('edit');
   $('studioBack').onclick=studioClose;
-  $('animList').replaceChildren(...ANIMS.map(animTile));$('alsoList').replaceChildren(...ALSO.map(animTile));
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
   $('s_contrast').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background where it comes close to the digits in colour and brightness, so they read from across the room. For every scene.'));
@@ -1482,8 +1510,7 @@ function helpInit(){
 const TOUR=[
   [null,'Welcome to your clock','This page sets it up from any phone or computer on the same Wi-Fi. A short tour of what is where?'],
   ['secScenes','Scenes','Finished looks. Tap one to show it on the clock. On the clock itself, tap the ring on the top edge for the next scene, double tap for the next background.'],
-  ['secMode','Time or animation','Show the time over a background, or switch to An animation: a gallery of animations without the time.'],
-  ['secBack','Your own look','Pick a background or an animation, its colours and the digits here and below; the clock follows at once. Then tap + under Scenes to keep the look.'],
+  ['secLook','The look','Everything the clock can show, in one gallery: calm, lively, the sky and weather, and your own. Show the time puts the digits over it, or leaves the look alone. The clock follows at once; tap + under Scenes to keep it.'],
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
   ['secNight','Night','From 23:00 to 7:00 only dim digits stay on. Change the hours and the colour here, or turn it off.'],
   ['secPlace','Your town','Find it here: it sets the time zone, the colour of the sky and the weather.'],

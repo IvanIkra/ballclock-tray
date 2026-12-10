@@ -48,7 +48,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.7";  // shown on the settings page
+static constexpr char kVersion[] = "1.8";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -165,6 +165,12 @@ static uint8_t mixDirty = 0, paintDirty = 0;  // bit k: the file to be written w
 static bool filesOk = false;
 static uint32_t animRev = 1;  // changes with every edit, so other open pages fetch them again
 
+// The scenes' names, UTF-8, empty when the owner gave none; in /names, apart
+// from the settings too.
+static constexpr int kNameBytes = 24;
+static char sceneNames[kSceneCount][kNameBytes];
+static bool namesDirty = false;
+
 static String mixPath(int k) { return String("/mix") + k; }
 static String paintPath(int k) { return String("/paint") + k; }
 
@@ -191,6 +197,8 @@ static void writeFile(const String& path, bool used, const void* data, size_t n)
 static void loadAnims() {
     filesOk = LittleFS.begin(true);  // formats the partition on the first start
     if (!filesOk) Serial.println("files: LittleFS did not mount, own animations are not kept");
+    if (!readFile("/names", sceneNames, sizeof(sceneNames))) memset(sceneNames, 0, sizeof(sceneNames));
+    for (auto& n : sceneNames) n[kNameBytes - 1] = 0;
     for (int k = 0; k < kMixSlots; k++) {
         mixUsed[k] = readFile(mixPath(k), &mixes[k], sizeof(Mix));
         if (mixUsed[k]) sanitizeMix(mixes[k]);
@@ -208,7 +216,31 @@ static void saveAnims() {
         if (mixDirty >> k & 1) writeFile(mixPath(k), mixUsed[k], &mixes[k], sizeof(Mix));
     for (int k = 0; k < kPaintSlots; k++)
         if (paintDirty >> k & 1) writeFile(paintPath(k), paintUsed[k], &paints[k], sizeof(Paint));
+    if (namesDirty) writeFile("/names", true, sceneNames, sizeof(sceneNames));
     mixDirty = paintDirty = 0;
+    namesDirty = false;
+}
+
+// A name as the page sends it: no quotes, backslashes or control characters,
+// so it goes into the JSON as it is, cut at a whole character.
+static void setSceneName(int slot, const String& name) {
+    char* out = sceneNames[slot];
+    size_t n = 0;
+    for (size_t i = 0; i < name.length() && n < kNameBytes - 1; i++) {
+        const uint8_t c = name[i];
+        if (c < 32 || c == '"' || c == '\\') continue;
+        out[n++] = c;
+    }
+    // a multi-byte character cut at the end goes
+    size_t lead = n;
+    while (lead && (uint8_t(out[lead - 1]) & 0xC0) == 0x80) lead--;
+    if (lead && uint8_t(out[lead - 1]) >= 0xC0) {
+        const uint8_t c = out[lead - 1];
+        const size_t need = c >= 0xF0 ? 4 : c >= 0xE0 ? 3 : 2;
+        if (n - (lead - 1) < need) n = lead - 1;
+    }
+    out[n] = 0;
+    namesDirty = true;
 }
 
 static void saveSettings() {
@@ -485,7 +517,7 @@ static void sendMeta() {
 
 static void sendState() {
     String j;
-    j.reserve(1400);
+    j.reserve(1800);
     j += '{';
     for (int i = 0; i < kFieldCount; i++) {
         j += '"';
@@ -518,6 +550,13 @@ static void sendState() {
             j += b[k];
         }
         j += ']';
+    }
+    j += F("],\"names\":[");
+    for (int s = 0; s < kSceneCount; s++) {
+        if (s) j += ',';
+        j += '"';
+        j += sceneNames[s];
+        j += '"';
     }
     j += F("],\"animRev\":");
     j += animRev;
@@ -716,14 +755,19 @@ static void handleScene() {
     const String op = server.arg("op");
     if (slot < 0 || slot >= kSceneCount) return server.send(400, F("text/plain"), F("bad slot"));
     if (op == "save") {
+        if (server.hasArg("name")) setSceneName(slot, server.arg("name"));
+        else if (!(cfg.sceneMask >> slot & 1)) setSceneName(slot, "");  // a new scene starts unnamed
         cfg.scenes[slot] = cfg.look;
         cfg.sceneMask |= 1 << slot;
+    } else if (op == "name") {
+        setSceneName(slot, server.arg("name"));
     } else if (op == "load" && (cfg.sceneMask >> slot & 1)) {
         cfg.look = cfg.scenes[slot];
         playlistScene = slot;
         playlistAt = millis();
     } else if (op == "clear") {
         cfg.sceneMask &= ~(1 << slot);
+        setSceneName(slot, "");
     }
     saveLater();
     sendState();
@@ -819,6 +863,8 @@ static void startOnline() {
     server.on("/api/reset", HTTP_POST, [] {
         const bool wifi = server.arg("wifi") == "1";
         defaultSettings(cfg);
+        memset(sceneNames, 0, sizeof(sceneNames));
+        namesDirty = true;
         saveSettings();
         server.send(204);
         delay(300);  // let the reply go out
