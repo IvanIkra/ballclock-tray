@@ -7,6 +7,7 @@ The handlers copy main.cpp: form-encoded POSTs, every change answered with the
 full state, values clamped to the field limits.
 """
 
+import contextlib
 import json
 import re
 import sys
@@ -31,6 +32,11 @@ def _enum_counts(text: str) -> dict[str, int]:
         names = [n for n in names if n]
         for i, n in enumerate(names):
             counts[n] = i
+    # and the plain constants, some made of others (kPalTotal = kPalBuiltIn + kUserPals)
+    for name, expr in re.findall(r"static constexpr (?:int|uint8_t) (\w+) = ([\w +-]+);", text):
+        terms = re.findall(r"[+-]?\s*\w+", expr)
+        with contextlib.suppress(KeyError, ValueError):
+            counts[name] = sum((-1 if t.strip().startswith("-") else 1) * (counts[w] if (w := t.strip(" +-")) in counts else int(w, 0)) for t in terms)
     return counts
 
 
@@ -116,6 +122,8 @@ def _const(name: str) -> int:
 BACK_MIX, MIX_SLOTS, BACK_PAINT, PAINT_SLOTS = (_const(n) for n in ("kBackMix", "kMixSlots", "kBackPaint", "kPaintSlots"))
 MIX_BYTES = 56  # sizeof(Mix)
 PAINT_BYTES = 2132  # sizeof(Paint)
+PAL_BUILT_IN, USER_PALS = _const("kPalBuiltIn"), _const("kUserPals")
+PAL_BYTES = 84  # sizeof(UserPal)
 
 
 def back_ok(b: int) -> bool:
@@ -176,6 +184,8 @@ class Clock:
         self.weather = None
         self.mixes = [None] * MIX_SLOTS  # hex, as the clock sends them
         self.paints = [None] * PAINT_SLOTS
+        self.pals = [None] * USER_PALS
+        self.svc = {"mode": "off", "c": "ffffff", "i": 0, "level": 80, "step": 300}
         self.anim_rev = 1
 
     def look(self):
@@ -249,7 +259,56 @@ class Clock:
         return True
 
     def anims(self) -> dict:
-        return {"rev": self.anim_rev, "mix": self.mixes, "paint": self.paints}
+        return {"rev": self.anim_rev, "mix": self.mixes, "paint": self.paints, "pal": self.pals}
+
+    def service(self, args: dict[str, str] | None = None) -> dict:
+        """handleService(): the test the clock shows instead of the time, and
+        what the service page shows about the clock."""
+        for k, v in (args or {}).items():
+            if k == "mode" and v in ("off", "fill", "ball", "chase", "cycle"):
+                self.svc["mode"] = v
+            elif k in ("i", "level", "step") and v.isdigit():
+                lo, hi = {"i": (0, 127), "level": (1, 255), "step": (40, 2000)}[k]
+                self.svc[k] = min(max(int(v), lo), hi)
+            elif k == "c" and re.fullmatch(r"[0-9a-fA-F]{6}", v):
+                self.svc["c"] = v
+        chase = int(time.time() * 1000 / self.svc["step"]) % 128
+        return {
+            "mode": self.svc["mode"], "ball": chase if self.svc["mode"] == "chase" else self.svc["i"],
+            "leds": 128, "ma": 900, "maxMa": 2500, "light": 540, "heap": 180000, "minHeap": 150000, "cpu": 160,
+            "reset": 1, "sketch": 1061189, "sketchFree": 1966080, "fsUsed": 16384, "fsTotal": 131072,
+            "rssi": -68, "channel": 6, "uptime": int(time.time() - self.started), "version": "mock",
+        }
+
+    def pal(self, args: dict[str, str]) -> bool:
+        """handlePal(): slot and data as hex, or op=clear; whatever used a
+        deleted palette takes the first one."""
+        try:
+            slot = int(args.get("slot", ""))
+        except ValueError:
+            return False
+        if not 0 <= slot < USER_PALS:
+            return False
+        if args.get("op") == "clear":
+            self.pals[slot] = None
+            pal = PAL_BUILT_IN + slot
+            for look in [self.cfg, *[sc for sc in self.scenes if sc]]:
+                if look["pal"] == pal:
+                    look["pal"] = 0
+            for k, m in enumerate(self.mixes):
+                if m:
+                    b = bytearray.fromhex(m)
+                    for j in range(3):
+                        if b[32 + j * 8 + 1] == pal:
+                            b[32 + j * 8 + 1] = 0
+                    self.mixes[k] = b.hex()
+        else:
+            data = args.get("data", "")
+            if len(data) != 2 * PAL_BYTES or not re.fullmatch(r"[0-9a-fA-F]*", data):
+                return False
+            self.pals[slot] = data.lower()
+        self.anim_rev += 1
+        return True
 
     def own(self, args: dict[str, str], items: list, size: int, base: int) -> bool:
         """handleMix() and handlePaint(): slot and data as hex, or op=clear;
@@ -310,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
             self._json(CLOCK.state())
         elif path == "/api/anims":
             self._json(CLOCK.anims())
+        elif path == "/api/service":
+            self._json(CLOCK.service())
         elif path == "/update":
             self.send_response(302)
             self.send_header("Location", "/#update")
@@ -342,6 +403,10 @@ class Handler(BaseHTTPRequestHandler):
             mix = path == "/api/mix"
             ok = CLOCK.own(args, *((CLOCK.mixes, MIX_BYTES, BACK_MIX) if mix else (CLOCK.paints, PAINT_BYTES, BACK_PAINT)))
             self._send(204) if ok else self._send(400, b"bad slot or data", "text/plain")
+        elif path == "/api/service":
+            self._json(CLOCK.service(args))
+        elif path == "/api/pal":
+            self._send(204) if CLOCK.pal(args) else self._send(400, b"bad slot or data", "text/plain")
         elif path in ("/api/chime", "/api/trans"):
             self._send(204)
         elif path == "/api/reset":

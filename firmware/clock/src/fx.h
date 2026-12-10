@@ -30,6 +30,8 @@ Rgb hsv8(uint8_t h, uint8_t s, uint8_t v);
 // Palette colour for a 16-bit index with linear blending; the end wraps to
 // the start, as ColorFromPalette16 in AlexGyver/BallClock.
 Rgb palette(uint8_t pal, uint16_t idx, uint8_t bright = 255);
+// An own palette's 16 colours for palette kPalBuiltIn + k, or null to drop it.
+void engineSetPalette(int k, const uint8_t (*colours)[3]);
 
 // sin of a 16-bit angle (65536 = full turn), -32767..32767 (FastLED sin16).
 int16_t sin16(uint16_t theta);

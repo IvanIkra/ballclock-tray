@@ -852,6 +852,13 @@ static void warp(Rgb* fb, const Ctx& c) {
 }
 
 // Two strands twisting round each other, the one in front brighter, with rungs.
+// The whole clock in one colour, a backlight: the look's angle is the hue and
+// its size the saturation, so any colour fits in the look as it is.
+static void solid(Rgb* fb, const Ctx& c) {
+    const Rgb col = scale(hsv8(c.look.angle, uint8_t(c.look.scale * 255 / 100), 255), c.look.backBright);
+    for (int i = 0; i < LED_COUNT; i++) fb[i] = col;
+}
+
 static void dna(Rgb* fb, const Ctx& c) {
     const float t = wrap(c.count * 0.006, kTau);
     const float k = 0.0011f + c.look.scale * 0.00002f;
@@ -1148,6 +1155,7 @@ static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackAurora: aurora(fb, c); break;
         case kBackWarp: warp(fb, c); break;
         case kBackDna: dna(fb, c); break;
+        case kBackSolid: solid(fb, c); break;
         default:
             if (isMixBack(back)) drawMix(back - kBackMix, c, fb);
             else if (isPaintBack(back)) drawPaint(back - kBackPaint, c, fb);

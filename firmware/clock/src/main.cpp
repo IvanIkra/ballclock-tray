@@ -34,12 +34,13 @@
 #include <NeoPixelBus.h>
 #include <Update.h>
 #include <WiFiManager.h>
+#include <esp_system.h>
 #include <sys/time.h>
 #include <time.h>
 
 #include "engine.h"
 #include "font.h"
-#include "page.h"
+#include "page_gz.h"
 #include "palettes.h"
 #include "settings.h"
 
@@ -48,7 +49,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.8";  // shown on the settings page
+static constexpr char kVersion[] = "1.9";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -160,8 +161,9 @@ static void saveLater() { saveAt = millis() + 3000; }
 
 static Mix mixes[kMixSlots];
 static Paint paints[kPaintSlots];
-static bool mixUsed[kMixSlots], paintUsed[kPaintSlots];
-static uint8_t mixDirty = 0, paintDirty = 0;  // bit k: the file to be written with the next save
+static UserPal userPals[kUserPals];
+static bool mixUsed[kMixSlots], paintUsed[kPaintSlots], palUsed[kUserPals];
+static uint8_t mixDirty = 0, paintDirty = 0, palDirty = 0;  // bit k: the file to be written with the next save
 static bool filesOk = false;
 static uint32_t animRev = 1;  // changes with every edit, so other open pages fetch them again
 
@@ -173,6 +175,7 @@ static bool namesDirty = false;
 
 static String mixPath(int k) { return String("/mix") + k; }
 static String paintPath(int k) { return String("/paint") + k; }
+static String palPath(int k) { return String("/pal") + k; }
 
 static bool readFile(const String& path, void* data, size_t n) {
     if (!filesOk) return false;
@@ -204,6 +207,11 @@ static void loadAnims() {
         if (mixUsed[k]) sanitizeMix(mixes[k]);
         engineSetMix(k, mixUsed[k] ? &mixes[k] : nullptr);
     }
+    for (int k = 0; k < kUserPals; k++) {
+        palUsed[k] = readFile(palPath(k), &userPals[k], sizeof(UserPal));
+        if (palUsed[k]) sanitizeUserPal(userPals[k]);
+        engineSetPalette(k, palUsed[k] ? userPals[k].colours : nullptr);
+    }
     for (int k = 0; k < kPaintSlots; k++) {
         paintUsed[k] = readFile(paintPath(k), &paints[k], sizeof(Paint));
         if (paintUsed[k]) sanitizePaint(paints[k]);
@@ -217,7 +225,9 @@ static void saveAnims() {
     for (int k = 0; k < kPaintSlots; k++)
         if (paintDirty >> k & 1) writeFile(paintPath(k), paintUsed[k], &paints[k], sizeof(Paint));
     if (namesDirty) writeFile("/names", true, sceneNames, sizeof(sceneNames));
-    mixDirty = paintDirty = 0;
+    for (int k = 0; k < kUserPals; k++)
+        if (palDirty >> k & 1) writeFile(palPath(k), palUsed[k], &userPals[k], sizeof(UserPal));
+    mixDirty = paintDirty = palDirty = 0;
     namesDirty = false;
 }
 
@@ -251,6 +261,8 @@ static void saveSettings() {
 
 // --- output ----------------------------------------------------------------------
 
+static uint32_t lastMa = 0;  // the current the last frame asked for, for the service page
+
 // Scales the frame by brightness, then down to the current limit.
 static void show(uint8_t bright) {
     if (flashButton) {
@@ -264,6 +276,7 @@ static void show(uint8_t bright) {
     }
     const uint32_t idle = LED_COUNT * kMaIdle;
     const uint32_t ma = sum * kMaPerChannel / 255 + idle;
+    lastMa = min<uint32_t>(ma, cfg.maxMilliamps);
     uint8_t k = 255;
     if (ma > cfg.maxMilliamps) k = 255UL * (cfg.maxMilliamps - idle) / (ma - idle);
     for (int i = 0; i < LED_COUNT; i++) {
@@ -275,7 +288,46 @@ static void show(uint8_t bright) {
 
 static bool timeValid() { return time(nullptr) > 1700000000; }
 
+// --- service mode: tests of the balls from the service page -------------------------
+// Not saved: it ends when the page says so, or two minutes after it last asked,
+// so a closed phone never leaves the clock in a test.
+
+enum ServiceMode : uint8_t { kSvcOff, kSvcFill, kSvcBall, kSvcChase, kSvcCycle, kSvcCount };
+static const char* const kSvcNames[kSvcCount] = {"off", "fill", "ball", "chase", "cycle"};
+static constexpr uint32_t kServiceMs = 120000;
+static struct {
+    uint8_t mode = kSvcOff;
+    Rgb colour{255, 255, 255};
+    uint8_t ball = 0;
+    uint8_t level = 80;
+    uint16_t stepMs = 300;
+    uint32_t until = 0;
+} svc;
+
+static int chaseBall(uint32_t ms) { return ms / svc.stepMs % LED_COUNT; }
+
+// Draws the test instead of the clock; false when there is none.
+static bool drawService(uint32_t ms) {
+    if (svc.mode == kSvcOff) return false;
+    if (int32_t(ms - svc.until) >= 0) {
+        svc.mode = kSvcOff;
+        return false;
+    }
+    static const Rgb kCycle[4] = {{255, 0, 0}, {0, 255, 0}, {0, 0, 255}, {255, 255, 255}};
+    for (int i = 0; i < LED_COUNT; i++) {
+        switch (svc.mode) {
+            case kSvcFill: fb[i] = svc.colour; break;
+            case kSvcBall: fb[i] = i == svc.ball ? svc.colour : Rgb{0, 0, 0}; break;
+            case kSvcChase: fb[i] = i == chaseBall(ms) ? svc.colour : Rgb{0, 0, 0}; break;
+            default: fb[i] = kCycle[ms / 1000 % 4]; break;
+        }
+    }
+    show(svc.level);
+    return true;
+}
+
 static void renderFrame() {
+    if (drawService(millis())) return;
     FrameInput in{};
     in.ms = millis();
     in.timeValid = timeValid();
@@ -305,6 +357,33 @@ static void renderFrame() {
         engineDrawHold(fb, holdRing, in.ms);
     }
     show(holdRing || confirmUntil || fillRed ? max8(bright, 60) : bright);
+}
+
+// --- answering while the animation runs ---------------------------------------------
+
+static uint32_t frameAt = 0;
+static void frameIfDue() {
+    const uint32_t now = millis();
+    if (now - frameAt < 20) return;  // 50 fps
+    frameAt = now;
+    renderFrame();
+}
+
+// A long answer in pieces, with frames drawn in between: on a weak signal the
+// page takes seconds to go out, and the clock must not stand still meanwhile.
+static void sendSlowly(const char* type, const uint8_t* data, size_t n) {
+    server.setContentLength(n);
+    server.send(200, type, "");
+    WiFiClient client = server.client();
+    for (size_t at = 0; at < n && client.connected();) {
+        const size_t sent = client.write(data + at, min<size_t>(1024, n - at));
+        if (!sent) break;
+        at += sent;
+        frameIfDue();
+    }
+}
+static void sendSlowly(const char* type, const String& s) {
+    sendSlowly(type, reinterpret_cast<const uint8_t*>(s.c_str()), s.length());
 }
 
 // --- weather ----------------------------------------------------------------------
@@ -512,7 +591,7 @@ static void sendMeta() {
         j += F("]}");
     }
     j += F("]}");
-    server.send(200, F("application/json"), j);
+    sendSlowly("application/json", j);
 }
 
 static void sendState() {
@@ -682,15 +761,17 @@ static void appendHexList(String& j, const void* items, size_t size, const bool*
 // {"rev":n,"mix":["hex" or null, ...],"paint":[...]}
 static void sendAnims() {
     String j;
-    j.reserve(48 + kMixSlots * (2 * sizeof(Mix) + 3) + kPaintSlots * (2 * sizeof(Paint) + 3));
+    j.reserve(64 + kMixSlots * (2 * sizeof(Mix) + 3) + kPaintSlots * (2 * sizeof(Paint) + 3) + kUserPals * (2 * sizeof(UserPal) + 3));
     j += F("{\"rev\":");
     j += animRev;
     j += F(",\"mix\":");
     appendHexList(j, mixes, sizeof(Mix), mixUsed, kMixSlots);
     j += F(",\"paint\":");
     appendHexList(j, paints, sizeof(Paint), paintUsed, kPaintSlots);
+    j += F(",\"pal\":");
+    appendHexList(j, userPals, sizeof(UserPal), palUsed, kUserPals);
     j += '}';
-    server.send(200, F("application/json"), j);
+    sendSlowly("application/json", j);
 }
 
 // The look and the scenes that showed a deleted animation fall back to the plain time.
@@ -727,6 +808,38 @@ static void handleMix() {
     server.send(204);
 }
 
+// An own palette: slot and data = the UserPal as hex, or op = clear. Looks,
+// scenes and layers in a deleted one take the first palette.
+static void handlePal() {
+    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
+    if (k < 0 || k >= kUserPals) return server.send(400, F("text/plain"), F("bad slot"));
+    if (server.arg("op") == "clear") {
+        palUsed[k] = false;
+        engineSetPalette(k, nullptr);
+        const uint8_t pal = kPalBuiltIn + k;
+        if (cfg.look.pal == pal) cfg.look.pal = 0;
+        for (auto& s : cfg.scenes)
+            if (s.pal == pal) s.pal = 0;
+        for (int m = 0; m < kMixSlots; m++)
+            for (auto& l : mixes[m].layer)
+                if (mixUsed[m] && l.pal == pal) {
+                    l.pal = 0;
+                    mixDirty |= 1 << m;
+                }
+    } else {
+        UserPal u;
+        if (!parseHex(server.arg("data"), &u, sizeof(u))) return server.send(400, F("text/plain"), F("bad data"));
+        sanitizeUserPal(u);
+        userPals[k] = u;
+        palUsed[k] = true;
+        engineSetPalette(k, userPals[k].colours);
+    }
+    palDirty |= 1 << k;
+    animRev++;
+    saveLater();
+    server.send(204);
+}
+
 // The same for a painted one: slot and data = the Paint as hex, or op = clear.
 static void handlePaint() {
     const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
@@ -747,6 +860,66 @@ static void handlePaint() {
     animRev++;
     saveLater();
     server.send(204);
+}
+
+// POST mode = off | fill | ball | chase | cycle, c = rrggbb, i = ball, level,
+// step = ms a ball in the chase; any call keeps a running test on. Answers
+// with what the service page shows about the clock.
+static void handleService() {
+    if (server.method() == HTTP_POST) {
+        const String m = server.arg("mode");
+        for (int k = 0; k < kSvcCount; k++)
+            if (m == kSvcNames[k]) svc.mode = k;
+        if (server.hasArg("c")) {
+            const uint32_t c = strtoul(server.arg("c").c_str(), nullptr, 16);
+            svc.colour = Rgb{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)};
+        }
+        if (server.hasArg("i")) svc.ball = constrain(server.arg("i").toInt(), 0, LED_COUNT - 1);
+        if (server.hasArg("level")) svc.level = constrain(server.arg("level").toInt(), 1, 255);
+        if (server.hasArg("step")) svc.stepMs = constrain(server.arg("step").toInt(), 40, 2000);
+    }
+    svc.until = millis() + kServiceMs;
+    const uint32_t now = millis();
+    String j;
+    j.reserve(420);
+    j += F("{\"mode\":\"");
+    j += kSvcNames[svc.mode];
+    j += F("\",\"ball\":");
+    j += svc.mode == kSvcChase ? chaseBall(now) : svc.ball;
+    j += F(",\"leds\":");
+    j += LED_COUNT;
+    j += F(",\"ma\":");
+    j += lastMa;
+    j += F(",\"maxMa\":");
+    j += cfg.maxMilliamps;
+    j += F(",\"light\":");
+    j += int(lightLevel);
+    j += F(",\"heap\":");
+    j += ESP.getFreeHeap();
+    j += F(",\"minHeap\":");
+    j += ESP.getMinFreeHeap();
+    j += F(",\"cpu\":");
+    j += getCpuFrequencyMhz();
+    j += F(",\"reset\":");
+    j += int(esp_reset_reason());
+    j += F(",\"sketch\":");
+    j += ESP.getSketchSize();
+    j += F(",\"sketchFree\":");
+    j += ESP.getFreeSketchSpace();
+    j += F(",\"fsUsed\":");
+    j += filesOk ? LittleFS.usedBytes() : 0;
+    j += F(",\"fsTotal\":");
+    j += filesOk ? LittleFS.totalBytes() : 0;
+    j += F(",\"rssi\":");
+    j += WiFi.RSSI();
+    j += F(",\"channel\":");
+    j += WiFi.channel();
+    j += F(",\"uptime\":");
+    j += now / 1000;
+    j += F(",\"version\":\"");
+    j += kVersion;
+    j += F("\"}");
+    server.send(200, F("application/json"), j);
 }
 
 // op = save | load | clear, slot = 0..7
@@ -841,15 +1014,18 @@ static void startOnline() {
     server.on("/", [] {
         // never kept by the browser: after an update the page must match the firmware
         server.sendHeader("Cache-Control", "no-store");
-        server.send_P(200, "text/html", kPage);
+        server.sendHeader("Content-Encoding", "gzip");
+        sendSlowly("text/html", kPageGz, sizeof(kPageGz));
     });
     server.on("/api/meta", sendMeta);
     server.on("/api/state", sendState);
+    server.on("/api/service", handleService);
     server.on("/api/set", HTTP_POST, handleSet);
     server.on("/api/scene", HTTP_POST, handleScene);
     server.on("/api/anims", sendAnims);
     server.on("/api/mix", HTTP_POST, handleMix);
     server.on("/api/paint", HTTP_POST, handlePaint);
+    server.on("/api/pal", HTTP_POST, handlePal);
     server.on("/api/chime", HTTP_POST, [] {
         engineChimeNow(millis());
         server.send(204);
@@ -1062,7 +1238,7 @@ void setup() {
 }
 
 void loop() {
-    static uint32_t frameAt = 0, lightAt = 0;
+    static uint32_t lightAt = 0;
     const uint32_t now = millis();
 
     wm.process();
@@ -1082,9 +1258,6 @@ void loop() {
         saveAt = 0;
         saveSettings();
     }
-    if (now - frameAt >= 20) {  // 50 fps
-        frameAt = now;
-        renderFrame();
-    }
+    frameIfDue();
     delay(1);  // let the CPU idle between frames instead of spinning
 }

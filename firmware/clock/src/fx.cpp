@@ -1,6 +1,16 @@
 #include "fx.h"
 
 #include "palettes.h"
+#include "settings.h"
+
+static_assert(kPalBuiltIn == PALETTE_COUNT, "settings.h counts the built-in palettes");
+
+// The owner's palettes: their 16 colours, or null for a free place.
+static const uint8_t (*gUserPals[kUserPals])[3];
+
+void engineSetPalette(int k, const uint8_t (*colours)[3]) {
+    if (k >= 0 && k < kUserPals) gUserPals[k] = colours;
+}
 
 Rgb hsv8(uint8_t h, uint8_t s, uint8_t v) {
     const uint8_t region = h / 43;
@@ -19,12 +29,19 @@ Rgb hsv8(uint8_t h, uint8_t s, uint8_t v) {
 }
 
 Rgb palette(uint8_t pal, uint16_t idx, uint8_t bright) {
-    if (pal >= PALETTE_COUNT) pal = 0;
-    const uint32_t* p = kPalettes[pal];
-    const uint8_t i = idx >> 12;
+    const uint8_t i = idx >> 12, j = (i + 1) & 15;
     const uint8_t frac = idx >> 4;
-    Rgb c = rgb(p[i]);
-    if (frac) c = blend(c, rgb(p[(i + 1) & 15]), frac);
+    Rgb c, next;
+    const uint8_t(*own)[3] = pal >= kPalBuiltIn && pal < kPalTotal ? gUserPals[pal - kPalBuiltIn] : nullptr;
+    if (own) {
+        c = Rgb{own[i][0], own[i][1], own[i][2]};
+        next = Rgb{own[j][0], own[j][1], own[j][2]};
+    } else {
+        const uint32_t* p = kPalettes[pal < PALETTE_COUNT ? pal : 0];  // a deleted own one: the first
+        c = rgb(p[i]);
+        next = rgb(p[j]);
+    }
+    if (frac) c = blend(c, next, frac);
     return bright == 255 ? c : scale(c, bright);
 }
 

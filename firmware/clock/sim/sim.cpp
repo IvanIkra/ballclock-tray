@@ -213,6 +213,11 @@ int main(int argc, char** argv) {
         {"back_aurora", look(kBackAurora, 30, kStyleHidden), 12, 34, 0, {0, 3000, 6000, 9000}, nullptr},
         {"back_warp", look(kBackWarp, 19, kStyleHidden), 12, 34, 0, {0, 300, 600, 900}, nullptr},
         {"back_dna", look(kBackDna, 9, kStyleHidden), 12, 34, 0, {0, 1000, 2000, 3000}, nullptr},
+        {"back_solid", look(kBackSolid, 0), 12, 34, 0, {0}, [](Settings& c, FrameInput&) {
+             c.look.angle = 150;  // blue
+             c.look.scale = 70;
+             c.look.backBright = 120;
+         }},
         {"paint", look(kBackNone, 0), 12, 34, 0, {0, 240, 500, 1240}, [](Settings& c, FrameInput&) { usePaint(c); }},
         {"mix_sea", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 0); }},
         {"mix_drive", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 1); }},

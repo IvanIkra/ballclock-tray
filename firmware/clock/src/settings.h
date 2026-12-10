@@ -37,6 +37,7 @@ enum Back : uint8_t {
     kBackAurora,     // northern lights: curtains of colour waving at the top
     kBackWarp,       // stars rushing out from the middle
     kBackDna,        // two strands twisting round each other
+    kBackSolid,      // one colour: hue from angle, saturation from scale
     kBackCount
 };
 
@@ -53,7 +54,7 @@ static const char* const kBackNames[kBackCount] = {
     "None", "Gradient", "Noise", "Fire", "Plasma", "Ripples", "Stars",
     "Rain", "Lava lamp", "Sky", "Life", "Hourglass", "Weather", "Heart",
     "Fireflies", "Swirl", "Snake", "Bounce", "Equalizer", "Mood light", "Code rain",
-    "Meteors", "Kaleidoscope", "Radar", "Pendulums", "Bubbles", "Aurora", "Warp", "DNA",
+    "Meteors", "Kaleidoscope", "Radar", "Pendulums", "Bubbles", "Aurora", "Warp", "DNA", "Solid colour",
 };
 static const char* const kStyleNames[kStyleCount] = {"Solid", "Palette", "Rainbow", "Inverse", "Glow", "None"};
 static const char* const kTransNames[kTransCount] = {"None", "Fade", "Roll", "Fall", "Dissolve", "Random"};
@@ -85,6 +86,29 @@ static const char* const kMixKindNames[kMixKindCount] = {
     "Rings", "Orbits", "Rain", "Scanner", "Pulse", "Spiral", "Bouncing dots",
 };
 static const char* const kBlendNames[kBlendCount] = {"Add", "Lighten", "Over", "Mask"};
+
+// Palettes: 31 built in (palettes.h), then the owner's own, kept in files.
+static constexpr int kPalBuiltIn = 31;
+static constexpr int kUserPals = 4;
+static constexpr int kPalTotal = kPalBuiltIn + kUserPals;
+static constexpr int kPalStops = 6;
+// An own palette: the colours the owner picked, and the 16 the clock uses,
+// worked out from them on the page.
+struct UserPal {
+    char name[16];      // UTF-8, zero-padded
+    uint8_t stops;      // 2..kPalStops
+    uint8_t stripes;    // 1: each colour a band of its own; 0: smooth, round to the first
+    uint8_t stop[kPalStops][3];
+    uint8_t colours[16][3];
+};
+static_assert(sizeof(UserPal) == 84, "the page sends a UserPal as 84 bytes");
+
+inline void sanitizeUserPal(UserPal& u) {
+    u.name[sizeof(u.name) - 1] = 0;
+    if (u.stops < 2) u.stops = 2;
+    if (u.stops > kPalStops) u.stops = kPalStops;
+    u.stripes = u.stripes ? 1 : 0;
+}
 
 static constexpr int kMixLayers = 3;
 static constexpr uint8_t kLayerHidden = 0x80;  // in MixLayer::blend: kept, but not drawn
@@ -125,7 +149,7 @@ inline void sanitizeMix(Mix& m) {
     m.name[sizeof(m.name) - 1] = 0;
     for (auto& l : m.layer) {
         if (l.kind >= kMixKindCount) l.kind = kMixOff;
-        if (l.pal >= 31) l.pal = 0;
+        if (l.pal >= kPalTotal) l.pal = 0;
         if (l.speed > 100) l.speed = 100;
         if (l.size > 100) l.size = 100;
         if (l.amount > 100) l.amount = 100;
@@ -264,7 +288,7 @@ inline void defaultSettings(Settings& s) {
 // Fixes values that could come from an older or damaged flash image.
 inline void sanitizeLook(Look& l) {
     if (l.back >= kBackCount && !isMixBack(l.back) && !isPaintBack(l.back)) l.back = kBackNone;
-    if (l.pal >= 31) l.pal = 0;
+    if (l.pal >= kPalTotal) l.pal = 0;
     if (l.speed > 100) l.speed = 100;
     if (l.scale > 100) l.scale = 100;
     if (l.font >= 3) l.font = 0;
@@ -283,7 +307,7 @@ struct Field {
 #define SF(name, member, lo, hi) {name, offsetof(Settings, member), sizeof(Settings::member), lo, hi}
 static const Field kFields[] = {
     SF("back", look.back, 0, 113),  // up to kBackPaint + kPaintSlots - 1; sanitizeLook drops the gaps
-    SF("pal", look.pal, 0, 30),
+    SF("pal", look.pal, 0, kPalTotal - 1),
     SF("backBright", look.backBright, 0, 255),
     SF("speed", look.speed, 0, 100),
     SF("scale", look.scale, 0, 100),

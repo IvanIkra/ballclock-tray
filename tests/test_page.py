@@ -85,6 +85,25 @@ class PageTest(unittest.TestCase):
         for b in re.findall(r"(\d+):\d+", re.search(r"const BEST=\{(.*?)\}", SCRIPT).group(1)):
             self.assertIn(int(b), backs)
 
+    def test_own_palettes_match_the_firmware(self):
+        text = (CLOCK / "src" / "settings.h").read_text()
+        consts = re.search(r"const PAL_USER=(\d+),USER_PALS=(\d+),PAL_STOPS=(\d+);", SCRIPT).groups()
+        stops = int(re.search(r"kPalStops = (\d+);", text).group(1))
+        self.assertEqual(tuple(map(int, consts)), (len(mock.meta()["pals"]), mock.USER_PALS, stops))
+        self.assertEqual(mock.PAL_BUILT_IN, len(mock.meta()["pals"]))
+        size = int(re.search(r"sizeof\(UserPal\) == (\d+)", text).group(1))
+        self.assertEqual(size, mock.PAL_BYTES)
+        self.assertEqual(16 + 2 + stops * 3 + 48, size)
+        self.assertIn(f"new Uint8Array({size})", SCRIPT)
+        self.assertEqual(mock.fields()["pal"], (0, mock.PAL_BUILT_IN + mock.USER_PALS - 1))
+
+    def test_service_modes_match_the_firmware(self):
+        text = (CLOCK / "src" / "main.cpp").read_text()
+        names = re.findall(r'"(\w+)"', re.search(r"kSvcNames\[kSvcCount\] = \{(.*?)\};", text).group(1))
+        page = re.findall(r"\['(\w+)','", re.search(r"const SVC_MODES=\[(.*?)\];", SCRIPT).group(1))
+        self.assertEqual(page, names)
+        self.assertEqual(mock.Clock().service({"mode": "chase"})["mode"], "chase")
+
     def test_scene_names_fit_the_firmware(self):
         text = (CLOCK / "src" / "main.cpp").read_text()
         size = int(re.search(r"kNameBytes = (\d+);", text).group(1))

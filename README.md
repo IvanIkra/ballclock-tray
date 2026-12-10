@@ -267,7 +267,10 @@ LED pitch: `make docs`.
   Wi-Fi", white dashes mean "waiting for the time".
 - **Time** from NTP, time zone `MSK-3` by default, POSIX format.
 - **Settings page** at `http://ballclock.local/` (or the clock's IP),
-  self-contained (no files from the internet), laid out for the screen it is
+  self-contained (no files from the internet), gzipped when the firmware is
+  built (scripts/gzip_page.py, about a third of the size) and sent in pieces
+  with frames drawn between them, so the clock keeps moving while a phone on
+  a weak signal loads it, laid out for the screen it is
   on: one column on a phone; on a tablet or in landscape the look (preview,
   scenes, background, digits, brightness) on the left and the rest on the
   right; on a computer three columns, with the preview and scenes kept in
@@ -348,6 +351,21 @@ LED pitch: `make docs`.
     live in small files on the spare flash partition (LittleFS), not in
     the settings, so adding them left the settings as they were; a deleted
     one turns the scenes that showed it into the plain time;
+  - **Solid colour**: the whole clock in one colour as a backlight, from
+    swatches or any colour; its hue and saturation live in the look's
+    direction and size, so it fits in a scene like any background;
+  - **own palettes**: up to four, each of two to six colours picked on the
+    page, smooth (wrapping back to the first) or in stripes, with a name;
+    they work wherever a palette does, own animations included, and live
+    in small files next to the own animations;
+  - **service mode** (Device → Service mode…): a screen that shows a test
+    on the clock instead of the time while it is open: every ball in one
+    colour, one ball tapped on a picture of the clock, a ball running along
+    the strip in wiring order, or red, green, blue and white in turn; below,
+    the firmware, uptime, why it last started (a brownout points to the
+    power supply), signal, current, light sensor, memory and flash. The
+    test ends when the screen closes, or two minutes after the page last
+    asked;
   - **painted animations**: up to four more, drawn ball by ball on a big
     picture of the clock in 16 colours of the owner's choice. Up to 32
     frames each, with copy, move, shift, mirror, undo, a faint view of the

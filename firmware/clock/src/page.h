@@ -87,9 +87,10 @@ display:flex;flex-direction:column;align-items:stretch;gap:.15rem;text-align:lef
 .gtile.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
 .gtile.new{align-items:center;justify-content:center;border-style:dashed;background:none;aspect-ratio:auto;min-height:4.4rem}
 .gtile.new b{font-size:1.4rem;font-weight:400;color:var(--dim)}
-#studio{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
-#studio header{position:sticky;top:0;max-width:40rem}
-#studio article{max-width:40rem;margin:0 auto;padding:0 .9rem 3rem}
+#studio,#service{position:fixed;inset:0;z-index:20;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch}
+#studio header,#service header{position:sticky;top:0;max-width:40rem}
+#studio article,#service article{max-width:40rem;margin:0 auto;padding:0 .9rem 3rem}
+#svcModes button{font-size:.85rem;padding:.3rem .2rem}#svcInfo{margin-top:.3rem}
 #studio article>div>p:first-child{margin-top:.2rem}
 #studioView{position:sticky;top:3.4rem;z-index:2;background:var(--bg);padding:.1rem 0 .5rem}
 #mixView canvas{background:#0b0a09;border-radius:10px;padding:.4rem;box-sizing:border-box}
@@ -125,6 +126,12 @@ input[type=color]{width:3rem;height:2.2rem;padding:0;border:1px solid var(--line
 .pal span{display:block;height:1.5rem}
 .pal small{display:block;font-size:.75rem;padding:.15rem .35rem;background:var(--bg)}
 .pal.on{border-color:var(--a)}
+.pal.new{border:2px dashed var(--line);background:none}.pal.new span{height:1.5rem;display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:1.1rem}.pal.new small{background:none}
+#palEd{margin:.6rem 0 .2rem;padding:.6rem .7rem;border:1px solid var(--a);border-radius:12px}
+#palEd .row{padding-top:0}#palEd input[type=text]{flex:1;min-width:0}
+.palstrip{height:1.6rem;border-radius:8px;margin:.4rem 0}
+.stops{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin:.3rem 0 .6rem}
+.stop{display:flex;align-items:center;gap:.15rem}.stop button{min-height:1.9rem;padding:.1rem .45rem}
 .colors{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
 .colors button{width:2.3rem;height:2.3rem;min-height:0;border-radius:50%;padding:0;border:2px solid var(--line)}
 .colors button.on{border-color:var(--text);box-shadow:0 0 0 2px var(--a)}
@@ -218,7 +225,9 @@ main,header{max-width:92rem}
 <h3 id="effTitle"></h3>
 <p class="hint" id="backHint"></p>
 <div id="palBox"><h3>Colours</h3><div class="pals" id="pals"></div>
+<div id="palEd" hidden></div>
 <div class="actions"><button class="small" id="morePals">More colours</button></div></div>
+<div id="solidBox"><h3>Colour</h3><div class="colors" id="solids"></div></div>
 <div id="backSliders"></div>
 </div>
 </section>
@@ -296,6 +305,7 @@ main,header{max-width:92rem}
 <h2>Device</h2>
 <dl class="kv" id="device"></dl>
 <p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address. To forget Wi-Fi without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
+<div class="actions"><button type="button" class="small" id="serviceOpen">Service mode…</button></div>
 <details id="update"><summary>Update and reset</summary>
 <h3>Firmware</h3>
 <div class="actions"><label class="btn" id="fwPick"><input type="file" id="fwFile" accept=".bin,application/octet-stream" class="sr">Update firmware…</label></div>
@@ -345,6 +355,19 @@ main,header{max-width:92rem}
 </div>
 </div>
 </div>
+</article>
+</div>
+<div id="service" class="overlay" hidden role="dialog" aria-label="Service mode">
+<header><button type="button" class="small" id="serviceBack">‹ Done</button><h1 style="font-size:1.1rem;margin-left:.3rem;flex:1">Service mode</h1></header>
+<article>
+<p class="hint">Tests for the balls and the strip. While this screen is open the clock shows the test instead of the time; leaving it brings the clock back.</p>
+<div class="seg" id="svcModes"></div>
+<p class="hint" id="svcHint"></p>
+<div id="svcColour"><h3>Colour</h3><div class="colors" id="svcColours"></div></div>
+<div id="svcBalls"><div id="svcCanvas"></div><div class="row"><button type="button" class="small" id="svcPrev" aria-label="Previous ball">←</button><span id="svcBall" style="flex:1;text-align:center;font-size:.9rem"></span><button type="button" class="small" id="svcNext" aria-label="Next ball">→</button></div></div>
+<div id="svcSliders"></div>
+<h3>The clock</h3>
+<dl class="kv" id="svcInfo"></dl>
 </article>
 </div>
 <div id="helpPage" hidden role="dialog" aria-label="How the clock works">
@@ -423,8 +446,9 @@ main,header{max-width:92rem}
 <dt>Aurora</dt><dd>Northern lights: curtains of colour waving along the top.</dd>
 <dt>Warp</dt><dd>Stars rushing out of the middle towards you.</dd>
 <dt>DNA</dt><dd>Two strands twisting round each other.</dd>
+<dt>Solid colour</dt><dd>The whole clock in one colour, as a backlight: tap a colour or + for any; Colour and Saturation fine-tune it.</dd>
 </dl>
-<p><b>Colours</b> are the palette the background takes its colours from. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
+<p><b>Colours</b> are the palette the background takes its colours from. <b>Your own colours</b> makes one of up to six colours you pick, smooth or in stripes, with a name; the clock keeps four, and they work everywhere a palette does, own animations included. <b>Background level</b> dims the background only, so the digits stand out. <b>Speed</b> and <b>Size</b> change how fast it moves and how big its shapes are.</p>
 <p><b>Digits stand out</b> dims the background where it comes close to the digits in colour and brightness: the balls touch, and a ball as bright as a digit and of its colour merges with it. Other colours keep more of their light. It is one setting for every scene; turn it down for brighter backgrounds, or up if the digits still get lost.</p>
 <p><b>Digit styles</b>: Solid colour; Palette (the background's colours); Rainbow; Cut out (dark digits cut out of the background); Glow (a soft halo). <b>Fonts</b>: plain, slanted, wide. <b>When the minute changes</b>: the new digits fade, roll, fall in as balls, dissolve, or a random one of these; <b>Play the minute change now</b> shows it on the clock right away.</p>
 
@@ -459,6 +483,7 @@ main,header{max-width:92rem}
 </dl>
 
 <h2 id="h-device">Updates and resets</h2>
+<p><b>Service mode…</b> under Device opens tests for the balls: <b>Fill</b> lights them all in one colour, <b>One ball</b> lights the ball you tap on the picture (or step with the arrows), <b>Running</b> sends a ball along the strip in wiring order, <b>R G B W</b> shows every channel in turn. Below are figures about the clock: memory, current, the light sensor, the signal and why it last started (a power dip there points to the power supply). The test ends when you leave the screen.</p>
 <p>Under Device → Update and reset: <b>Update firmware</b> uploads a new firmware file; the clock shows a green ring and restarts, settings stay. <b>Reset settings</b> brings back the looks, scenes, night and place the clock came with; Wi-Fi stays. <b>Reset everything</b> also forgets Wi-Fi.</p>
 
 <div class="actions" style="margin-top:1.5rem"><button type="button" class="small" id="helpTour">Show the short tour of the page</button></div>
@@ -477,7 +502,8 @@ const h=(tag,attrs={},...kids)=>{const e=document.createElement(tag);for(const[k
 const BACKS=[['Off','',''],['Gradient','pbsza'],['Noise','pbsz'],['Fire','pbsz'],['Plasma','pbsz'],['Ripples','pbsz'],
 ['Stars','pbsz'],['Rain','pbsz'],['Lava lamp','pbsz'],['Sky','b','place'],['Life','pbsz'],['Hourglass','pbsz'],['Weather','b','weather'],
 ['Heart','pbsz'],['Fireflies','pbsz'],['Swirl','pbsz'],['Snake','pbsz'],['Bounce','pbsz'],['Equalizer','pbsz'],['Mood light','pbsz'],
-['Code rain','pbsz'],['Meteors','pbsz'],['Kaleidoscope','pbsz'],['Radar','pbsz'],['Pendulums','pbsz'],['Bubbles','pbsz'],['Aurora','pbsz'],['Warp','pbsz'],['DNA','pbsz']];
+['Code rain','pbsz'],['Meteors','pbsz'],['Kaleidoscope','pbsz'],['Radar','pbsz'],['Pendulums','pbsz'],['Bubbles','pbsz'],['Aurora','pbsz'],['Warp','pbsz'],['DNA','pbsz'],
+['Solid colour','bza']];
 const BACK_HINT=['Only the digits light up.','Colours flowing across the clock.','Slow clouds of colour.','Flames rising from the bottom.','Waves of colour.',
 'Drops spreading in rings.','Balls light up and fade.','Drops running down.','Slow blobs that merge.',
 'The colour of the sky outside, from the sun at your place.','Game of Life on the balls.','Sand fills the clock over the hour.',
@@ -489,13 +515,20 @@ const BACK_HINT=['Only the digits light up.','Colours flowing across the clock.'
 'Waves folded into six mirrored slices, as in a kaleidoscope.','A beam sweeping round the middle and lighting up blips.',
 'A row of pendulums falling out of step into waves and meeting again.','Bubbles rising and wobbling; Size sets how many.',
 'Northern lights: curtains of colour waving along the top.','Stars rushing out of the middle towards you.',
-'Two strands twisting round each other.'];
+'Two strands twisting round each other.',
+'The whole clock in one colour, as a backlight: pick it below.'];
+// The owner's palettes after the built-in ones (settings.h: kPalBuiltIn, kUserPals, kPalStops)
+const PAL_USER=31,USER_PALS=4,PAL_STOPS=6;
+const UPALS=[null,null,null,null];
+const palName=i=>i>=PAL_USER?(UPALS[i-PAL_USER]||{name:'Own colours'}).name||'Own colours':PALS[i]||PALS[0];
+// every palette there is, own ones first, as [index, name]
+const allPals=()=>[...UPALS.map((u,k)=>u&&[PAL_USER+k,palName(PAL_USER+k)]).filter(Boolean),...PALS.map((n,i)=>[i,n])];
 const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Alcohol','Lava','Party','Rainbow','Rainbow stripes',
 'Clouds','Ocean','Forest','Sunset','Blue and red','Optimus','Warm','Cold','Hot','Pink','Comfy','Cyberpunk','Girl','Christmas',
 'Acid','Blue smoke','Gummy','Leo','Aurora'];
 // The look gallery: every background and animation, by feel; each with the
 // colours it looks best in (palette index). Your own come after them.
-const GROUPS=[['Calm',[0,19,1,2,8,4,26,6,14,5,11]],['Lively',[3,7,13,15,16,17,18,20,21,22,23,24,25,27,28,10]],['Sky and weather',[9,12]]];
+const GROUPS=[['Calm',[0,29,19,1,2,8,4,26,6,14,5,11]],['Lively',[3,7,13,15,16,17,18,20,21,22,23,24,25,27,28,10]],['Sky and weather',[9,12]]];
 const BEST={1:10,2:30,3:1,4:9,5:10,6:12,7:7,8:15,10:10,11:15,13:21,14:6,15:9,16:10,17:9,18:0,19:30,20:14,21:9,22:10,23:14,24:10,25:13,26:30,27:19,28:9};
 const BACK_MIX=100,MIX_SLOTS=4;  // settings.h: kBackMix, kMixSlots
 const backName=b=>{const o=ownOf(b);return o?(o.list[b-o.base]||{name:'Own animation'}).name||'Untitled':b?(BACKS[b]||BACKS[0])[0]:'Dark'};
@@ -512,6 +545,13 @@ const TRANS=['None','Fade','Roll','Fall','Dissolve','Random'];
 const CHIMES=['Nothing','Rainbow wave','Fireworks','Wave or fireworks'];
 const NIGHTS=['Off','Schedule','When dark'];
 const COLORS=['#ffbe78','#ffffff','#ff2000','#ff7000','#ffc800','#30ff40','#00e0ff','#2050ff','#a020ff','#ff3090'];
+const SOLIDS=['#ff2000','#ff7000','#ffc800','#30ff40','#00e0ff','#2050ff','#a020ff','#ff3090','#ffffff','#ffbe78'];
+// a colour as Solid colour keeps it: hue in angle, saturation in size, value in the level
+function pickSolid(c){
+  const[r,g,b]=rgb(c),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+  let hh=0;if(d)hh=mx==r?((g-b)/d+6)%6:mx==g?(b-r)/d+2:(r-g)/d+4;
+  set({angle:Math.round(hh*256/6)%256,scale:mx?Math.round(d/mx*100):0,backBright:Math.max(mx,8)});
+}
 const NCOLORS=['#ff1400','#ff5000','#ffa040','#ffffff','#2050ff','#a020ff'];
 
 // Time zones: POSIX rule for the clock, the IANA names a phone reports.
@@ -673,9 +713,8 @@ function markColor(box,c){
   if(document.activeElement!==l.firstElementChild)l.querySelector('input').value=c;
 }
 function palCss(i){
-  const p=meta&&meta.palettes&&meta.palettes[i];if(!p)return'#888';
-  const stops=[];for(let k=0;k<16;k++)stops.push('#'+p.slice(k*6,k*6+6));
-  return'linear-gradient(90deg,'+stops.join(',')+')';
+  const P=PV.pal&&PV.pal[i];if(!P)return'#888';
+  return'linear-gradient(90deg,'+P.map(c=>hex(...c.map(Math.round))).join(',')+')';
 }
 function options(sel,list){sel.replaceChildren(...list.map(([v,l])=>h('option',{value:String(v)},l)))}
 function choose(sel,v,label){
@@ -706,6 +745,9 @@ const mul=(c,k)=>c.map(v=>v*k),mix=(a,c,t)=>a.map((v,k)=>v+(c[k]-v)*t),add=(a,c)
 const clamp=v=>v<0?0:v>1?1:v,frac=v=>v-Math.floor(v),pv=(p,idx,v)=>mul(palAt(p,idx),clamp(v));
 const bump=(t,at,len)=>t<at||t>=at+len?0:Math.sin(Math.PI*(t-at)/len);
 const tri=z=>{z=frac(z);return z<.5?z*2:2-z*2};
+// fx.cpp's hsv8, integer for integer
+function hsv8(h,s,v){const r=Math.floor(h/43),rem=(h-r*43)*6,p=(v*(255-s))>>8,q=(v*(255-((s*rem)>>8)))>>8,t=(v*(255-((s*(255-rem))>>8)))>>8;
+  return[[v,t,p],[q,v,p],[p,v,t],[p,q,v],[t,p,v],[v,p,q]][Math.min(r,5)]}
 function hue(x){const h=(x%256+256)%256/256*6,i=Math.floor(h),f=h-i,q=255*(1-f),t=255*f;return[[255,t,0],[q,255,0],[0,255,t],[0,q,255],[t,0,255],[255,0,q]][i%6]}
 // ball i of a look's background at T ms, at full background level
 function backAt(L,i,T){
@@ -782,6 +824,7 @@ function backAt(L,i,T){
     case 28:{const t=cnt*.006,ph=x*(.0011+s*.00002)-t,y1=3+2.6*Math.sin(ph),y2=3-2.6*Math.sin(ph),fr=Math.cos(ph),d1=Math.abs(row-y1),d2=Math.abs(row-y2);let c=K;
       if(d1<.7)c=add(c,pv(p,9000,(1-d1/.7)*(.6+.4*fr)));if(d2<.7)c=add(c,pv(p,42000,(1-d2/.7)*(.6-.4*fr)));
       if((g>>1)%4==0&&row>Math.min(y1,y2)+.6&&row<Math.max(y1,y2)-.6)c=add(c,pv(p,26000,.18));return c}
+    case 29:return hsv8(L.angle,Math.floor(s*255/100),255);
     default:return K;
   }
 }
@@ -868,6 +911,26 @@ function mixFromHex(x){
   return{name:new TextDecoder().decode(b.slice(0,end<0||end>31?31:end)),
     layers:[0,1,2].map(j=>{const l=Object.fromEntries(MIX_FIELDS.map((f,k)=>[f,b[32+j*8+k]]));l.off=l.blend>127;l.blend&=127;return l})};
 }
+// An own palette: the colours picked, spread round the 16 the clock uses;
+// smooth ones wrap back to the first, so a moving pattern has no seam.
+function palColours(u){
+  const n=u.stops.length;
+  return[...Array(16)].map((_,k)=>{if(u.stripes)return u.stops[Math.floor(k*n/16)].slice();
+    const t=k*n/16,a=Math.floor(t);return mix(u.stops[a],u.stops[(a+1)%n],t-a).map(Math.round)});
+}
+// as the clock keeps it (UserPal): name 16, stops, stripes, 6 stops, 16 colours
+function palHex(u){
+  const b=new Uint8Array(84);b.set(new TextEncoder().encode(fitBytes(u.name||'',15)));
+  b[16]=u.stops.length;b[17]=u.stripes?1:0;
+  u.stops.forEach((c,k)=>b.set(c,18+k*3));palColours(u).forEach((c,k)=>b.set(c,36+k*3));
+  return toHex(b);
+}
+function palFromHex(x){
+  const b=fromHex(x),end=b.indexOf(0),n=Math.max(2,Math.min(PAL_STOPS,b[16]));
+  return{name:new TextDecoder().decode(b.slice(0,end<0||end>15?15:end)),stripes:!!b[17],stops:[...Array(n)].map((_,k)=>[...b.slice(18+k*3,21+k*3)])};
+}
+// the previews draw own palettes from PV.pal like the built-in ones
+function usePals(){if(PV.pal)UPALS.forEach((u,k)=>PV.pal[PAL_USER+k]=u?palColours(u):null)}
 // The owner's painted animations: the clock's drawPaint (backgrounds.cpp).
 // A painting: 16 colours (0 is dark) and up to 32 frames of a colour per ball.
 const BACK_PAINT=110,PAINT_SLOTS=4,PAINT_FRAMES=32;  // settings.h: kBackPaint, kPaintSlots, kPaintFrames
@@ -932,7 +995,7 @@ function tick(now){
   if(document.hidden||now-tickAt<70||!st)return;
   tickAt=now;
   if(pt.play)drawEditor(now);
-  const top=['studio','helpPage'].map($).find(e=>!e.hidden);
+  const top=['studio','service','helpPage'].map($).find(e=>!e.hidden);
   for(const cv of LIVE){
     if(!cv.isConnected){LIVE.delete(cv);continue}
     if(top&&!top.contains(cv))continue;
@@ -1024,6 +1087,56 @@ function renderSceneEdit(){
     h('button',{type:'button',class:'small',on:{click:()=>{editSlot=-1;saveScene(i)}}},'Replace with the current look'),
     h('button',{type:'button',class:'small danger',on:{click:()=>{send('/api/scene',{op:'clear',slot:i});st.looks[i]=null;(st.names||[])[i]='';editSlot=-1;render();toast('Scene '+(i+1)+' deleted')}}},'Delete')));
 }
+// --- palettes: own ones first, then the built-in; the chosen own one opens its editor
+let palsBuilt='',palEdFor=-1;
+function renderPals(){
+  const key=UPALS.map(u=>u?palHex(u):'').join('|');
+  if(key!=palsBuilt){
+    palsBuilt=key;
+    const tile=(i,n)=>h('button',{type:'button',class:'pal','data-p':i,'aria-label':n,on:{click:()=>set({pal:i})}},h('span',{style:'background:'+palCss(i)}),h('small',{},n));
+    const own=UPALS.map((u,k)=>u&&tile(PAL_USER+k,palName(PAL_USER+k))).filter(Boolean);
+    if(UPALS.some(u=>!u))own.push(h('button',{type:'button',class:'pal new',on:{click:newPal}},h('span',{},'+'),h('small',{},'Your own colours')));
+    $('pals').replaceChildren(...own,...PALS.map((n,i)=>tile(i,n)));
+  }
+  for(const b of $('pals').children){const on=b.dataset.p!==undefined&&+b.dataset.p==st.pal;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
+  const k=st.pal-PAL_USER,show=k>=0&&k<USER_PALS&&!!UPALS[k];
+  $('palEd').hidden=!show;
+  if(!show){palEdFor=-1;return}
+  if(palEdFor!=k)buildPalEd(k);
+}
+const savePal=k=>{usePals();sendOwn(PAL_OWN,k,{op:'',data:palHex(UPALS[k])})};
+// a new one starts from three colours of the palette on screen
+function newPal(){
+  const k=UPALS.findIndex(u=>!u);if(k<0)return toast('All four places are taken: delete one first');
+  const from=st.pal;
+  UPALS[k]={name:'My colours '+(k+1),stripes:false,stops:[0,21845,43690].map(t=>palAt(from,t).map(Math.round))};
+  savePal(k);palsBuilt='';palEdFor=-1;set({pal:PAL_USER+k});
+}
+function deletePal(k){
+  if(!confirm('Delete the colours "'+palName(PAL_USER+k)+'"? Whatever uses them takes the first palette.'))return;
+  sendOwn(PAL_OWN,k,{op:'clear',data:''});UPALS[k]=null;usePals();palsBuilt='';
+  const pal=PAL_USER+k;  // as handlePal does on the clock
+  if(st.pal==pal)st.pal=0;
+  st.looks.forEach(lk=>{if(lk&&lk[1]==pal)lk[1]=0});
+  MIXES.forEach(m=>m&&m.layers.forEach(l=>{if(l.pal==pal)l.pal=0}));
+  render();toast('Deleted');
+}
+function buildPalEd(k){
+  palEdFor=k;
+  const u=UPALS[k],box=$('palEd'),changed=()=>{savePal(k);for(const t of document.querySelectorAll('.pal[data-p="'+(PAL_USER+k)+'"] span'))t.style.background=palCss(PAL_USER+k);strip.style.background=palCss(PAL_USER+k)},again=()=>buildPalEd(k);
+  const strip=h('div',{class:'palstrip'});strip.style.background=palCss(PAL_USER+k);
+  const name=h('input',{type:'text',maxlength:'15',autocomplete:'off','aria-label':'Name of these colours',on:{change:e=>{u.name=fitBytes(e.target.value.trim()||'My colours',15);e.target.value=u.name;changed();palsBuilt='';render()}}});
+  name.value=u.name;
+  const stops=u.stops.map((c,j)=>h('span',{class:'stop'},
+    h('input',{type:'color','aria-label':'Colour '+(j+1),value:hex(...c),on:{input:e=>{u.stops[j]=rgb(e.target.value);changed()}}}),
+    u.stops.length>2?h('button',{type:'button',class:'small','aria-label':'Remove colour '+(j+1),on:{click:()=>{u.stops.splice(j,1);changed();again()}}},'\u00D7'):''));
+  if(u.stops.length<PAL_STOPS)stops.push(h('button',{type:'button',class:'small',on:{click:()=>{u.stops.push(u.stops[u.stops.length-1].slice());changed();again()}}},'+ Colour'));
+  const seg=h('div',{class:'seg'},...['Smooth','Stripes'].map((n,i)=>h('button',{type:'button',class:(i?u.stripes:!u.stripes)?'on':'',on:{click:()=>{u.stripes=!!i;changed();again()}}},n)));
+  box.replaceChildren(h('div',{class:'row'},name,h('button',{type:'button',class:'small danger',on:{click:()=>deletePal(k)}},'Delete')),
+    strip,h('p',{class:'hint'},'Up to six colours of your own. Smooth runs from one to the next and back to the first; Stripes gives each a band.'),
+    h('div',{class:'stops'},...stops),seg);
+}
+
 // --- the look: one gallery of every background and animation, with or without the time
 function lookTile(b){
   return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pick(b)}},
@@ -1066,12 +1179,15 @@ function renderLook(){
   if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This one needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
   if(!needWeather&&n)n.remove();
   $('palBox').hidden=own||!(uses.includes('p')||(time&&st.style==1));
-  mark($('pals'),st.pal);
+  renderPals();
   for(const[input,,key]of sliders){
     const want={backBright:'b',speed:'s',scale:'z',angle:'a'}[key];
     if(want)input.parentElement.hidden=!st.back||!uses.includes(want);
   }
   $('s_backBright').parentElement.querySelector('label').textContent=time?'Background level':'Brightness';
+  const solid=st.back==29;$('solidBox').hidden=!solid;
+  $('s_scale').parentElement.querySelector('label').textContent=solid?'Saturation':'Size';
+  $('s_angle').parentElement.querySelector('label').textContent=solid?'Colour':'Direction';
   $('levelHint').hidden=!time;
 }
 // --- own animations: the gallery's "Your own" row and the studio -------------------
@@ -1093,8 +1209,11 @@ function sendOwn(o,k,params){
 const saveOwn=(o,k)=>sendOwn(o,k,{op:'',data:o.hex(o.list[k])});
 // another phone or computer changed them: fetch them again, keeping what is
 // edited here if it is the same
+const PAL_OWN={key:'pal',url:'/api/pal',list:UPALS,hex:palHex,from:palFromHex};
 function takeAnims(a){
   animRevKnown=a.rev;
+  (a.pal||[]).forEach((x,k)=>{if(x!==(UPALS[k]?palHex(UPALS[k]):null)){UPALS[k]=x?palFromHex(x):null;palsBuilt=''}});
+  usePals();
   for(const o of OWN)(a[o.key]||[]).forEach((x,k)=>{if(x!==(o.list[k]?o.hex(o.list[k]):null)){o.list[k]=x?o.from(x):null;builtFor=''}});
 }
 async function syncAnims(){
@@ -1227,7 +1346,7 @@ function buildMix(k){
       body.append(h('div',{class:'blend'},h('label',{},'How it goes over the layers behind'),seg,h('p',{class:'hint'},BLEND_HINT[l.blend])));
     }else body.append(h('p',{class:'hint'},'The first layer is the background: the others are drawn over it.'));
     const sw=h('span',{class:'sw'}),pal=h('select',{'aria-label':'Colours',on:{change:e=>{l.pal=+e.target.value;sw.style.background=palCss(l.pal);changed()}}});
-    options(pal,PALS.map((n,i)=>[i,n]));pal.value=String(l.pal);sw.style.background=palCss(l.pal);
+    options(pal,allPals());pal.value=String(l.pal);sw.style.background=palCss(l.pal);
     body.append(h('div',{class:'row'},h('label',{},'Colours'),sw,pal));
     const u=MIX_SLIDERS[l.kind]||{};
     mslider(body,'Brightness',l.bright,0,255,pct,v=>{l.bright=v;changed()});
@@ -1420,8 +1539,10 @@ function render(){
 function build(){
   $('looks').replaceChildren(...GROUPS.flatMap(([name,list])=>[h('h3',{},name),h('div',{class:'gallery strip'},...list.map(lookTile))]));
   $('showTime').onchange=e=>showTime(e.target.checked);
+  $('solids').replaceChildren(...SOLIDS.map(c=>h('button',{type:'button','aria-label':c,style:'background:'+c,on:{click:()=>pickSolid(c)}})),
+    h('label',{title:'Any colour','aria-label':'Any colour'},'+',h('input',{type:'color',on:{input:e=>pickSolid(e.target.value)}})));
   $('morePals').onclick=()=>{const a=$('pals').classList.toggle('all');$('morePals').textContent=a?'Fewer colours':'More colours'};
-  $('pals').replaceChildren(...PALS.map((n,i)=>h('button',{type:'button',class:'pal','aria-label':n,on:{click:()=>set({pal:i})}},h('span',{style:'background:'+palCss(i)}),h('small',{},n))));
+
   const bs=$('backSliders');
   slider(bs,'backBright','Background level',0,255,v=>!v?'off':st.style==5?pct(v):pct(v)+' of the digits');
   $('s_backBright').parentElement.append(h('p',{class:'hint',id:'levelHint',style:'grid-column:1/-1;margin:0'},'Dims the background only; the digits stay as bright as they are. Lower it to make the digits stand out.'));
@@ -1436,6 +1557,10 @@ function build(){
   $('ownCopy').onclick=()=>{const[o,k]=cur();if(o)newOwn(o,{...o.from(o.hex(o.list[k])),name:o.list[k].name+' 2'})};
   $('ownEdit').onclick=()=>studioGo('edit');
   $('studioBack').onclick=studioClose;
+  $('serviceOpen').onclick=()=>{studioFrom=true;location.hash='service'};
+  $('serviceBack').onclick=studioClose;
+  // a closed tab ends the test at once, not two minutes later
+  addEventListener('pagehide',()=>{if(svc.timer)navigator.sendBeacon('/api/service',new URLSearchParams({mode:'off'}))});
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
   $('s_contrast').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background where it comes close to the digits in colour and brightness, so they read from across the room. For every scene.'));
@@ -1487,13 +1612,80 @@ function build(){
   $('resetSettings').onclick=()=>reset(false);
   $('resetAll').onclick=()=>reset(true);
 }
+// --- service mode: a screen of its own at #service, for checking the balls -------
+// While it is open the clock shows the test picked here instead of the time;
+// leaving it, or two minutes without a word from it, ends the test.
+const SVC_MODES=[['off','Clock'],['fill','Fill'],['ball','One ball'],['chase','Running'],['cycle','R G B W']];
+const SVC_HINT={off:'The clock as usual. Pick a test to check the balls.',fill:'Every ball in one colour: for spotting a dead ball, a wrong colour or the power limit.',
+  ball:'One ball at a time: tap a ball below, or step with the arrows, and check that the same ball lights on the clock.',
+  chase:'A ball running along the strip in wiring order: a jump shows where the order is wrong.',cycle:'All balls red, green, blue, then white, a second each: a missing colour shows a bad channel.'};
+const RESETS={1:'power on',3:'restart',4:'crash',5:'watchdog',6:'watchdog',7:'watchdog',8:'deep sleep',9:'power dip (brownout)',10:'SDIO'};
+const SVC_COLOURS=['#ffffff','#ff0000','#00ff00','#0000ff','#ffbe78','#ff7000','#a020ff'];
+const svc={mode:'off',c:'ffffff',i:0,level:80,step:300,info:null,timer:0,built:false,lit:-1,busy:false,next:null};
+// one request at a time; a newer one waits and replaces any waiting
+async function svcSend(params){
+  if(svc.busy){svc.next=Object.assign(svc.next||{},params);return}
+  svc.busy=true;
+  try{svc.info=await req('/api/service',params);renderService()}catch(e){}
+  svc.busy=false;
+  if(svc.next){const p=svc.next;svc.next=null;svcSend(p)}
+}
+function svcSet(p){Object.assign(svc,p);svcSend(Object.fromEntries(Object.entries(p).map(([k,v])=>[k,String(v)])));renderService()}
+function svcRoute(on){
+  if(on&&!svc.timer){
+    if(!svc.built)buildService();
+    svcSend({mode:svc.mode,c:svc.c,i:String(svc.i),level:String(svc.level),step:String(svc.step)});
+    svc.timer=setInterval(()=>{if(!document.hidden)svcSend()},2000);
+  }else if(!on&&svc.timer){
+    clearInterval(svc.timer);svc.timer=0;svc.mode='off';svcSend({mode:'off'});
+  }
+}
+function buildService(){
+  svc.built=true;
+  $('svcModes').replaceChildren(...SVC_MODES.map(([m,l])=>h('button',{type:'button','data-m':m,on:{click:()=>svcSet({mode:m})}},l)));
+  $('svcColours').replaceChildren(...SVC_COLOURS.map(c=>h('button',{type:'button','aria-label':c,style:'background:'+c,on:{click:()=>svcSet({c:c.slice(1)})}})),
+    h('label',{title:'Any colour','aria-label':'Any colour'},'+',h('input',{type:'color',on:{input:e=>svcSet({c:e.target.value.slice(1)})}})));
+  const cv=h('canvas',{width:1024,height:318,class:'pcanvas','aria-label':'The balls: tap one to light it'});
+  cv.onclick=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*5120,y=(e.clientY-r.top)/r.height*1588;
+    let best=-1,bd=200*200;for(let i=0;i<PV.n;i++){const d=(PV.gx[i]*128+128-x)**2+(PV.row[i]*222+128-y)**2;if(d<bd){bd=d;best=i}}
+    if(best>=0)svcSet({mode:'ball',i:best})};
+  $('svcCanvas').replaceChildren(cv);svc.cv=cv;
+  const step=d=>svcSet({mode:'ball',i:(svc.i+d+PV.n)%PV.n});
+  $('svcPrev').onclick=()=>step(-1);$('svcNext').onclick=()=>step(1);
+  const sl=$('svcSliders');
+  mslider(sl,'Brightness',svc.level,1,255,pct,v=>svcSet({level:v}));
+  svc.stepInput=mslider(sl,'Each ball',svc.step,40,1000,v=>v+' ms',v=>svcSet({step:v}));
+}
+function renderService(){
+  if(!svc.built||$('service').hidden)return;
+  const info=svc.info,m=svc.mode;
+  for(const b of $('svcModes').children)b.classList.toggle('on',b.dataset.m==m);
+  $('svcHint').textContent=SVC_HINT[m];
+  $('svcColour').hidden=m=='off'||m=='cycle';
+  $('svcBalls').hidden=m!='ball'&&m!='chase';
+  $('svcSliders').hidden=m=='off';svc.stepInput.parentElement.hidden=m!='chase';
+  markColor($('svcColours'),'#'+svc.c);
+  const lit=m=='chase'&&info?info.ball:svc.i;
+  if(m=='ball'||m=='chase'){
+    const c=rgb('#'+svc.c);drawBalls(svc.cv,[...Array(PV.n)].map((_,i)=>i==lit?c:K));
+    $('svcBall').textContent='Ball '+(lit+1)+' of '+PV.n+' on the strip · column '+PV.gx[lit]+', row '+(PV.row[lit]+1);
+  }
+  if(!info)return;
+  const kb=v=>Math.round(v/1024)+' KB',up=s=>s<3600?Math.floor(s/60)+' min':s<172800?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':Math.floor(s/86400)+' days';
+  const rows=[['Firmware',info.version],['Running for',up(info.uptime)],['Last start',RESETS[info.reset]||'other ('+info.reset+')'],
+    ['Wi-Fi signal',info.rssi+' dBm, channel '+info.channel],['Current now','about '+info.ma+' mA of '+info.maxMa],['Light sensor',info.light+' of 4095'],
+    ['Free memory',kb(info.heap)+' (lowest '+kb(info.minHeap)+')'],['Processor',info.cpu+' MHz'],
+    ['Firmware size',kb(info.sketch)+', room for '+kb(info.sketchFree)],['Own files',kb(info.fsUsed)+' of '+kb(info.fsTotal)],['Balls',String(info.leds)]];
+  $('svcInfo').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
+}
+
 // --- help: a page of its own over the settings, at #help ---------------------------
 let helpFrom=false;
 function helpRoute(){
   const on=location.hash=='#help'||location.hash.startsWith('#h-');
-  const studio=location.hash=='#new'||location.hash=='#edit';
-  $('helpPage').hidden=!on;$('studio').hidden=!studio;document.body.classList.toggle('helping',on||studio);
-  renderStudio();
+  const studio=location.hash=='#new'||location.hash=='#edit',service=location.hash=='#service';
+  $('helpPage').hidden=!on;$('studio').hidden=!studio;$('service').hidden=!service;document.body.classList.toggle('helping',on||studio||service);
+  renderStudio();svcRoute(service);renderService();
   if(on&&location.hash.startsWith('#h-')){const t=$(location.hash.slice(1));if(t)t.scrollIntoView()}
   else if(on)$('helpPage').scrollTop=0;
 }
