@@ -78,6 +78,20 @@ class PageTest(unittest.TestCase):
         for preset in re.findall(r"\[\[(\d+(?:,\d+){7})\]", SCRIPT):
             self.assertLess(int(preset.split(",")[0]), kinds)
 
+    def test_paintings_match_the_firmware(self):
+        text = (CLOCK / "src" / "settings.h").read_text()
+        page = re.search(r"const BACK_PAINT=(\d+),PAINT_SLOTS=(\d+),PAINT_FRAMES=(\d+);", SCRIPT).groups()
+        frames = int(re.search(r"kPaintFrames = (\d+);", text).group(1))
+        self.assertEqual(tuple(map(int, page)), (mock.BACK_PAINT, mock.PAINT_SLOTS, frames))
+        size = int(re.search(r"sizeof\(Paint\) == (\d+)", text).group(1))
+        self.assertEqual(size, mock.PAINT_BYTES)
+        self.assertIn(f"new Uint8Array({size})", SCRIPT)
+        # name, frames, fade, frame ms, 16 colours, then the frames at two balls a byte
+        balls = len(mock.meta()["balls"]) // 2
+        self.assertEqual(32 + 4 + 48 + frames * balls // 2, size)
+        self.assertIn(f"84+f*{balls // 2}", SCRIPT)
+        self.assertEqual(SCRIPT.count("PAINT_COLOURS=[") and len(re.findall(r"'#[0-9a-f]{6}'", re.search(r"PAINT_COLOURS=\[(.*?)\]", SCRIPT).group(1))), 16)
+
     def test_look_order_matches_struct(self):
         text = (CLOCK / "src" / "settings.h").read_text()
         struct = re.search(r"struct Look \{(.*?)\};", text, re.S).group(1)

@@ -1064,6 +1064,35 @@ static void drawLayer(const MixLayer& l, uint32_t ms, Rgb* out) {
     }
 }
 
+// --- the owner's painted animations ------------------------------------------------------
+
+static const Paint* gPaints[kPaintSlots];
+
+void engineSetPaint(int slot, const Paint* paint) {
+    if (slot >= 0 && slot < kPaintSlots) gPaints[slot] = paint;
+}
+
+static Rgb paintBall(const Paint& p, int frame, int i) {
+    const uint8_t k = p.px[frame][i / 2] >> (i % 2 * 4) & 15;
+    return rgb(p.colours[k][0], p.colours[k][1], p.colours[k][2]);
+}
+
+// The frames in a loop, stepping or fading from one into the next.
+static void drawPaint(int slot, const Ctx& c, Rgb* fb) {
+    const Paint* p = gPaints[slot];
+    if (!p) {
+        memset(fb, 0, sizeof(Rgb) * LED_COUNT);
+        return;
+    }
+    const uint32_t step = c.in.ms / p->frameMs;
+    const int f = step % p->frames, next = (f + 1) % p->frames;
+    const uint8_t t = p->fade && p->frames > 1 ? uint8_t(c.in.ms % p->frameMs * 255 / p->frameMs) : 0;
+    for (int i = 0; i < LED_COUNT; i++) {
+        const Rgb a = paintBall(*p, f, i);
+        fb[i] = scale(t ? blend(a, paintBall(*p, next, i), t) : a, c.look.backBright);
+    }
+}
+
 static void drawMix(int slot, const Ctx& c, Rgb* fb) {
     memset(fb, 0, sizeof(Rgb) * LED_COUNT);
     const Mix* m = gMixes[slot];
@@ -1121,6 +1150,7 @@ static void drawOne(uint8_t back, const Ctx& c, Rgb* fb) {
         case kBackDna: dna(fb, c); break;
         default:
             if (isMixBack(back)) drawMix(back - kBackMix, c, fb);
+            else if (isPaintBack(back)) drawPaint(back - kBackPaint, c, fb);
             else memset(fb, 0, sizeof(Rgb) * LED_COUNT);
             break;
     }

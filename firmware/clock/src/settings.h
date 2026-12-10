@@ -5,6 +5,8 @@
 #include <stdint.h>
 #include <string.h>
 
+#include "layout.h"
+
 enum Back : uint8_t {
     kBackNone,
     kBackGradient,   // AlexGyver: palette gradient at an angle
@@ -93,6 +95,30 @@ struct Mix {
     MixLayer layer[kMixLayers];
 };
 static_assert(sizeof(Mix) == 56, "the page sends a Mix as 56 bytes");
+
+// A painted animation: frames drawn ball by ball on the page, played in a
+// loop. Each ball is a 4-bit index into the painting's 16 colours; colour 0 is
+// dark.
+static constexpr int kPaintFrames = 32;
+struct Paint {
+    char name[32];      // UTF-8, zero-padded
+    uint8_t frames;     // 1..kPaintFrames
+    uint8_t fade;       // 1: each frame fades into the next
+    uint16_t frameMs;   // how long a frame shows, 40..5000 (little-endian)
+    uint8_t colours[16][3];
+    uint8_t px[kPaintFrames][LED_COUNT / 2];  // two balls a byte, the even one in the low half
+};
+static_assert(sizeof(Paint) == 2132, "the page sends a Paint as 2132 bytes");
+
+inline void sanitizePaint(Paint& p) {
+    p.name[sizeof(p.name) - 1] = 0;
+    if (p.frames < 1) p.frames = 1;
+    if (p.frames > kPaintFrames) p.frames = kPaintFrames;
+    p.fade = p.fade ? 1 : 0;
+    if (p.frameMs < 40) p.frameMs = 40;
+    if (p.frameMs > 5000) p.frameMs = 5000;
+    p.colours[0][0] = p.colours[0][1] = p.colours[0][2] = 0;
+}
 
 inline void sanitizeMix(Mix& m) {
     m.name[sizeof(m.name) - 1] = 0;

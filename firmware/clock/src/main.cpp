@@ -48,7 +48,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.5";  // shown on the settings page
+static constexpr char kVersion[] = "1.6";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -155,43 +155,60 @@ static void saveLater() { saveAt = millis() + 3000; }
 
 // --- the owner's own animations ------------------------------------------------------
 // One small file each on the spare flash partition (LittleFS), apart from the
-// settings, whose layout stays as it was: /mix0../mix3 hold a Mix as is.
+// settings, whose layout stays as it was: /mix0../mix3 hold a Mix as is,
+// /paint0../paint3 a Paint.
 
 static Mix mixes[kMixSlots];
-static bool mixUsed[kMixSlots];
-static uint8_t mixDirty = 0;  // bit k: /mix<k> to be written with the next save
+static Paint paints[kPaintSlots];
+static bool mixUsed[kMixSlots], paintUsed[kPaintSlots];
+static uint8_t mixDirty = 0, paintDirty = 0;  // bit k: the file to be written with the next save
 static bool filesOk = false;
 static uint32_t animRev = 1;  // changes with every edit, so other open pages fetch them again
 
 static String mixPath(int k) { return String("/mix") + k; }
+static String paintPath(int k) { return String("/paint") + k; }
+
+static bool readFile(const String& path, void* data, size_t n) {
+    if (!filesOk) return false;
+    File f = LittleFS.open(path, "r");
+    const bool ok = f && f.read(static_cast<uint8_t*>(data), n) == n;
+    if (f) f.close();
+    return ok;
+}
+
+static void writeFile(const String& path, bool used, const void* data, size_t n) {
+    if (!filesOk) return;
+    if (!used) {
+        LittleFS.remove(path);
+        return;
+    }
+    File f = LittleFS.open(path, "w");
+    if (!f) return;
+    f.write(static_cast<const uint8_t*>(data), n);
+    f.close();
+}
 
 static void loadAnims() {
     filesOk = LittleFS.begin(true);  // formats the partition on the first start
     if (!filesOk) Serial.println("files: LittleFS did not mount, own animations are not kept");
     for (int k = 0; k < kMixSlots; k++) {
-        File f;
-        if (filesOk) f = LittleFS.open(mixPath(k), "r");
-        mixUsed[k] = f && f.read(reinterpret_cast<uint8_t*>(&mixes[k]), sizeof(Mix)) == sizeof(Mix);
-        if (f) f.close();
+        mixUsed[k] = readFile(mixPath(k), &mixes[k], sizeof(Mix));
         if (mixUsed[k]) sanitizeMix(mixes[k]);
         engineSetMix(k, mixUsed[k] ? &mixes[k] : nullptr);
+    }
+    for (int k = 0; k < kPaintSlots; k++) {
+        paintUsed[k] = readFile(paintPath(k), &paints[k], sizeof(Paint));
+        if (paintUsed[k]) sanitizePaint(paints[k]);
+        engineSetPaint(k, paintUsed[k] ? &paints[k] : nullptr);
     }
 }
 
 static void saveAnims() {
-    for (int k = 0; k < kMixSlots && filesOk; k++) {
-        if (!(mixDirty >> k & 1)) continue;
-        if (!mixUsed[k]) {
-            LittleFS.remove(mixPath(k));
-            continue;
-        }
-        File f = LittleFS.open(mixPath(k), "w");
-        if (f) {
-            f.write(reinterpret_cast<const uint8_t*>(&mixes[k]), sizeof(Mix));
-            f.close();
-        }
-    }
-    mixDirty = 0;
+    for (int k = 0; k < kMixSlots; k++)
+        if (mixDirty >> k & 1) writeFile(mixPath(k), mixUsed[k], &mixes[k], sizeof(Mix));
+    for (int k = 0; k < kPaintSlots; k++)
+        if (paintDirty >> k & 1) writeFile(paintPath(k), paintUsed[k], &paints[k], sizeof(Paint));
+    mixDirty = paintDirty = 0;
 }
 
 static void saveSettings() {
@@ -608,24 +625,32 @@ static bool parseHex(const String& s, void* data, size_t n) {
     return true;
 }
 
-// {"rev":n,"mix":["hex" or null, ...]}
-static void sendAnims() {
-    String j;
-    j.reserve(32 + kMixSlots * (2 * sizeof(Mix) + 3));
-    j += F("{\"rev\":");
-    j += animRev;
-    j += F(",\"mix\":[");
-    for (int k = 0; k < kMixSlots; k++) {
+static void appendHexList(String& j, const void* items, size_t size, const bool* used, int n) {
+    j += '[';
+    for (int k = 0; k < n; k++) {
         if (k) j += ',';
-        if (!mixUsed[k]) {
+        if (!used[k]) {
             j += F("null");
             continue;
         }
         j += '"';
-        appendHex(j, &mixes[k], sizeof(Mix));
+        appendHex(j, static_cast<const uint8_t*>(items) + k * size, size);
         j += '"';
     }
-    j += F("]}");
+    j += ']';
+}
+
+// {"rev":n,"mix":["hex" or null, ...],"paint":[...]}
+static void sendAnims() {
+    String j;
+    j.reserve(48 + kMixSlots * (2 * sizeof(Mix) + 3) + kPaintSlots * (2 * sizeof(Paint) + 3));
+    j += F("{\"rev\":");
+    j += animRev;
+    j += F(",\"mix\":");
+    appendHexList(j, mixes, sizeof(Mix), mixUsed, kMixSlots);
+    j += F(",\"paint\":");
+    appendHexList(j, paints, sizeof(Paint), paintUsed, kPaintSlots);
+    j += '}';
     server.send(200, F("application/json"), j);
 }
 
@@ -658,6 +683,28 @@ static void handleMix() {
         engineSetMix(k, &mixes[k]);
     }
     mixDirty |= 1 << k;
+    animRev++;
+    saveLater();
+    server.send(204);
+}
+
+// The same for a painted one: slot and data = the Paint as hex, or op = clear.
+static void handlePaint() {
+    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
+    if (k < 0 || k >= kPaintSlots) return server.send(400, F("text/plain"), F("bad slot"));
+    if (server.arg("op") == "clear") {
+        paintUsed[k] = false;
+        engineSetPaint(k, nullptr);
+        forgetBack(kBackPaint + k);
+    } else {
+        static Paint p;  // 2 KB: not on the stack
+        if (!parseHex(server.arg("data"), &p, sizeof(p))) return server.send(400, F("text/plain"), F("bad data"));
+        sanitizePaint(p);
+        paints[k] = p;
+        paintUsed[k] = true;
+        engineSetPaint(k, &paints[k]);
+    }
+    paintDirty |= 1 << k;
     animRev++;
     saveLater();
     server.send(204);
@@ -758,6 +805,7 @@ static void startOnline() {
     server.on("/api/scene", HTTP_POST, handleScene);
     server.on("/api/anims", sendAnims);
     server.on("/api/mix", HTTP_POST, handleMix);
+    server.on("/api/paint", HTTP_POST, handlePaint);
     server.on("/api/chime", HTTP_POST, [] {
         engineChimeNow(millis());
         server.send(204);

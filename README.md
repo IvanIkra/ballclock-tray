@@ -341,6 +341,11 @@ LED pitch: `make docs`.
     (LittleFS), not in the settings, so adding them left the settings as
     they were; a deleted one turns the scenes that showed it into the plain
     time;
+  - **painted animations**: up to four more, drawn ball by ball on a big
+    picture of the clock in 16 colours of the owner's choice. Up to 32
+    frames each, with copy, move, shift, mirror, undo, a faint view of the
+    frame before, the time each frame shows and an optional fade between
+    frames; about 2 KB a painting in the same files;
   - minute change: none, fade, roll, fall (balls drop out and new ones fall
     in), dissolve, random.
 - **Digits stand out**: the balls touch and light bleeds between them, so a

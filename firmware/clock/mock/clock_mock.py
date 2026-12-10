@@ -115,6 +115,7 @@ def _const(name: str) -> int:
 
 BACK_MIX, MIX_SLOTS, BACK_PAINT, PAINT_SLOTS = (_const(n) for n in ("kBackMix", "kMixSlots", "kBackPaint", "kPaintSlots"))
 MIX_BYTES = 56  # sizeof(Mix)
+PAINT_BYTES = 2132  # sizeof(Paint)
 
 
 def back_ok(b: int) -> bool:
@@ -164,6 +165,7 @@ class Clock:
         self.lat, self.lon, self.tz, self.place = 55.75, 37.62, "MSK-3", "Moscow"
         self.weather = None
         self.mixes = [None] * MIX_SLOTS  # hex, as the clock sends them
+        self.paints = [None] * PAINT_SLOTS
         self.anim_rev = 1
 
     def look(self):
@@ -229,29 +231,29 @@ class Clock:
         return True
 
     def anims(self) -> dict:
-        return {"rev": self.anim_rev, "mix": self.mixes}
+        return {"rev": self.anim_rev, "mix": self.mixes, "paint": self.paints}
 
-    def mix(self, args: dict[str, str]) -> bool:
-        """handleMix(): slot and data as hex, or op=clear; a cleared one's
-        looks fall back to the plain time."""
+    def own(self, args: dict[str, str], items: list, size: int, base: int) -> bool:
+        """handleMix() and handlePaint(): slot and data as hex, or op=clear;
+        a cleared one's looks fall back to the plain time."""
         try:
             slot = int(args.get("slot", ""))
         except ValueError:
             return False
-        if not 0 <= slot < MIX_SLOTS:
+        if not 0 <= slot < len(items):
             return False
         if args.get("op") == "clear":
-            self.mixes[slot] = None
+            items[slot] = None
             for look in [self.cfg, *[sc for sc in self.scenes if sc]]:
-                if look["back"] == BACK_MIX + slot:
+                if look["back"] == base + slot:
                     look["back"] = 0
                     if look["style"] == 5:
                         look["style"] = 0
         else:
             data = args.get("data", "")
-            if len(data) != 2 * MIX_BYTES or not re.fullmatch(r"[0-9a-fA-F]*", data):
+            if len(data) != 2 * size or not re.fullmatch(r"[0-9a-fA-F]*", data):
                 return False
-            self.mixes[slot] = data.lower()
+            items[slot] = data.lower()
         self.anim_rev += 1
         return True
 
@@ -318,8 +320,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(CLOCK.state())
             else:
                 self._send(400, b"bad slot", "text/plain")
-        elif path == "/api/mix":
-            self._send(204) if CLOCK.mix(args) else self._send(400, b"bad slot or data", "text/plain")
+        elif path in ("/api/mix", "/api/paint"):
+            mix = path == "/api/mix"
+            ok = CLOCK.own(args, *((CLOCK.mixes, MIX_BYTES, BACK_MIX) if mix else (CLOCK.paints, PAINT_BYTES, BACK_PAINT)))
+            self._send(204) if ok else self._send(400, b"bad slot or data", "text/plain")
         elif path in ("/api/chime", "/api/trans"):
             self._send(204)
         elif path == "/api/reset":

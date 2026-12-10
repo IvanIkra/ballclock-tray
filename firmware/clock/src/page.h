@@ -82,7 +82,17 @@ display:flex;align-items:center;justify-content:center;font-weight:700;font-size
 .gtile.on{border-color:var(--a);box-shadow:0 0 0 2px var(--a)}
 .gtile.new{align-items:center;justify-content:center;border-style:dashed;background:none;aspect-ratio:auto;min-height:4.4rem}
 .gtile.new b{font-size:1.4rem;font-weight:400;color:var(--dim)}
-#secMix{margin:.6rem 0 .2rem;padding:.6rem .7rem .3rem;border:1px solid var(--a);border-radius:12px;background:var(--bg)}
+#ownBox{margin:.6rem 0 .2rem;padding:.6rem .7rem .3rem;border:1px solid var(--a);border-radius:12px;background:var(--bg)}
+.pcanvas{display:block;width:100%;height:auto;margin:.5rem 0;background:#0b0a09;border-radius:10px;touch-action:none;cursor:crosshair}
+.pcolors{display:grid;grid-template-columns:repeat(8,1fr);gap:.35rem;margin:.4rem 0}
+.pcolors button{min-height:0;aspect-ratio:1;padding:0;border-radius:50%;border:2px solid var(--line)}
+.pcolors button.on{border-color:var(--text);box-shadow:0 0 0 2px var(--a)}
+.pcolors button.erase{background:repeating-linear-gradient(45deg,#1d1b19 0 4px,#3a3631 4px 7px)}
+input[type=color]{width:3rem;height:2.2rem;padding:0;border:1px solid var(--line);border-radius:8px;background:none}
+.frames{display:grid;grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));gap:.35rem}
+.frame{min-height:0;padding:.2rem;border-radius:8px;background:#0b0a09;border:2px solid var(--line);display:flex;flex-direction:column;align-items:center;gap:.1rem}
+.frame canvas{width:100%;height:auto;display:block}.frame small{font-size:.7rem;color:var(--dim)}
+.frame.on{border-color:var(--a)}.frame.add{border-style:dashed;background:none;font-size:1.3rem;color:var(--dim);justify-content:center}
 .layer{border-top:1px solid var(--line);margin-top:.8rem;padding-top:.5rem}
 .layer select{width:auto;max-width:60%}
 .layer .sw{flex:1;height:1.1rem;border-radius:6px;max-width:7rem}
@@ -184,11 +194,24 @@ main,header{max-width:92rem}
 <h2 id="backTitle">Background</h2>
 <div class="chips" id="backs"></div>
 <div id="anims" hidden><h3 style="margin-top:0">Your own</h3><div class="gallery" id="ownList"></div>
-<div id="secMix" hidden>
-<div class="row"><input type="text" id="mixName" maxlength="31" aria-label="Name" autocomplete="off" style="flex:1">
-<button type="button" class="small" id="mixCopy">Copy</button><button type="button" class="small danger" id="mixDelete">Delete</button></div>
-<p class="hint">Up to three layers, each a kind of motion in its own colours, drawn from the back to the front. The clock follows every change at once.</p>
+<div id="ownBox" hidden>
+<div class="row"><input type="text" id="ownName" maxlength="31" aria-label="Name" autocomplete="off" style="flex:1">
+<button type="button" class="small" id="ownCopy">Copy</button><button type="button" class="small danger" id="ownDelete">Delete</button></div>
+<p class="hint" id="ownHint"></p>
 <div id="layers"></div>
+<div id="painter" hidden>
+<div id="pCanvasBox"></div>
+<div class="pcolors" id="pColors"></div>
+<div class="row"><label for="pColor">This colour</label><input type="color" id="pColor"></div>
+<div class="actions" id="pTools"></div>
+<h3>Frames <small id="pCount" style="text-transform:none;letter-spacing:0;font-weight:400"></small></h3>
+<div class="frames" id="pFrames"></div>
+<div class="actions" id="pFrameTools"></div>
+<div id="pSpeed"></div>
+<div class="row"><label for="pFade">Fade from frame to frame</label><input type="checkbox" class="switch" id="pFade"></div>
+<div class="row"><label for="pOnion">Show the frame before, faint</label><input type="checkbox" class="switch" id="pOnion"></div>
+<div class="actions"><button type="button" class="small" id="pPlay"></button></div>
+</div>
 </div>
 <h3>Animations</h3><div class="gallery" id="animList"></div>
 <h3>Backgrounds on their own</h3><div class="gallery" id="alsoList"></div></div>
@@ -323,7 +346,7 @@ main,header{max-width:92rem}
 
 <h2 id="h-look">Time or animation</h2>
 <p><b>The clock shows</b>: <b>The time</b> puts the digits over a background; <b>An animation</b> opens a gallery of animations without the time. Tap one to show it; Colours, Speed and Size below change it. The gallery also has the backgrounds, running on their own. At night the time comes back, unless Night is off.</p>
-<p><b>Your own</b>: tap <b>Make your own</b> at the top of the gallery for an animation of up to three layers. Each layer is a kind of motion (a colour wash, a gradient, waves, clouds, sparkles, comets, rings, orbits, rain, a scanner, a pulse, a spiral or bouncing dots) in its own colours, brightness, speed and size. The layers are drawn from the back to the front: <b>Add</b> adds a layer's light, <b>Lighten</b> keeps the brighter, <b>Over</b> covers what is behind, and <b>Mask</b> shows the layers behind only where it is lit. The clock keeps four of them; <b>Copy</b> starts a new one from the one on screen.</p>
+<p><b>Your own</b>: at the top of the gallery, <b>Mix layers</b> starts an animation of up to three layers and <b>Paint frames</b> one you draw ball by ball. <b>Mix layers</b>: an animation of up to three layers. Each layer is a kind of motion (a colour wash, a gradient, waves, clouds, sparkles, comets, rings, orbits, rain, a scanner, a pulse, a spiral or bouncing dots) in its own colours, brightness, speed and size. The layers are drawn from the back to the front: <b>Add</b> adds a layer's light, <b>Lighten</b> keeps the brighter, <b>Over</b> covers what is behind, and <b>Mask</b> shows the layers behind only where it is lit. <b>Paint frames</b>: tap or drag over the big clock to paint in the colour picked below it, tap a ball of that colour again to rub it out; the striped circle rubs out too. Up to 32 frames: add a copy or an empty one, move them, show the frame before faintly, set how long each shows and whether they fade into each other; Fill, Clear, the arrows (move the picture) and Mirror work on the frame on screen, Undo takes back the last ones. The clock keeps four of each kind; <b>Copy</b> starts a new one from the one on screen.</p>
 <h3>Backgrounds and animations</h3>
 <dl>
 <dt>Off</dt><dd>Only the digits light up.</dd>
@@ -430,7 +453,7 @@ const PALS=['Heat','Fire','Wood fire','Red fire','Lithium','Sodium','Copper','Al
 const ANIMS=[13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28],ALSO=[1,2,3,4,5,6,7,8,10,11,9,12];
 const BEST={1:10,2:30,3:1,4:9,5:10,6:12,7:7,8:15,10:10,11:15,13:21,14:6,15:9,16:10,17:9,18:0,19:30,20:14,21:9,22:10,23:14,24:10,25:13,26:30,27:19,28:9};
 const BACK_MIX=100,MIX_SLOTS=4;  // settings.h: kBackMix, kMixSlots
-const backName=b=>isMix(b)?(MIXES[b-BACK_MIX]||{name:'Own animation'}).name||'Untitled':(BACKS[b]||BACKS[0])[0];
+const backName=b=>{const o=ownOf(b);return o?(o.list[b-o.base]||{name:'Own animation'}).name||'Untitled':(BACKS[b]||BACKS[0])[0]};
 const MIX_KINDS=['Off','Colour wash','Gradient','Waves','Clouds','Sparkles','Comets','Rings','Orbits','Rain','Scanner','Pulse','Spiral','Bouncing dots'];
 const BLENDS=['Add','Lighten','Over','Mask'];
 const BLEND_HINT=['Adds its light to the layers below.','Keeps the brighter of this layer and the ones below.',
@@ -796,10 +819,35 @@ function mixFromHex(x){
   return{name:new TextDecoder().decode(b.slice(0,end<0||end>31?31:end)),
     layers:[0,1,2].map(j=>Object.fromEntries(MIX_FIELDS.map((f,k)=>[f,b[32+j*8+k]])))};
 }
+// The owner's painted animations: the clock's drawPaint (backgrounds.cpp).
+// A painting: 16 colours (0 is dark) and up to 32 frames of a colour per ball.
+const BACK_PAINT=110,PAINT_SLOTS=4,PAINT_FRAMES=32;  // settings.h: kBackPaint, kPaintSlots, kPaintFrames
+const PAINTS=[null,null,null,null];
+const isPaint=b=>b>=BACK_PAINT&&b<BACK_PAINT+PAINT_SLOTS;
+const PAINT_COLOURS=['#000000','#ff2000','#ff7000','#ffc800','#30ff40','#00e0ff','#2050ff','#a020ff','#ff3090','#ffffff','#ffbe78','#701400','#005018','#001070','#505050','#804018'];
+function paintColors(p,ms){
+  const n=p.frames.length,f=Math.floor(ms/p.ms)%n,next=(f+1)%n,t=p.fade&&n>1?(ms%p.ms)/p.ms:0;
+  return[...p.frames[f]].map((c,i)=>t?mix(p.colours[c],p.colours[p.frames[next][i]],t):p.colours[c]);
+}
+const toHex=b=>[...b].map(v=>v.toString(16).padStart(2,'0')).join(''),fromHex=x=>new Uint8Array(x.match(/../g).map(v=>parseInt(v,16)));
+// as the clock keeps it: name 32, frames, fade, frame ms (2, little-endian), 16 colours, 32 frames of 64
+function paintHex(p){
+  const b=new Uint8Array(2132);b.set(new TextEncoder().encode(fitBytes(p.name||'',31)));
+  b[32]=p.frames.length;b[33]=p.fade?1:0;b[34]=p.ms&255;b[35]=p.ms>>8;
+  p.colours.forEach((c,k)=>b.set(k?c.map(v=>Math.round(v)):[0,0,0],36+k*3));
+  p.frames.forEach((fr,f)=>fr.forEach((c,i)=>b[84+f*64+(i>>1)]|=c<<(i%2*4)));
+  return toHex(b);
+}
+function paintFromHex(x){
+  const b=fromHex(x),end=b.indexOf(0),n=Math.max(1,Math.min(PAINT_FRAMES,b[32]));
+  return{name:new TextDecoder().decode(b.slice(0,end<0||end>31?31:end)),fade:!!b[33],ms:Math.max(40,b[34]|b[35]<<8),
+    colours:[...Array(16)].map((_,k)=>[...b.slice(36+k*3,39+k*3)]),
+    frames:[...Array(n)].map((_,f)=>Uint8Array.from({length:128},(_,i)=>b[84+f*64+(i>>1)]>>(i%2*4)&15))};
+}
 // the colour of every ball of look L at T ms
 function lookColors(L,time,T){
   const hidden=L.style==5,cov=hidden?null:coverage(L.font,time),ink=[L.r,L.g,L.b],bb=L.backBright/255,out=[];
-  const own=isMix(L.back)?mixColors(MIXES[L.back-BACK_MIX],T):null;
+  const own=isMix(L.back)?mixColors(MIXES[L.back-BACK_MIX],T):isPaint(L.back)?(PAINTS[L.back-BACK_PAINT]?paintColors(PAINTS[L.back-BACK_PAINT],T):new Array(PV.n).fill(K)):null;
   for(let i=0;i<PV.n;i++){
     const bg=mul(own?own[i]:backAt(L,i,T),bb);
     if(hidden){out.push(bg);continue}
@@ -834,6 +882,7 @@ function tick(now){
   requestAnimationFrame(tick);
   if(document.hidden||now-tickAt<70||!st)return;
   tickAt=now;
+  if(pt.play)drawEditor(now);
   for(const cv of LIVE){
     if(!cv.isConnected){LIVE.delete(cv);continue}
     const r=cv.getBoundingClientRect();
@@ -911,8 +960,8 @@ function renderBack(){
   let n=$('needWeather');
   if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This background needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
   if(!needWeather&&n)n.remove();
-  const own=isMix(st.back);
-  if(own){$('backHint').textContent='Your own animation, made of layers: change it below.';$('backHint').hidden=false}
+  const own=!!ownOf(st.back);
+  if(own){$('backHint').textContent=isMix(st.back)?'Your own animation, made of layers: change it above.':'Your own painted animation: change it above.';$('backHint').hidden=false}
   $('palBox').hidden=own||!(uses.includes('p')||st.style==1);
   mark($('pals'),st.pal);
   for(const[input,,key]of sliders){
@@ -939,7 +988,7 @@ function setMode(anim){
   }else{
     let was={};try{was=JSON.parse(localStorage.getItem('clockLook'))||{}}catch(e){}
     const p={style:was.style>=0&&was.style<5?was.style:0};
-    if(ANIMS.includes(st.back)||isMix(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
+    if(ANIMS.includes(st.back)||ownOf(st.back))Object.assign(p,was.back>=0&&!ANIMS.includes(was.back)?{back:was.back,pal:was.pal}:{back:0});
     set(p);
   }
 }
@@ -952,27 +1001,37 @@ function animTile(b){
   return h('button',{type:'button',class:'gtile','data-b':b,'aria-pressed':'false','aria-label':backName(b),on:{click:()=>pickAnim(b)}},
     clockCanvas(()=>({...curLook(),back:b,pal:b==st.back?st.pal:BEST[b]??st.pal,style:5})),h('small',{},backName(b)));
 }
-// --- own animations: the gallery's first row and the layer builder ------------------
-let animRevKnown=0,animFetching=false,ownBuilt='',builtSlot=-1;
-const mixSlot=b=>isMix(b)?b-BACK_MIX:-1;
-// one request per slot in the queue: edits made while one is on the way merge
-function sendMix(k,params){
+// --- own animations: the gallery's first row, the layer builder, the painter --------
+// Both kinds go the same way: kept in MIXES and PAINTS as the page edits them,
+// sent to the clock as hex, one request per slot in the queue.
+const OWN=[
+  {key:'mix',url:'/api/mix',list:MIXES,base:BACK_MIX,hex:m=>mixHex(m),from:x=>mixFromHex(x),
+    fresh(){const[name,ls]=PRESETS[Math.floor(Math.random()*PRESETS.length)];
+      return{name,layers:[0,1,2].map(j=>Object.fromEntries(MIX_FIELDS.map((f,q)=>[f,(ls[j]||[0,0,255,50,50,50,0,0])[q]])))}}},
+  {key:'paint',url:'/api/paint',list:PAINTS,base:BACK_PAINT,hex:p=>paintHex(p),from:x=>paintFromHex(x),
+    fresh(){// a heart blinking, to start from
+      const fr=Uint8Array.from({length:PV.n},(_,i)=>{const g=PV.gx[i]-19,r=PV.row[i];return Math.abs(g)<=HEART[r]&&!(r==0&&g==0)?1:0});
+      return{name:'My painting',fade:true,ms:500,colours:PAINT_COLOURS.map(rgb),frames:[fr,new Uint8Array(PV.n)]}}},
+];
+const ownOf=b=>OWN.find(o=>b>=o.base&&b<o.base+o.list.length);
+let animRevKnown=0,animFetching=false,ownBuilt='',builtFor='';
+function sendOwn(o,k,params){
   const last=queue[queue.length-1];
-  if(last&&last.url=='/api/mix'&&!last.sent&&last.params.slot==k)Object.assign(last.params,params);
-  else queue.push({url:'/api/mix',params:{slot:k,...params}});
+  if(last&&last.url==o.url&&!last.sent&&last.params.slot==k)Object.assign(last.params,params);
+  else queue.push({url:o.url,params:{slot:k,...params}});
   pump();
 }
-const saveMix=k=>sendMix(k,{op:'',data:mixHex(MIXES[k])});
+const saveOwn=(o,k)=>sendOwn(o,k,{op:'',data:o.hex(o.list[k])});
 // another phone or computer changed them: fetch them again, keeping what is
 // edited here if it is the same
+function takeAnims(a){
+  animRevKnown=a.rev;
+  for(const o of OWN)(a[o.key]||[]).forEach((x,k)=>{if(x!==(o.list[k]?o.hex(o.list[k]):null)){o.list[k]=x?o.from(x):null;builtFor=''}});
+}
 async function syncAnims(){
   if(animFetching||busy||queue.length)return;
   animFetching=true;
-  try{
-    const a=await req('/api/anims');animRevKnown=a.rev;
-    (a.mix||[]).forEach((x,k)=>{if(x!==(MIXES[k]?mixHex(MIXES[k]):null)){MIXES[k]=x?mixFromHex(x):null;builtSlot=-1}});
-    render();
-  }catch(e){}finally{animFetching=false}
+  try{takeAnims(await req('/api/anims'));render()}catch(e){}finally{animFetching=false}
 }
 const PRESETS=[
   ['Sea',[[3,13,200,40,60,60,0,0],[5,19,255,50,40,40,0,1]]],
@@ -980,37 +1039,47 @@ const PRESETS=[
   ['Disco',[[12,9,200,50,40,50,0,0],[8,11,255,50,50,60,0,1],[11,19,255,40,30,30,0,3]]],
   ['Storm',[[1,27,90,30,0,40,0,0],[9,19,255,50,50,60,0,2]]],
 ];
-function newMix(from){
-  const k=MIXES.findIndex(m=>!m);
+function newOwn(o,from){
+  const k=o.list.findIndex(m=>!m);
   if(k<0)return toast('All four places are taken: delete one first');
-  let m;
-  if(from)m=JSON.parse(JSON.stringify(from));
-  else{const[name,ls]=PRESETS[Math.floor(Math.random()*PRESETS.length)];
-    m={name,layers:[0,1,2].map(j=>Object.fromEntries(MIX_FIELDS.map((f,q)=>[f,(ls[j]||[0,0,255,50,50,50,0,0])[q]])))}}
-  m.name=fitBytes(from?m.name+' 2':m.name,31);
-  MIXES[k]=m;builtSlot=-1;saveMix(k);set({back:BACK_MIX+k,style:5});
-  toast(from?'Copied: change it below':'A new animation: change it below');
-  setTimeout(()=>$('secMix').scrollIntoView({behavior:'smooth',block:'start'}),100);
+  const m=from?o.from(o.hex(from)):o.fresh();
+  if(from)m.name=fitBytes(m.name+' 2',31);
+  o.list[k]=m;builtFor='';saveOwn(o,k);set({back:o.base+k,style:5});
+  toast(from?'Copied: change it below':'Change it below; the clock follows');
+  setTimeout(()=>$('ownBox').scrollIntoView({behavior:'smooth',block:'start'}),100);
 }
-function deleteMix(k){
-  if(!confirm('Delete "'+MIXES[k].name+'"? Scenes with it show the plain time instead.'))return;
-  sendMix(k,{op:'clear',data:''});MIXES[k]=null;builtSlot=-1;
+function deleteOwn(o,k){
+  if(!confirm('Delete "'+o.list[k].name+'"? Scenes with it show the plain time instead.'))return;
+  sendOwn(o,k,{op:'clear',data:''});o.list[k]=null;builtFor='';
   // the clock turns looks with it into the plain time; the page stays with animations
-  const was=st.back==BACK_MIX+k&&st.style==5;
-  st.looks.forEach(lk=>{if(lk&&lk[0]==BACK_MIX+k){lk[0]=0;if(lk[7]==5)lk[7]=0}});
-  if(st.back==BACK_MIX+k){st.back=0;if(st.style==5)st.style=0}
-  if(was){const o=MIXES.findIndex(Boolean);set(o>=0?{back:BACK_MIX+o,style:5}:{back:13,pal:BEST[13],style:5})}
+  const b=o.base+k,was=st.back==b&&st.style==5;
+  st.looks.forEach(lk=>{if(lk&&lk[0]==b){lk[0]=0;if(lk[7]==5)lk[7]=0}});
+  if(st.back==b){st.back=0;if(st.style==5)st.style=0}
+  if(was){const x=OWN.flatMap(o=>o.list.map((m,j)=>m&&o.base+j)).find(Boolean);set(x?{back:x,style:5}:{back:13,pal:BEST[13],style:5})}
   render();toast('Deleted');
 }
 function renderOwn(){
-  const key=MIXES.map(m=>m?m.name:'').join('|');
-  if(key!=ownBuilt){
-    ownBuilt=key;
-    const tiles=MIXES.map((m,k)=>m&&h('button',{type:'button',class:'gtile','data-b':BACK_MIX+k,'aria-pressed':'false','aria-label':m.name,on:{click:()=>set({back:BACK_MIX+k,style:5})}},
-      clockCanvas(()=>({...curLook(),back:BACK_MIX+k,style:5})),h('small',{},m.name||'Untitled'))).filter(Boolean);
-    if(MIXES.some(m=>!m))tiles.push(h('button',{type:'button',class:'gtile new',on:{click:()=>newMix()}},h('b',{},'+'),h('small',{},'Make your own')));
-    $('ownList').replaceChildren(...tiles);
-  }
+  const key=OWN.map(o=>o.list.map(m=>m?m.name:'').join('|')).join('/');
+  if(key==ownBuilt)return;
+  ownBuilt=key;
+  const tiles=OWN.flatMap(o=>o.list.map((m,k)=>m&&h('button',{type:'button',class:'gtile','data-b':o.base+k,'aria-pressed':'false','aria-label':m.name,
+    on:{click:()=>set({back:o.base+k,style:5})}},clockCanvas(()=>({...curLook(),back:o.base+k,style:5})),h('small',{},m.name||'Untitled'))).filter(Boolean));
+  OWN.forEach((o,j)=>{if(o.list.some(m=>!m))tiles.push(h('button',{type:'button',class:'gtile new',on:{click:()=>newOwn(o)}},
+    h('b',{},'+'),h('small',{},j?'Paint frames':'Mix layers')))});
+  $('ownList').replaceChildren(...tiles);
+}
+function renderOwnBox(){
+  const o=ownOf(st.back),k=o?st.back-o.base:-1,show=st.style==5&&o&&!!o.list[k];
+  $('ownBox').hidden=!show;
+  if(!show){builtFor='';pt.play=false;return}
+  const id=o.key+k;
+  if(builtFor==id)return;
+  builtFor=id;
+  $('ownName').value=o.list[k].name;
+  $('ownHint').textContent=o.key=='mix'?'Up to three layers, each a kind of motion in its own colours, drawn from the back to the front. The clock follows every change at once.':
+    'Tap or drag over the balls to paint, again to rub out. Up to 32 frames, played in a loop; the clock shows them as soon as you let go.';
+  $('layers').hidden=o.key!='mix';$('painter').hidden=o.key!='paint';
+  if(o.key=='mix')buildMix(k);else buildPainter(k);
 }
 // what each layer kind uses: z size, n amount, a direction, with their names
 const MIX_SLIDERS=[null,{n:'Spread'},{z:'Repeats',a:1},{z:'Wave length',n:'Contrast'},{z:'Cloud size',n:'Gaps'},{z:'Fade',n:'How many'},
@@ -1021,21 +1090,21 @@ function mslider(box,label,val,min,max,fmt,on){
   const input=h('input',{type:'range','aria-label':label,on:{input:e=>{out.textContent=fmt(+e.target.value);on(+e.target.value)}}});
   input.min=min;input.max=max;input.value=val;
   box.append(h('div',{class:'slider'},h('label',{},label),out,input));
+  return input;
 }
 function buildMix(k){
-  builtSlot=k;const m=MIXES[k],box=$('layers');
-  $('mixName').value=m.name;
+  const o=OWN[0],m=MIXES[k],box=$('layers'),changed=()=>saveOwn(o,k),again=()=>{builtFor='';renderOwnBox()};
   box.replaceChildren(...m.layers.map((l,j)=>{
-    const card=h('div',{class:'layer'}),changed=()=>saveMix(k);
-    const kind=h('select',{'aria-label':'Layer '+(j+1),on:{change:e=>{l.kind=+e.target.value;changed();buildMix(k)}}});
+    const card=h('div',{class:'layer'});
+    const kind=h('select',{'aria-label':'Layer '+(j+1),on:{change:e=>{l.kind=+e.target.value;changed();again()}}});
     options(kind,MIX_KINDS.map((n,i)=>[i,i?n:'Nothing']));kind.value=String(l.kind);
     card.append(h('div',{class:'row'},h('b',{},j?'Layer '+(j+1):'Layer 1, at the back'),kind));
     if(!l.kind)return card;
     if(j){
-      const seg=h('div',{class:'seg'},...BLENDS.map((n,i)=>h('button',{type:'button',class:i==l.blend?'on':'',on:{click:()=>{l.blend=i;changed();buildMix(k)}}},n)));
+      const seg=h('div',{class:'seg'},...BLENDS.map((n,i)=>h('button',{type:'button',class:i==l.blend?'on':'',on:{click:()=>{l.blend=i;changed();again()}}},n)));
       card.append(h('div',{class:'blend'},seg,h('p',{class:'hint'},BLEND_HINT[l.blend])));
     }
-    const pal=h('select',{'aria-label':'Colours',on:{change:e=>{l.pal=+e.target.value;sw.style.background=palCss(l.pal);changed()}}}),sw=h('span',{class:'sw'});
+    const sw=h('span',{class:'sw'}),pal=h('select',{'aria-label':'Colours',on:{change:e=>{l.pal=+e.target.value;sw.style.background=palCss(l.pal);changed()}}});
     options(pal,PALS.map((n,i)=>[i,n]));pal.value=String(l.pal);sw.style.background=palCss(l.pal);
     card.append(h('div',{class:'row'},h('label',{},'Colours'),sw,pal));
     const u=MIX_SLIDERS[l.kind]||{},sl=h('div');
@@ -1048,11 +1117,103 @@ function buildMix(k){
     return card;
   }));
 }
-function renderMix(){
-  const k=mixSlot(st.back),show=st.style==5&&k>=0&&!!MIXES[k];
-  $('secMix').hidden=!show;
-  if(show&&builtSlot!=k)buildMix(k);
-  if(!show)builtSlot=-1;
+// --- the painter: the clock drawn big, ball by ball ----------------------------------
+const pt={k:-1,frame:0,colour:1,onion:true,play:false,undo:[],zig:0};
+const curPaint=()=>PAINTS[pt.k];
+function drawBalls(cv,cols,dim){
+  const g=cv.getContext('2d'),k=cv.width/5120,r=116*k,lift=v=>v<1?0:Math.round(30+v*225/255);
+  g.clearRect(0,0,cv.width,cv.height);
+  for(let i=0;i<PV.n;i++){const c=cols[i];
+    g.fillStyle=c.some(v=>v>=1)?hex(...c.map(lift)):dim&&dim[i]?dim[i]:'#1d1b19';
+    g.beginPath();g.arc((PV.gx[i]*128+128)*k,(PV.row[i]*222+128)*k,r,0,TAU);g.fill()}
+}
+function drawEditor(T){
+  const p=curPaint();if(!p||!pt.cv)return;
+  if(pt.play)return drawBalls(pt.cv,paintColors(p,T||performance.now()));
+  const fr=p.frames[pt.frame],prev=pt.onion&&p.frames.length>1?p.frames[(pt.frame+p.frames.length-1)%p.frames.length]:null;
+  // the frame before, faint, where this one is dark
+  const dim=prev&&[...prev].map(c=>c?hex(...mix([29,27,25],p.colours[c],.28).map(Math.round)):null);
+  drawBalls(pt.cv,[...fr].map(c=>p.colours[c]),dim);
+}
+function drawThumbs(){
+  const p=curPaint();if(!p)return;
+  const box=$('pFrames');
+  box.replaceChildren(...p.frames.map((fr,f)=>{const cv=h('canvas',{width:256,height:80});drawBalls(cv,[...fr].map(c=>p.colours[c]));
+    return h('button',{type:'button',class:'frame'+(f==pt.frame?' on':''),'aria-label':'Frame '+(f+1),on:{click:()=>{pt.frame=f;pt.play=false;drawEditor();drawThumbs();markPlay()}}},cv,h('small',{},String(f+1)))}),
+    p.frames.length<PAINT_FRAMES?h('button',{type:'button',class:'frame add','aria-label':'Add a frame',on:{click:()=>frameOp('add')}},'+'):'');
+  $('pCount').textContent=p.frames.length+(p.frames.length==1?' frame':' frames')+' of '+PAINT_FRAMES;
+}
+function markPlay(){$('pPlay').textContent=pt.play?'■ Stop':'▶ Play'}
+const savePaint=()=>saveOwn(OWN[1],pt.k);
+function remember(){const p=curPaint();pt.undo.push([pt.frame,p.frames[pt.frame].slice()]);if(pt.undo.length>40)pt.undo.shift()}
+// moves the frame's balls: dx, dy in balls; -1 flips it left to right
+function shifted(fr,dx,dy,flip){
+  const out=new Uint8Array(PV.n);pt.zig^=1;
+  for(let i=0;i<PV.n;i++){
+    const g=PV.gx[i],r=PV.row[i];let j;
+    if(flip)j=PV.at[(38-g)+','+r];
+    else if(dy){const z=pt.zig?1:-1;j=PV.at[(g+z)+','+(r+dy)];if(j===undefined)j=PV.at[(g-z)+','+(r+dy)]}
+    else j=PV.at[(g+2*dx)+','+r];
+    out[i]=j===undefined?0:fr[j];
+  }
+  return out;
+}
+function tool(op){
+  const p=curPaint(),f=pt.frame;remember();
+  const fr=p.frames[f];
+  if(op=='fill')fr.fill(pt.colour);
+  else if(op=='clear')fr.fill(0);
+  else p.frames[f]={left:()=>shifted(fr,1,0),right:()=>shifted(fr,-1,0),up:()=>shifted(fr,0,1),down:()=>shifted(fr,0,-1),flip:()=>shifted(fr,0,0,true)}[op]();
+  drawEditor();drawThumbs();savePaint();
+}
+function frameOp(op){
+  const p=curPaint(),f=pt.frame,n=p.frames.length;
+  if(op=='add'&&n<PAINT_FRAMES){p.frames.splice(f+1,0,p.frames[f].slice());pt.frame=f+1}
+  else if(op=='blank'&&n<PAINT_FRAMES){p.frames.splice(f+1,0,new Uint8Array(PV.n));pt.frame=f+1}
+  else if(op=='del'&&n>1){p.frames.splice(f,1);pt.frame=Math.min(f,n-2);pt.undo=[]}
+  else if(op=='back'&&f>0){[p.frames[f-1],p.frames[f]]=[p.frames[f],p.frames[f-1]];pt.frame=f-1}
+  else if(op=='fwd'&&f<n-1){[p.frames[f+1],p.frames[f]]=[p.frames[f],p.frames[f+1]];pt.frame=f+1}
+  else return;
+  pt.play=false;markPlay();drawEditor();drawThumbs();savePaint();
+}
+function pickColour(c){
+  pt.colour=c;const p=curPaint();
+  [...$('pColors').children].forEach((b,j)=>{b.classList.toggle('on',j==c);if(j)b.style.background=hex(...p.colours[j])});
+  $('pColor').disabled=!c;if(c)$('pColor').value=hex(...p.colours[c]);
+}
+function buildPainter(k){
+  if(pt.k!=k){pt.k=k;pt.frame=0;pt.undo=[];pt.play=false}
+  const p=curPaint();pt.frame=Math.min(pt.frame,p.frames.length-1);
+  if(!pt.cv){
+    const cv=pt.cv=h('canvas',{width:1024,height:318,class:'pcanvas','aria-label':'The clock: paint the balls'});
+    let stroke=-1;
+    const at=e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*5120,y=(e.clientY-r.top)/r.height*1588;
+      let best=-1,bd=180*180;for(let i=0;i<PV.n;i++){const d=(PV.gx[i]*128+128-x)**2+(PV.row[i]*222+128-y)**2;if(d<bd){bd=d;best=i}}return best};
+    cv.onpointerdown=e=>{const i=at(e),fr=curPaint().frames[pt.frame];if(i<0)return;e.preventDefault();cv.setPointerCapture(e.pointerId);
+      pt.play=false;markPlay();remember();stroke=fr[i]==pt.colour?0:pt.colour;fr[i]=stroke;drawEditor()};
+    cv.onpointermove=e=>{if(stroke<0)return;const i=at(e),fr=curPaint().frames[pt.frame];if(i>=0&&fr[i]!=stroke){fr[i]=stroke;drawEditor()}};
+    cv.onpointerup=cv.onpointercancel=()=>{if(stroke<0)return;stroke=-1;drawThumbs();savePaint()};
+    $('pCanvasBox').append(cv);
+    $('pColor').oninput=e=>{if(!pt.colour)return;curPaint().colours[pt.colour]=rgb(e.target.value);pickColour(pt.colour);drawEditor();drawThumbs();savePaint()};
+    const tb=(label,title,f)=>h('button',{type:'button',class:'small',title,'aria-label':title,on:{click:f}},label);
+    $('pTools').replaceChildren(
+      tb('Undo','Undo',()=>{const u=pt.undo.pop(),p=curPaint();if(!u)return toast('Nothing to undo');if(u[0]<p.frames.length){p.frames[u[0]]=u[1];pt.frame=u[0]}drawEditor();drawThumbs();savePaint()}),
+      tb('Fill','Fill the frame with the colour',()=>tool('fill')),tb('Clear','Clear the frame',()=>tool('clear')),
+      tb('←','Move left',()=>tool('left')),tb('→','Move right',()=>tool('right')),tb('↑','Move up',()=>tool('up')),tb('↓','Move down',()=>tool('down')),
+      tb('⇄','Mirror',()=>tool('flip')));
+    $('pFrameTools').replaceChildren(tb('+ Copy','Add a copy of this frame after it',()=>frameOp('add')),tb('+ Empty','Add an empty frame after it',()=>frameOp('blank')),
+      tb('◀','Move the frame earlier',()=>frameOp('back')),tb('▶','Move the frame later',()=>frameOp('fwd')),
+      h('button',{type:'button',class:'small danger',on:{click:()=>frameOp('del')}},'Delete frame'));
+    $('pPlay').onclick=()=>{pt.play=!pt.play;markPlay();drawEditor()};
+    $('pOnion').onchange=e=>{pt.onion=e.target.checked;drawEditor()};
+    $('pFade').onchange=e=>{curPaint().fade=e.target.checked;savePaint()};
+  }
+  $('pColors').replaceChildren(...p.colours.map((c,j)=>h('button',{type:'button','aria-label':j?'Colour '+j:'Rub out',class:j?'':'erase',on:{click:()=>pickColour(j)}})));
+  pickColour(Math.min(pt.colour,15));
+  const sl=$('pSpeed');sl.replaceChildren();
+  mslider(sl,'Each frame',p.ms,40,2000,v=>v<1000?v+' ms':(v/1000).toFixed(1)+' s',v=>{curPaint().ms=v;savePaint()});
+  $('pFade').checked=!!p.fade;$('pOnion').checked=pt.onion;
+  markPlay();drawEditor();drawThumbs();
 }
 function renderDigits(){
   mark($('styles'),st.style);mark($('fonts'),st.font);mark($('trans'),st.trans);
@@ -1125,7 +1286,7 @@ function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderOwn();renderHero();renderScenes();renderMode();renderMix();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
+  renderOwn();renderHero();renderScenes();renderMode();renderOwnBox();renderBack();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
@@ -1142,9 +1303,10 @@ function build(){
   chips($('styles'),STYLES,'style');
   $('styles').lastChild.hidden=true;  // No digits: the Animation switch above
   $('modeTime').onclick=()=>setMode(false);$('modeAnim').onclick=()=>setMode(true);
-  $('mixName').onchange=e=>{const k=mixSlot(st.back);if(k<0||!MIXES[k])return;MIXES[k].name=fitBytes(e.target.value.trim()||'Untitled',31);e.target.value=MIXES[k].name;saveMix(k);ownBuilt='';render()};
-  $('mixDelete').onclick=()=>{const k=mixSlot(st.back);if(k>=0&&MIXES[k])deleteMix(k)};
-  $('mixCopy').onclick=()=>{const k=mixSlot(st.back);if(k>=0&&MIXES[k])newMix(MIXES[k])};
+  const cur=()=>{const o=ownOf(st.back),k=o?st.back-o.base:-1;return o&&o.list[k]?[o,k]:[]};
+  $('ownName').onchange=e=>{const[o,k]=cur();if(!o)return;o.list[k].name=fitBytes(e.target.value.trim()||'Untitled',31);e.target.value=o.list[k].name;saveOwn(o,k);render()};
+  $('ownDelete').onclick=()=>{const[o,k]=cur();if(o)deleteOwn(o,k)};
+  $('ownCopy').onclick=()=>{const[o,k]=cur();if(o)newOwn(o,o.list[k])};
   $('animList').replaceChildren(...ANIMS.map(animTile));$('alsoList').replaceChildren(...ALSO.map(animTile));
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
@@ -1321,8 +1483,8 @@ async function reset(wifi){
     catch(e){offline=true;status();await new Promise(r=>setTimeout(r,3000))}
   }
   firstVersion=st.version||'';
-  try{const a=await req('/api/anims');animRevKnown=a.rev;(a.mix||[]).forEach((x,k)=>MIXES[k]=x?mixFromHex(x):null)}catch(e){}
-  offline=false;document.body.classList.remove('loading');pvInit();build();render();status();requestAnimationFrame(tick);
+  pvInit();try{takeAnims(await req('/api/anims'))}catch(e){}
+  offline=false;document.body.classList.remove('loading');build();render();status();requestAnimationFrame(tick);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
   helpInit();tourInit();
   if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}

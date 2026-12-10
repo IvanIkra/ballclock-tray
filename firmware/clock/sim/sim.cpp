@@ -154,6 +154,26 @@ static void useSample(Settings& c, int k) {
     c.look.backBright = 255;
 }
 
+// A painted animation: a lit column running across, red, then fading into blue.
+static Paint gPaint;
+static void usePaint(Settings& c) {
+    memset(&gPaint, 0, sizeof(gPaint));
+    gPaint.frames = 4;
+    gPaint.fade = 1;
+    gPaint.frameMs = 500;
+    const uint8_t cols[3][3] = {{255, 40, 0}, {40, 90, 255}, {255, 255, 255}};
+    memcpy(gPaint.colours[1], cols, sizeof(cols));
+    for (int f = 0; f < 4; f++)
+        for (int i = 0; i < LED_COUNT; i++) {
+            const int k = gGx[i] / 10 == f ? 1 + (f % 2) : gRow[i] == 3 ? 3 : 0;
+            gPaint.px[f][i / 2] |= k << (i % 2 * 4);
+        }
+    engineSetPaint(0, &gPaint);
+    c.look.back = kBackPaint;
+    c.look.style = kStyleHidden;
+    c.look.backBright = 255;
+}
+
 int main(int argc, char** argv) {
     const std::string out = argc > 1 ? argv[1] : ".";
     engineBegin(42);
@@ -193,6 +213,7 @@ int main(int argc, char** argv) {
         {"back_aurora", look(kBackAurora, 30, kStyleHidden), 12, 34, 0, {0, 3000, 6000, 9000}, nullptr},
         {"back_warp", look(kBackWarp, 19, kStyleHidden), 12, 34, 0, {0, 300, 600, 900}, nullptr},
         {"back_dna", look(kBackDna, 9, kStyleHidden), 12, 34, 0, {0, 1000, 2000, 3000}, nullptr},
+        {"paint", look(kBackNone, 0), 12, 34, 0, {0, 240, 500, 1240}, [](Settings& c, FrameInput&) { usePaint(c); }},
         {"mix_sea", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 0); }},
         {"mix_drive", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 1); }},
         {"mix_scan", look(kBackNone, 0), 12, 34, 0, {0, 700, 1400, 2800}, [](Settings& c, FrameInput&) { useSample(c, 2); }},
