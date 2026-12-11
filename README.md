@@ -6,10 +6,14 @@ follow [AlexGyver/BallClock](https://github.com/AlexGyver/BallClock); the tray,
 the electronics box and a stand-alone firmware for the ESP32-S3 SuperMini are
 new.
 
-Status: the tray, the box and the firmware are done and checked; the tiles
-are being printed. A mock-up with three ball variants (whole, drilled, cut)
+<p align="center">
+  <img src="docs/media/looks.gif" width="640" alt="The clock switching between several looks: warm digits, fire, rainbow, a beating heart, a swirl, DNA">
+</p>
+
+Status: the clock is built and working. A mock-up with three ball variants (whole, drilled, cut)
 picked whole balls; it is in the git history up to commit 674feb5.
 
+- [In action](#in-action)
 - [Parts](#parts)
 - [Layout](#layout)
 - [Build](#build)
@@ -18,6 +22,23 @@ picked whole balls; it is in the git history up to commit 674feb5.
 - [Assembly](#assembly)
 - [Clock firmware](#clock-firmware)
 - [Recipient card](#recipient-card)
+
+## In action
+
+At night the light sensor switches the clock to dim red digits. When a lamp
+comes on it wakes up in full colour, then fades back once the lamp is off:
+
+<p align="center">
+  <img src="docs/media/night.gif" width="640" alt="Dim red digits in a dark room, full rainbow colours when a desk lamp comes on, then dim again">
+</p>
+
+| Minute change: fall | Hourly animation: fireworks |
+| --- | --- |
+| <img src="docs/media/minute-fall.gif" width="400" alt="Digits dropping out and new ones falling in"> | <img src="docs/media/fireworks.gif" width="400" alt="Fireworks bursting behind the time"> |
+
+Some of the looks:
+
+![A grid of eighteen photos of the clock with different backgrounds and digit styles](docs/media/gallery.jpg)
 
 ## Parts
 
