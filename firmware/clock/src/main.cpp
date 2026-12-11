@@ -17,8 +17,11 @@
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
 // - Optional weather from open-meteo.com (no key) for the Weather background
 //   and the temperature display.
-// - Strip data on GPIO4 through the RMT peripheral, which times the bits in
-//   hardware, so Wi-Fi does not disturb the LEDs.
+// - Strip data on GPIO4 through the LCD peripheral with DMA: the whole frame
+//   is encoded in RAM first and goes out without the CPU. The RMT output
+//   used before is fed 48 bits at a time by an interrupt; when that was late
+//   (flash writes, Wi-Fi) the rest of the strip got stray bits for a frame,
+//   seen as random green balls after some point.
 //
 // Rendering lives in engine.h and builds on a desktop too (see sim/).
 // Digit layout, fonts, palettes, the gradient and noise backgrounds follow
@@ -62,7 +65,8 @@ static constexpr uint32_t kWeatherRetryMs = 60UL * 1000;
 static constexpr uint32_t kWifiRetryMs = 15000;
 static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
-NeoPixelBus<NeoGrbFeature, NeoEsp32Rmt0Ws2812xMethod> strip(LED_COUNT, kStripPin);
+// One lane of the 8-lane LCD output; NeoEsp32Rmt0Ws2812xMethod is the old RMT way.
+NeoPixelBus<NeoGrbFeature, NeoEsp32LcdX8Ws2812xMethod> strip(LED_COUNT, kStripPin);
 WebServer server(80);
 WiFiManager wm;
 

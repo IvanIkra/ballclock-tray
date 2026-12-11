@@ -431,8 +431,11 @@ LED pitch: `make docs`.
   A software current limit keeps the strip under 2.5 A whatever is shown.
 - **Weather** requests run in their own task, so a slow server never stalls
   the animations.
-- **Strip** on GPIO4 through the ESP32 RMT peripheral, which times the bits in
-  hardware, so Wi-Fi does not disturb the LEDs.
+- **Strip** on GPIO4 through the ESP32-S3 LCD peripheral with DMA: the frame
+  is encoded in RAM and sent without the CPU, so Wi-Fi and flash writes do not
+  disturb the LEDs. (The RMT output used before needs an interrupt every 48
+  bits; when it ran late, the balls after that point flashed in random
+  colours for a frame.)
 
 ```bash
 make firmware                                  # regenerate LED tables, build
