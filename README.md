@@ -397,7 +397,8 @@ LED pitch: `make docs`.
   newer animations keep no state, so the page runs the clock's own formulas,
   and the older ones that do (fire, the snake, Life) are imitated. Fire, stars, rain, the snake, the bouncing balls and the equalizer
   appear already going.
-- **Extras**: a seconds dot running around the edge once a minute, an hourly
+- **Extras**: a leading zero (07:30) and a steady colon if wanted, a seconds
+  dot running around the edge once a minute, an hourly
   animation (rainbow wave or fireworks), the outside temperature every N
   minutes (colour from blue to red).
 - **Weather** from [open-meteo.com](https://open-meteo.com) (no key, plain HTTP,

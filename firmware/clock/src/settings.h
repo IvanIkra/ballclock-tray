@@ -198,9 +198,22 @@ struct Settings {
     float lat, lon;      // for the sun and the forecast
     char tz[40];         // POSIX TZ string
     char place[48];      // town name shown on the page, UTF-8
+    // Added after the layout above was in use: older flash images hold 0 or
+    // 0xFF here, so timeExt says whether the fields after it are set.
+    uint8_t timeExt;     // kTimeExt once they are
+    uint8_t leadZero;    // 07:30 instead of 7:30
+    uint8_t colonBlink;  // 0: the colon stays lit
 };
 
 static constexpr uint32_t kSettingsMagic = 0xBC1C0007;
+static constexpr uint8_t kTimeExt = 0x5A;
+
+// The fields after Settings::timeExt as the clock comes with them.
+inline void defaultTimeExt(Settings& s) {
+    s.timeExt = kTimeExt;
+    s.leadZero = 0;
+    s.colonBlink = 1;
+}
 
 inline Look defaultLook() {
     Look l{};
@@ -283,6 +296,7 @@ inline void defaultSettings(Settings& s) {
     s.lon = 37.62f;
     strncpy(s.tz, "MSK-3", sizeof(s.tz) - 1);  // UTC+3, no DST
     strncpy(s.place, "Moscow", sizeof(s.place) - 1);
+    defaultTimeExt(s);
 }
 
 // Fixes values that could come from an older or damaged flash image.
@@ -336,6 +350,8 @@ static const Field kFields[] = {
     SF("ng", ng, 0, 255),
     SF("nb", nb, 0, 255),
     SF("contrast", contrast, 0, 255),
+    SF("leadZero", leadZero, 0, 1),
+    SF("colonBlink", colonBlink, 0, 1),
 };
 #undef SF
 static constexpr int kFieldCount = sizeof(kFields) / sizeof(kFields[0]);

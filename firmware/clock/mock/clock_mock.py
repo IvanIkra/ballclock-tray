@@ -166,7 +166,7 @@ DEFAULTS = {
     "trans": 1, "r": 255, "g": 190, "b": 120, "playlist": 0, "ring": 0, "chime": 1, "tempEvery": 0,
     "weatherOn": 0, "bright": 120, "autoBright": 1, "brightMin": 8, "brightMax": 200, "nightSrc": 1,
     "nightFrom": 23, "nightTo": 7, "nightBright": 6, "nightLight": 12, "nr": 255, "ng": 20, "nb": 0,
-    "contrast": 220,
+    "contrast": 220, "leadZero": 0, "colonBlink": 1,
 }
 
 

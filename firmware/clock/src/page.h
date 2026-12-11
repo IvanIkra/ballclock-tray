@@ -270,6 +270,8 @@ main,header{max-width:92rem}
 
 <section>
 <h2>Extras</h2>
+<div class="row"><label for="leadZero">Leading zero<br><small class="hint">07:30 instead of 7:30</small></label><input type="checkbox" class="switch" id="leadZero"></div>
+<div class="row"><label for="colonBlink">Blinking colon<br><small class="hint">off: the colon stays lit</small></label><input type="checkbox" class="switch" id="colonBlink"></div>
 <div class="row"><label for="ring">Seconds dot running round the edge</label><input type="checkbox" class="switch" id="ring"></div>
 <div class="row"><label for="chime">Hourly animation</label><select id="chime" style="width:auto"></select></div>
 <div class="actions"><button class="small" id="chimeNow">Play the hourly animation now</button></div>
@@ -380,7 +382,7 @@ main,header{max-width:92rem}
 <dt>Rainbow ring</dt><dd>Right after plugging in: every ball lights once.</dd>
 <dt>Blue dashes</dt><dd>Waiting for Wi-Fi to be set up: join the <b>BallClock-Setup</b> network on a phone and pick your home Wi-Fi.</dd>
 <dt>White dashes</dt><dd>Joining Wi-Fi and fetching the time; usually under a minute.</dd>
-<dt>The time</dt><dd>Hours and minutes; the colon breathes once a second. The clock sets itself from the internet and keeps going if Wi-Fi drops; after a power cut it needs Wi-Fi again to get the time.</dd>
+<dt>The time</dt><dd>Hours and minutes; the colon breathes once a second (or stays lit, under Extras, where the leading zero is too). The clock sets itself from the internet and keeps going if Wi-Fi drops; after a power cut it needs Wi-Fi again to get the time.</dd>
 <dt>Temperature</dt><dd>If turned on under Weather: for 6 seconds in place of the time, blue when cold, red when hot.</dd>
 <dt>Hourly animation</dt><dd>A rainbow wave or fireworks on the hour (Extras), not at night.</dd>
 </dl>
@@ -839,9 +841,9 @@ function giveWay(b,c,amt){
 }
 // which balls the digits of `time` in font f cover, 1 or 0
 function coverage(f,time){
-  const key=f+' '+time;if(PV.cov.has(key))return PV.cov.get(key);
+  const lead=!!(st&&st.leadZero),key=f+' '+time+' '+lead;if(PV.cov.has(key))return PV.cov.get(key);
   const F=(meta.glyphs||[])[f]||(meta.glyphs||[])[0],cov=new Array(PV.n).fill(0),diag=(x,y)=>x<0||y<0||x>=20||y>=7?-1:meta.diag[y*20+x]-1;
-  const m=/^(\d\d?):(\d\d)$/.exec(time||'')||[0,'12','34'],hh=+m[1],d=[hh>=10?Math.floor(hh/10):-1,hh%10,+m[2][0],+m[2][1]];
+  const m=/^(\d\d?):(\d\d)$/.exec(time||'')||[0,'12','34'],hh=+m[1],d=[hh>=10||lead?Math.floor(hh/10):-1,hh%10,+m[2][0],+m[2][1]];
   if(F)[1,5,11,15].forEach((sx,k)=>{if(d[k]<0)return;for(let c=0;c<F.w;c++){const col=F.g[d[k]*4+c];for(let r=0;r<5;r++)if(col>>r&1){const j=diag(sx+c,1+r);if(j>=0)cov[j]=1}}});
   for(const[cx,cy]of[[9,2],[F?F.colon:9,4]]){const j=diag(cx,cy);if(j>=0)cov[j]=1}
   if(PV.cov.size>40)PV.cov.clear();
@@ -1507,6 +1509,8 @@ function renderPlace(){
 }
 function renderExtras(){
   $('ring').checked=!!st.ring;
+  $('leadZero').checked=!!st.leadZero;
+  $('colonBlink').checked=!!st.colonBlink;
   choose($('chime'),st.chime);
 }
 function renderWeather(){
@@ -1582,6 +1586,8 @@ function build(){
   colors($('ncolors'),NCOLORS,['nr','ng','nb']);
   slider($('nightSliders'),'nightBright','Night brightness',1,60,pct);
   $('ring').onchange=e=>set({ring:e.target.checked?1:0});
+  $('leadZero').onchange=e=>set({leadZero:e.target.checked?1:0});
+  $('colonBlink').onchange=e=>set({colonBlink:e.target.checked?1:0});
   options($('chime'),CHIMES.map((l,i)=>[i,l]));
   $('chime').onchange=e=>set({chime:+e.target.value});
   options($('tempEvery'),[[0,'Off'],[1,'every minute'],[2,'every 2 min'],[5,'every 5 min'],[10,'every 10 min'],[15,'every 15 min'],[30,'every 30 min'],[60,'every hour']]);

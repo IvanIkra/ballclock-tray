@@ -20,7 +20,9 @@ struct Face {
 };
 static const int kSlotX[4] = {1, 5, 11, 15};
 
-static Face timeFace(int h, int m) { return Face{{int8_t(h >= 10 ? h / 10 : -1), int8_t(h % 10), int8_t(m / 10), int8_t(m % 10)}}; }
+static Face timeFace(int h, int m, bool lead) {
+    return Face{{int8_t(h >= 10 || lead ? h / 10 : -1), int8_t(h % 10), int8_t(m / 10), int8_t(m % 10)}};
+}
 
 static inline void put(uint8_t* c, int led, uint8_t v) {
     if (led >= 0) c[led] = qadd8(c[led], v);
@@ -468,7 +470,7 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
     else drawBackground(look.back, ctx, fb);
 
     // an animation without the time: the background alone
-    const Face now = timeFace(in.hour, in.minute);
+    const Face now = timeFace(in.hour, in.minute, cfg.leadZero);
     if (look.style == kStyleHidden) {
         shown = now;  // no minute change waiting when the time comes back
         transOn = false;
@@ -495,7 +497,7 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
         // asked to show it again: change from the minute before, as it was a moment ago
         const bool again = now == shown;
         transAgain = false;
-        from = again ? timeFace(in.minute ? in.hour : (in.hour + 23) % 24, (in.minute + 59) % 60) : shown;
+        from = again ? timeFace(in.minute ? in.hour : (in.hour + 23) % 24, (in.minute + 59) % 60, cfg.leadZero) : shown;
         shown = now;
         transAt = in.ms;
         transKind = look.trans == kTransRandom ? kTransFade + rand32() % 4 : look.trans;
@@ -521,7 +523,7 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
     }
 
     // colon
-    const uint8_t cl = scale8(colonLevel(in.milli), 255 - tw);
+    const uint8_t cl = scale8(cfg.colonBlink ? colonLevel(in.milli) : 255, 255 - tw);
     put(cov, ledDiag(9, 2), cl);
     put(cov, ledDiag(kFonts[font].colonX2, 4), cl);
 

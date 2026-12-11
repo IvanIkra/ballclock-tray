@@ -52,7 +52,7 @@ static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
 static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.9";  // shown on the settings page
+static constexpr char kVersion[] = "1.10";  // shown on the settings page
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -146,6 +146,7 @@ static void loadSettings() {
     EEPROM.begin(sizeof(Settings));
     EEPROM.get(0, cfg);
     if (cfg.magic != kSettingsMagic) defaultSettings(cfg);
+    if (cfg.timeExt != kTimeExt) defaultTimeExt(cfg);  // saved by an older firmware
     sanitizeLook(cfg.look);
     for (auto& s : cfg.scenes) sanitizeLook(s);
     for (int i = 0; i < kFieldCount; i++) {
