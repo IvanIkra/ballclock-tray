@@ -16,6 +16,8 @@ jobs:
       - run: pip install ruff
       - run: make lint
       - run: make test
+      - name: Request and BLE framing tests
+        run: make fwtest
       - name: Effect simulator
         run: make sim
 

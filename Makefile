@@ -8,7 +8,7 @@ LED_PITCH ?= 33.15
 JACK_CENTRE_POSITIVE ?= true
 SCAD := $(OPENSCAD) --backend=manifold
 
-.PHONY: all stl previews data firmware-data firmware sim mock docs card check overlap test lint clean
+.PHONY: all stl previews data firmware-data firmware sim fwtest mock docs card check overlap test lint clean
 
 all: stl check
 
@@ -44,6 +44,12 @@ sim:
 	$(CXX) -std=c++17 -O2 -Wall -Wextra -o $(BUILD)/sim/sim $(SIM_SRC)
 	$(BUILD)/sim/sim $(BUILD)/sim
 	$(PYTHON) firmware/clock/sim/ppm2png.py $(BUILD)/sim
+
+# the request parsing and BLE framing of the firmware, on the desktop
+fwtest:
+	@mkdir -p $(BUILD)
+	$(CXX) -std=c++17 -O1 -Wall -Wextra -o $(BUILD)/rpc_test firmware/clock/test/rpc_test.cpp firmware/clock/src/rpc.cpp
+	$(BUILD)/rpc_test tests/data/rpc_vectors.json
 
 # the settings page without the clock: http://localhost:8765/
 mock:

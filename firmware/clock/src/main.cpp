@@ -45,6 +45,7 @@
 #include "font.h"
 #include "page_gz.h"
 #include "palettes.h"
+#include "rpc.h"
 #include "settings.h"
 
 static constexpr uint8_t kStripPin = 4;   // to the 74AHCT125, then DIN
@@ -376,9 +377,9 @@ static void frameIfDue() {
 
 // A long answer in pieces, with frames drawn in between: on a weak signal the
 // page takes seconds to go out, and the clock must not stand still meanwhile.
-static void sendSlowly(const char* type, const uint8_t* data, size_t n) {
+static void sendSlowly(int status, const char* type, const uint8_t* data, size_t n) {
     server.setContentLength(n);
-    server.send(200, type, "");
+    server.send(status, type, "");
     WiFiClient client = server.client();
     for (size_t at = 0; at < n && client.connected();) {
         const size_t sent = client.write(data + at, min<size_t>(1024, n - at));
@@ -387,9 +388,9 @@ static void sendSlowly(const char* type, const uint8_t* data, size_t n) {
         frameIfDue();
     }
 }
-static void sendSlowly(const char* type, const String& s) {
-    sendSlowly(type, reinterpret_cast<const uint8_t*>(s.c_str()), s.length());
-}
+
+static rpc::Reply jsonReply(const String& j) { return rpc::Reply(200, "application/json", j); }
+static rpc::Reply badRequest(const char* why) { return rpc::Reply(400, "text/plain", why); }
 
 // --- weather ----------------------------------------------------------------------
 
@@ -530,7 +531,7 @@ static void appendList(String& j, const char* key, const char* const* names, int
     j += ']';
 }
 
-static void sendMeta() {
+static rpc::Reply handleMeta(const rpc::Request&) {
     String j;
     j.reserve(6400);
     j += '{';
@@ -596,10 +597,10 @@ static void sendMeta() {
         j += F("]}");
     }
     j += F("]}");
-    sendSlowly("application/json", j);
+    return jsonReply(j);
 }
 
-static void sendState() {
+static rpc::Reply handleState(const rpc::Request&) {
     String j;
     j.reserve(1800);
     j += '{';
@@ -687,24 +688,24 @@ static void sendState() {
         j += F("null");
     }
     j += '}';
-    server.send(200, F("application/json"), j);
+    return jsonReply(j);
 }
 
-static void handleSet() {
+static rpc::Reply handleSet(const rpc::Request& r) {
     for (int i = 0; i < kFieldCount; i++) {
         const Field& f = kFields[i];
-        if (server.hasArg(f.name)) fieldSet(cfg, f, server.arg(f.name).toInt());
+        if (r.has(f.name)) fieldSet(cfg, f, r.num(f.name));
     }
     if (cfg.brightMin > cfg.brightMax) std::swap(cfg.brightMin, cfg.brightMax);
     sanitizeLook(cfg.look);  // back between the built-in and the own animations
-    if (server.hasArg("lat") || server.hasArg("lon")) {
-        if (server.hasArg("lat")) cfg.lat = constrain(server.arg("lat").toFloat(), -90.0f, 90.0f);
-        if (server.hasArg("lon")) cfg.lon = constrain(server.arg("lon").toFloat(), -180.0f, 180.0f);
+    if (r.has("lat") || r.has("lon")) {
+        if (r.has("lat")) cfg.lat = constrain(r.real("lat"), -90.0f, 90.0f);
+        if (r.has("lon")) cfg.lon = constrain(r.real("lon"), -180.0f, 180.0f);
         weatherSoon();
     }
-    if (server.hasArg("weatherOn")) weatherSoon();
-    if (server.hasArg("tz")) {
-        String tz = server.arg("tz");
+    if (r.has("weatherOn")) weatherSoon();
+    if (r.has("tz")) {
+        String tz = r.arg("tz").c_str();
         tz.trim();
         // goes into the JSON state as is, so no quotes or backslashes
         if (tz.length() && tz.length() < sizeof(cfg.tz) && tz.indexOf('"') < 0 && tz.indexOf('\\') < 0) {
@@ -713,8 +714,8 @@ static void handleSet() {
             tzset();
         }
     }
-    if (server.hasArg("place")) {
-        String p = server.arg("place");
+    if (r.has("place")) {
+        String p = r.arg("place").c_str();
         p.trim();
         // also goes into the JSON as is: no quotes, backslashes or control bytes
         bool ok = p.length() < sizeof(cfg.place);
@@ -722,10 +723,10 @@ static void handleSet() {
         if (ok) strlcpy(cfg.place, p.c_str(), sizeof(cfg.place));
     }
     saveLater();
-    sendState();
+    return handleState(r);
 }
 
-// --- own animations over HTTP: bytes as hex, so they pass in a form and in JSON ------
+// --- own animations in requests: bytes as hex, so they pass in a form and in JSON ------
 
 static void appendHex(String& j, const void* data, size_t n) {
     static const char kHex[] = "0123456789abcdef";
@@ -736,7 +737,7 @@ static void appendHex(String& j, const void* data, size_t n) {
     }
 }
 
-static bool parseHex(const String& s, void* data, size_t n) {
+static bool parseHex(const std::string& s, void* data, size_t n) {
     if (s.length() != n * 2) return false;
     uint8_t* b = static_cast<uint8_t*>(data);
     for (size_t i = 0; i < 2 * n; i++) {
@@ -764,7 +765,7 @@ static void appendHexList(String& j, const void* items, size_t size, const bool*
 }
 
 // {"rev":n,"mix":["hex" or null, ...],"paint":[...]}
-static void sendAnims() {
+static rpc::Reply handleAnims(const rpc::Request&) {
     String j;
     j.reserve(64 + kMixSlots * (2 * sizeof(Mix) + 3) + kPaintSlots * (2 * sizeof(Paint) + 3) + kUserPals * (2 * sizeof(UserPal) + 3));
     j += F("{\"rev\":");
@@ -776,7 +777,7 @@ static void sendAnims() {
     j += F(",\"pal\":");
     appendHexList(j, userPals, sizeof(UserPal), palUsed, kUserPals);
     j += '}';
-    sendSlowly("application/json", j);
+    return jsonReply(j);
 }
 
 // The look and the scenes that showed a deleted animation fall back to the plain time.
@@ -792,16 +793,16 @@ static void forgetBack(uint8_t back) {
 
 // slot = 0..3 and data = the Mix as hex, or op = clear. Written to flash with
 // the next deferred save, so dragging a slider does not wear it.
-static void handleMix() {
-    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
-    if (k < 0 || k >= kMixSlots) return server.send(400, F("text/plain"), F("bad slot"));
-    if (server.arg("op") == "clear") {
+static rpc::Reply handleMix(const rpc::Request& r) {
+    const int k = r.has("slot") ? r.num("slot") : -1;
+    if (k < 0 || k >= kMixSlots) return badRequest("bad slot");
+    if (r.arg("op") == "clear") {
         mixUsed[k] = false;
         engineSetMix(k, nullptr);
         forgetBack(kBackMix + k);
     } else {
         Mix m;
-        if (!parseHex(server.arg("data"), &m, sizeof(m))) return server.send(400, F("text/plain"), F("bad data"));
+        if (!parseHex(r.arg("data"), &m, sizeof(m))) return badRequest("bad data");
         sanitizeMix(m);
         mixes[k] = m;
         mixUsed[k] = true;
@@ -810,15 +811,15 @@ static void handleMix() {
     mixDirty |= 1 << k;
     animRev++;
     saveLater();
-    server.send(204);
+    return rpc::Reply();
 }
 
 // An own palette: slot and data = the UserPal as hex, or op = clear. Looks,
 // scenes and layers in a deleted one take the first palette.
-static void handlePal() {
-    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
-    if (k < 0 || k >= kUserPals) return server.send(400, F("text/plain"), F("bad slot"));
-    if (server.arg("op") == "clear") {
+static rpc::Reply handlePal(const rpc::Request& r) {
+    const int k = r.has("slot") ? r.num("slot") : -1;
+    if (k < 0 || k >= kUserPals) return badRequest("bad slot");
+    if (r.arg("op") == "clear") {
         palUsed[k] = false;
         engineSetPalette(k, nullptr);
         const uint8_t pal = kPalBuiltIn + k;
@@ -833,7 +834,7 @@ static void handlePal() {
                 }
     } else {
         UserPal u;
-        if (!parseHex(server.arg("data"), &u, sizeof(u))) return server.send(400, F("text/plain"), F("bad data"));
+        if (!parseHex(r.arg("data"), &u, sizeof(u))) return badRequest("bad data");
         sanitizeUserPal(u);
         userPals[k] = u;
         palUsed[k] = true;
@@ -842,20 +843,20 @@ static void handlePal() {
     palDirty |= 1 << k;
     animRev++;
     saveLater();
-    server.send(204);
+    return rpc::Reply();
 }
 
 // The same for a painted one: slot and data = the Paint as hex, or op = clear.
-static void handlePaint() {
-    const int k = server.hasArg("slot") ? server.arg("slot").toInt() : -1;
-    if (k < 0 || k >= kPaintSlots) return server.send(400, F("text/plain"), F("bad slot"));
-    if (server.arg("op") == "clear") {
+static rpc::Reply handlePaint(const rpc::Request& r) {
+    const int k = r.has("slot") ? r.num("slot") : -1;
+    if (k < 0 || k >= kPaintSlots) return badRequest("bad slot");
+    if (r.arg("op") == "clear") {
         paintUsed[k] = false;
         engineSetPaint(k, nullptr);
         forgetBack(kBackPaint + k);
     } else {
         static Paint p;  // 2 KB: not on the stack
-        if (!parseHex(server.arg("data"), &p, sizeof(p))) return server.send(400, F("text/plain"), F("bad data"));
+        if (!parseHex(r.arg("data"), &p, sizeof(p))) return badRequest("bad data");
         sanitizePaint(p);
         paints[k] = p;
         paintUsed[k] = true;
@@ -864,24 +865,24 @@ static void handlePaint() {
     paintDirty |= 1 << k;
     animRev++;
     saveLater();
-    server.send(204);
+    return rpc::Reply();
 }
 
 // POST mode = off | fill | ball | chase | cycle, c = rrggbb, i = ball, level,
 // step = ms a ball in the chase; any call keeps a running test on. Answers
 // with what the service page shows about the clock.
-static void handleService() {
-    if (server.method() == HTTP_POST) {
-        const String m = server.arg("mode");
+static rpc::Reply handleService(const rpc::Request& r) {
+    if (r.method == "POST") {
+        const std::string& m = r.arg("mode");
         for (int k = 0; k < kSvcCount; k++)
             if (m == kSvcNames[k]) svc.mode = k;
-        if (server.hasArg("c")) {
-            const uint32_t c = strtoul(server.arg("c").c_str(), nullptr, 16);
+        if (r.has("c")) {
+            const uint32_t c = strtoul(r.arg("c").c_str(), nullptr, 16);
             svc.colour = Rgb{uint8_t(c >> 16), uint8_t(c >> 8), uint8_t(c)};
         }
-        if (server.hasArg("i")) svc.ball = constrain(server.arg("i").toInt(), 0, LED_COUNT - 1);
-        if (server.hasArg("level")) svc.level = constrain(server.arg("level").toInt(), 1, 255);
-        if (server.hasArg("step")) svc.stepMs = constrain(server.arg("step").toInt(), 40, 2000);
+        if (r.has("i")) svc.ball = constrain(r.num("i"), 0, LED_COUNT - 1);
+        if (r.has("level")) svc.level = constrain(r.num("level"), 1, 255);
+        if (r.has("step")) svc.stepMs = constrain(r.num("step"), 40, 2000);
     }
     svc.until = millis() + kServiceMs;
     const uint32_t now = millis();
@@ -924,21 +925,21 @@ static void handleService() {
     j += F(",\"version\":\"");
     j += kVersion;
     j += F("\"}");
-    server.send(200, F("application/json"), j);
+    return jsonReply(j);
 }
 
 // op = save | load | clear, slot = 0..7
-static void handleScene() {
-    const int slot = server.arg("slot").toInt();
-    const String op = server.arg("op");
-    if (slot < 0 || slot >= kSceneCount) return server.send(400, F("text/plain"), F("bad slot"));
+static rpc::Reply handleScene(const rpc::Request& r) {
+    const int slot = r.num("slot");
+    const std::string& op = r.arg("op");
+    if (slot < 0 || slot >= kSceneCount) return badRequest("bad slot");
     if (op == "save") {
-        if (server.hasArg("name")) setSceneName(slot, server.arg("name"));
+        if (r.has("name")) setSceneName(slot, r.arg("name").c_str());
         else if (!(cfg.sceneMask >> slot & 1)) setSceneName(slot, "");  // a new scene starts unnamed
         cfg.scenes[slot] = cfg.look;
         cfg.sceneMask |= 1 << slot;
     } else if (op == "name") {
-        setSceneName(slot, server.arg("name"));
+        setSceneName(slot, r.arg("name").c_str());
     } else if (op == "load" && (cfg.sceneMask >> slot & 1)) {
         cfg.look = cfg.scenes[slot];
         playlistScene = slot;
@@ -948,7 +949,70 @@ static void handleScene() {
         setSceneName(slot, "");
     }
     saveLater();
-    sendState();
+    return handleState(r);
+}
+
+static rpc::Reply handleChime(const rpc::Request&) {
+    engineChimeNow(millis());
+    return rpc::Reply();
+}
+
+static rpc::Reply handleTrans(const rpc::Request&) {
+    engineTransNow();
+    return rpc::Reply();
+}
+
+// wifi=1 also forgets the network; the clock restarts either way, so every
+// setting takes effect from a clean start
+static rpc::Reply handleReset(const rpc::Request& r) {
+    static bool wifi = false;
+    wifi = r.arg("wifi") == "1";
+    defaultSettings(cfg);
+    memset(sceneNames, 0, sizeof(sceneNames));
+    namesDirty = true;
+    saveSettings();
+    rpc::Reply reply;
+    reply.after = [] {
+        delay(300);  // let the reply go out
+        if (wifi) wm.resetSettings();
+        ESP.restart();
+    };
+    return reply;
+}
+
+// --- routes ----------------------------------------------------------------------------
+
+struct Route {
+    const char* path;
+    const char* method;  // nullptr: any
+    rpc::Reply (*handle)(const rpc::Request&);
+};
+static const Route kRoutes[] = {
+    {"/api/meta", nullptr, handleMeta},
+    {"/api/state", nullptr, handleState},
+    {"/api/service", nullptr, handleService},
+    {"/api/set", "POST", handleSet},
+    {"/api/scene", "POST", handleScene},
+    {"/api/anims", nullptr, handleAnims},
+    {"/api/mix", "POST", handleMix},
+    {"/api/paint", "POST", handlePaint},
+    {"/api/pal", "POST", handlePal},
+    {"/api/chime", "POST", handleChime},
+    {"/api/trans", "POST", handleTrans},
+    {"/api/reset", "POST", handleReset},
+};
+
+static void serveHttp(const Route& route) {
+    rpc::Request r;
+    r.method = server.method() == HTTP_POST ? "POST" : "GET";
+    r.path = route.path;
+    for (int i = 0; i < server.args(); i++) r.params.emplace_back(server.argName(i).c_str(), server.arg(i).c_str());
+    const rpc::Reply reply = route.handle(r);
+    if (reply.body.length())
+        sendSlowly(reply.status, reply.type, reinterpret_cast<const uint8_t*>(reply.body.c_str()), reply.body.length());
+    else
+        server.send(reply.status);
+    if (reply.after) reply.after();
 }
 
 // --- firmware update ----------------------------------------------------------------
@@ -1020,38 +1084,13 @@ static void startOnline() {
         // never kept by the browser: after an update the page must match the firmware
         server.sendHeader("Cache-Control", "no-store");
         server.sendHeader("Content-Encoding", "gzip");
-        sendSlowly("text/html", kPageGz, sizeof(kPageGz));
+        sendSlowly(200, "text/html", kPageGz, sizeof(kPageGz));
     });
-    server.on("/api/meta", sendMeta);
-    server.on("/api/state", sendState);
-    server.on("/api/service", handleService);
-    server.on("/api/set", HTTP_POST, handleSet);
-    server.on("/api/scene", HTTP_POST, handleScene);
-    server.on("/api/anims", sendAnims);
-    server.on("/api/mix", HTTP_POST, handleMix);
-    server.on("/api/paint", HTTP_POST, handlePaint);
-    server.on("/api/pal", HTTP_POST, handlePal);
-    server.on("/api/chime", HTTP_POST, [] {
-        engineChimeNow(millis());
-        server.send(204);
-    });
-    server.on("/api/trans", HTTP_POST, [] {
-        engineTransNow();
-        server.send(204);
-    });
-    // wifi=1 also forgets the network; the clock restarts either way, so
-    // every setting takes effect from a clean start
-    server.on("/api/reset", HTTP_POST, [] {
-        const bool wifi = server.arg("wifi") == "1";
-        defaultSettings(cfg);
-        memset(sceneNames, 0, sizeof(sceneNames));
-        namesDirty = true;
-        saveSettings();
-        server.send(204);
-        delay(300);  // let the reply go out
-        if (wifi) wm.resetSettings();
-        ESP.restart();
-    });
+    for (const Route& route : kRoutes) {
+        const Route* p = &route;
+        const HTTPMethod method = route.method ? HTTP_POST : HTTP_ANY;
+        server.on(route.path, method, [p] { serveHttp(*p); });
+    }
     // the update form is on the settings page; old links to /update land there
     server.on("/update", HTTP_GET, [] {
         server.sendHeader("Location", "/#update");

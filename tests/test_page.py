@@ -166,7 +166,7 @@ class PageTest(unittest.TestCase):
     def test_meta_keys_are_unique_and_mocked(self):
         # a key sent twice is silently overwritten by JSON.parse
         text = (CLOCK / "src" / "main.cpp").read_text()
-        body = re.search(r"static void sendMeta\(\) \{(.*?)\n\}", text, re.S).group(1)
+        body = re.search(r"static rpc::Reply handleMeta\(const rpc::Request&\) \{(.*?)\n\}", text, re.S).group(1)
         keys = re.findall(r'appendList\(j, "(\w+)"', body) + re.findall(r'\\"(\w+)\\":', body)
         glyph = set(mock.layout()["glyphs"][0])  # the keys of each font object
         top = [k for k in keys if k not in glyph]
