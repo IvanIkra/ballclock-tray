@@ -191,6 +191,7 @@ class Clock:
         self.wifi = {"saved": False, "ssid": "", "status": "off", "reason": "", "since": 0.0}
         self.phones = [{"id": "0123456789ab", "name": "Example phone", "seen": int(time.time()), "current": True}]
         self.ap = False
+        self.web_home = False
         self.time_source, self.time_set = "none", 0.0
         self.scan_started = 0.0
 
@@ -274,6 +275,7 @@ class Clock:
                  timeSetAgo=int(time.time() - self.time_set) if self.time_set else 0)
         s["ap"] = {"on": self.ap, "ssid": "BallClock-0000", "password": "12345678" if self.ap else "",
                    "clients": 0}
+        s["webHome"] = self.web_home
         s["ble"] = {"phones": len(self.phones)}
         return s
 
@@ -478,6 +480,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json(done) if done else self._send(400, b"bad time", "text/plain")
         elif path == "/api/wifi":
             self._send(204) if CLOCK.join(args) else self._send(400, b"bad network", "text/plain")
+        elif path == "/api/web":
+            CLOCK.web_home = args.get("on") == "1"
+            self._send(204)
         elif path == "/api/ap":
             CLOCK.ap = args.get("on") == "1"
             self._send(204)

@@ -66,12 +66,27 @@ static void join() {
     WiFi.begin();  // the stored network
 }
 
-static void loadApPassword() {
+static bool webHome = false;
+
+bool netWebHome() { return webHome; }
+
+void netSetWebHome(bool on) {
+    if (on == webHome) return;
+    webHome = on;
+    rev++;
+    Preferences p;
+    if (!p.begin("ballclock", false)) return;
+    p.putBool("webhome", on);
+    p.end();
+}
+
+static void loadStored() {
     uint8_t mac[6];
     esp_read_mac(mac, ESP_MAC_WIFI_STA);
     snprintf(apName, sizeof(apName), "BallClock-%02X%02X", mac[4], mac[5]);
     Preferences p;
     if (!p.begin("ballclock", false)) return;
+    webHome = p.getBool("webhome", false);
     // random, made once and kept: the MAC is heard on the air, so nothing can
     // be derived from it; a full reset leaves it, for the sticker in the lid
     if (p.getString("appass", apPass, sizeof(apPass)) != sizeof(apPass)) {
@@ -92,7 +107,7 @@ void netBegin() {
         ssid[sizeof(ssid) - 1] = 0;
     }
     saved = ssid[0] != 0;
-    loadApPassword();  // after the radio is on: esp_random() is then truly random
+    loadStored();  // after the radio is on: esp_random() is then truly random
     connectAt = millis();
     // Never wait for the router here: after a power cut the clock may boot
     // before it, and netLoop() keeps retrying.

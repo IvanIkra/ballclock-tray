@@ -18,6 +18,11 @@ String netScan();
 void netConnect(const String& ssid, const String& pass);
 void netForget();
 
+// Whether the settings page also answers on the home network. Off unless
+// switched on, since the page has no password; the backup network has one.
+bool netWebHome();
+void netSetWebHome(bool on);
+
 // The backup access point, BallClock-XXXX with its own password. It opens by
 // itself while there is no phone and no home network, or for 15 minutes when
 // asked (button, page).

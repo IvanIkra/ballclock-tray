@@ -73,7 +73,7 @@ with it the clock keeps the time by itself and shows the weather.</li>
 <table>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
-<tr><td>Hold 2 s</td><td>let go on "IP": the address scrolls; on "AP" (no Wi-Fi): the clock opens its own network</td></tr>
+<tr><td>Hold 2 s</td><td>let go on "AP": the clock opens its own network</td></tr>
 <tr><td>Hold twice</td><td>till the ring closes, then till all is red: forget Wi-Fi and phones</td></tr>
 </table>
 <p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim

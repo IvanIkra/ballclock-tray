@@ -51,7 +51,7 @@ class PageTest(unittest.TestCase):
                 self.assertTrue(read)
                 self.assertEqual(read - set(state[group]) - {"password"}, set())
         for key in ("wifi", "weatherNeedsWifi", "timeSource", "timeSetAgo", "ap", "ble", "ssid", "reason",
-                    "password", "clients", "phones"):
+                    "password", "clients", "phones", "webHome"):
             with self.subTest(key):
                 self.assertIn(f'\\"{key}\\":', FIRMWARE)
 

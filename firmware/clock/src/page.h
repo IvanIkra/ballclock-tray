@@ -322,13 +322,14 @@ main,header{max-width:92rem}
 <div class="actions"><button class="primary">Join</button><button type="button" id="wifiCancel">Cancel</button></div>
 </form>
 <p class="hint">Only 2.4 GHz networks are listed: the clock cannot use 5 GHz.</p>
+<div class="row"><label for="webHome">This page on the home network<br><small class="hint">at ballclock.local, with no password: anyone on the network can use it</small></label><input type="checkbox" class="switch" id="webHome"></div>
 </section>
 
 <section id="secDevice">
 <h2>Device</h2>
 <dl class="kv" id="device"></dl>
 <div class="actions"><button type="button" class="small" id="timeSet"></button></div>
-<p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address, or off Wi-Fi to open the backup network. To forget Wi-Fi and the phones without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
+<p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to open the backup network, or to see this page's address when it is on the home network. To forget Wi-Fi and the phones without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
 <div id="phonesBox" hidden><h3>Phones</h3><ul class="phones" id="phones"></ul></div>
 <h3>Backup network</h3>
 <p class="hint" id="apText"></p>
@@ -416,7 +417,7 @@ main,header{max-width:92rem}
 
 <h2 id="h-wifi">Phone and Wi-Fi</h2>
 <p>The <b>BallClock</b> app on an Android phone talks to the clock over Bluetooth, so no network is needed. A phone is let in once, with a touch of the ring. While the app knows the clock, the phone sets its time whenever it is near.</p>
-<p><b>Wi-Fi is optional.</b> With it the clock keeps time on its own, shows the weather, and this page also opens at <b>ballclock.local</b> from any device on the same network.</p>
+<p><b>Wi-Fi is optional.</b> With it the clock keeps time on its own and shows the weather. This page can then open at <b>ballclock.local</b> too, from any device on the same network: switch that on under Wi-Fi. It is off at first, because the page has no password.</p>
 <p><b>Backup network.</b> The clock opens its own Wi-Fi, <b>BallClock-</b> and four characters, when it has neither a phone nor a network, or when you ask (hold the ring until <b>AP</b>). It scrolls its address, 192.168.4.1, and the password. Join it and open that address: the whole page is there.</p>
 
 <h2 id="h-button">The button</h2>
@@ -424,7 +425,7 @@ main,header{max-width:92rem}
 <dl>
 <dt>Tap</dt><dd>Next saved scene. Dots on the bottom row show which of them is on.</dd>
 <dt>Double tap</dt><dd>Next background, keeping the digits as they are.</dd>
-<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and a label lights up. On Wi-Fi it is <b>IP</b>: let go and the clock scrolls this page's address twice (a tap stops it). Off Wi-Fi it is <b>AP</b>: let go to open the backup network for 15 minutes.</dd>
+<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and a label lights up. It is <b>AP</b>: let go to open the backup network for 15 minutes. With this page switched on for the home network it is <b>IP</b> instead: let go and the clock scrolls the page's address twice (a tap stops it).</dd>
 <dt>Hold on</dt><dd>The label turns red, <b>RST</b>. Letting go before the ring closes cancels.</dd>
 <dt>Hold twice</dt><dd>To forget Wi-Fi and the phones: hold until the ring closes, let go, then within 5 s hold again until the whole clock fills red. It restarts as it came.</dd>
 </dl>
@@ -508,7 +509,7 @@ main,header{max-width:92rem}
 
 <h2 id="h-trouble">If something is wrong</h2>
 <dl>
-<dt>This page does not open</dt><dd>The phone or computer must be on the same Wi-Fi as the clock. Some devices do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it. Without Wi-Fi, use the app or the backup network.</dd>
+<dt>This page does not open</dt><dd>On the home network it opens only when switched on in the app, under Wi-Fi; then the phone or computer must be on the same Wi-Fi as the clock. Some devices do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it. Otherwise use the app or the backup network.</dd>
 <dt>The app does not find the clock</dt><dd>Turn Bluetooth on and stand near the clock. Unplug the clock and plug it in again.</dd>
 <dt>White dashes for long</dt><dd>The clock is on Wi-Fi but cannot reach the internet. Check the router, or set the time from your phone under Device.</dd>
 <dt>New router or password</dt><dd>Choose the network again under <b>Wi-Fi</b>.</dd>
@@ -1598,7 +1599,8 @@ function renderDevice(){
   const q=st.rssi>=-60?'good':st.rssi>=-70?'fair':'weak: move the clock or the router closer';
   const link=u=>h('a',{href:u,style:'color:inherit'},u.replace(/^http:\/\/|\/$/g,''));
   const online=!st.wifi||st.wifi.status=='online';
-  const rows=[...(online?[['Wi-Fi signal',q+' ('+st.rssi+' dBm)'],['Address',APP?st.ip:link('http://'+(st.ip||location.host)+'/')],['Or',APP?'ballclock.local':link('http://ballclock.local/')]]:[]),
+  const rows=[...(online?[['Wi-Fi signal',q+' ('+st.rssi+' dBm)']]:[]),
+    ...(online&&st.webHome?[['Address',APP?st.ip:link('http://'+(st.ip||location.host)+'/')],['Or',APP?'ballclock.local':link('http://ballclock.local/')]]:[]),
     ['Time',timeText()],['Running for',ago(st.uptime)],['Firmware',st.version||'']];
   $('device').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
   $('timeSet').textContent='Set the time from this '+(APP?'phone':'device');
@@ -1644,6 +1646,7 @@ function renderWifi(){
     w.status=='failed'?'Could not join '+w.ssid+': '+(WIFI_WHY[w.reason]||WIFI_WHY.noanswer)+'. The clock keeps trying.':
     'No network. The clock gets the time from your phone.';
   $('wifiForget').hidden=!w.saved;
+  $('webHome').checked=!!st.webHome;
 }
 async function wifiScan(){
   if(scanning)return;
@@ -1676,6 +1679,11 @@ async function joinNet(pass){
 }
 function wifiBuild(){
   $('wifiScan').onclick=wifiScan;
+  $('webHome').onchange=async e=>{
+    const on=e.target.checked;
+    if(!on&&cutOff()&&!confirm('Switch the page off on this network? It closes right here.')){e.target.checked=true;return}
+    try{await req('/api/web',{on:on?1:0});st.webHome=on;lastPoll=0}catch(err){e.target.checked=!on;toast('The clock did not answer')}
+  };
   $('wifiForm').onsubmit=e=>{e.preventDefault();const p=$('wifiPass').value;
     if(p.length<8)return toast('A Wi-Fi password has at least 8 characters');joinNet(p)};
   $('wifiCancel').onclick=()=>{$('wifiForm').hidden=true};

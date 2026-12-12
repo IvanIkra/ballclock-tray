@@ -5,16 +5,18 @@
 //   touch of the button while the clock blinks "BT".
 // - Wi-Fi is optional (net.h). Time comes from NTP when there is Wi-Fi, else
 //   from the phone; time zone in settings (Moscow by default).
-// - Settings page also at http://ballclock.local/ on Wi-Fi, and at
-//   http://192.168.4.1/ on the backup access point, which opens by itself when
+// - Settings page also at http://192.168.4.1/ on the backup access point, and,
+//   when switched on, at http://ballclock.local/ on the home network (off by
+//   default: the page has no password). The access point opens by itself when
 //   there is no phone and no network. Firmware updates come from the app or
 //   from that page (POST /update); the clock shows them as a green ring.
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background; dots on the bottom row
 //   say which one it is. A hold of 2 s darkens
 //   the clock and fills a ring round the edge: letting go while it says "IP"
-//   (blue, up to 3.5 s) scrolls the clock's IP address; off Wi-Fi it says
-//   "AP" instead and opens the backup access point. Then it says "RST"
+//   (blue, up to 3.5 s) scrolls the clock's IP address; with the page not on
+//   the home network (or no Wi-Fi) it says "AP" instead and opens the backup
+//   access point. Then it says "RST"
 //   in red. Once the ring closes (4.5 s) "RST" blinks for 5 s: a second hold
 //   started in that time fills the clock red over 3 s and forgets Wi-Fi and
 //   the phones.
@@ -63,7 +65,7 @@ static constexpr uint8_t kStripPin = 4;   // to the 74AHCT125, then DIN
 static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
-static constexpr char kVersion[] = "2.0";  // shown on the settings page, compared by the app
+static constexpr char kVersion[] = "2.1";  // shown on the settings page, compared by the app
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -381,7 +383,7 @@ static void renderFrame() {
         const int32_t left = int32_t(confirmUntil - in.ms);
         engineDrawHold(fb, left > 0 ? uint16_t(uint64_t(left) * 65535 / kConfirmMs) : 0, in.ms, true);
     } else if (holdRing) {
-        engineDrawHold(fb, holdRing, in.ms, false, !netOnline());
+        engineDrawHold(fb, holdRing, in.ms, false, !(netOnline() && netWebHome()));
     }
     show(holdRing || confirmUntil || fillRed ? max8(bright, 60) : bright);
 }
@@ -703,7 +705,9 @@ static rpc::Reply handleState(const rpc::Request&) {
     if (apOn()) j += apPassword();
     j += F("\",\"clients\":");
     j += apClients();
-    j += F("},\"ble\":{\"phones\":");
+    j += F("},\"webHome\":");
+    j += netWebHome() ? F("true") : F("false");
+    j += F(",\"ble\":{\"phones\":");
     j += phonesCount();
     j += '}';
     j += F(",\"light\":");
@@ -1019,6 +1023,7 @@ static void forgetEverything() {
     phonesClear();
     bleForgetAll();
     netForget();
+    netSetWebHome(false);
 }
 
 // wifi=1 also forgets the network and the phones; the clock restarts either
@@ -1183,6 +1188,12 @@ static rpc::Reply handleAp(const rpc::Request& r) {
     return reply;
 }
 
+// on=1 shows the settings page on the home network too, on=0 stops that.
+static rpc::Reply handleWeb(const rpc::Request& r) {
+    netSetWebHome(r.arg("on") == "1");
+    return rpc::Reply();
+}
+
 static rpc::Reply handleOtaBegin(const rpc::Request& r) {
     const char* why = otaBegin(r.peer, strtoul(r.arg("size").c_str(), nullptr, 10), r.arg("sha256"));
     if (why) return rpc::Reply(422, "text/plain", why);
@@ -1242,6 +1253,7 @@ static const Route kRoutes[] = {
     {"/api/wifi/scan", nullptr, handleScan, 0},
     {"/api/wifi", "POST", handleWifi, 0},
     {"/api/ap", "POST", handleAp, 0},
+    {"/api/web", "POST", handleWeb, 0},
     {"/api/ota/begin", "POST", handleOtaBegin, kBleOnly},
     {"/api/ota/end", "POST", handleOtaEnd, kBleOnly},
 };
@@ -1268,7 +1280,20 @@ static void bleGone(uint16_t conn) {
     if (otaActive() && otaConn() == conn) otaAbort();
 }
 
+// The page and its API over Wi-Fi: always on the backup network, on the home
+// network only when switched on.
+static bool webAllowed() {
+    return netWebHome() || (apOn() && server.client().localIP() == WiFi.softAPIP());
+}
+
+static bool refuseWeb() {
+    if (webAllowed()) return false;
+    server.send(403, F("text/plain"), F("the page is switched off on this network"));
+    return true;
+}
+
 static void serveHttp(const Route& route) {
+    if (refuseWeb()) return;
     apTouch();
     if (otaActive()) return server.send(503, F("text/plain"), F("updating"));
     rpc::Request r;
@@ -1293,6 +1318,7 @@ static String updateError;
 static void handleUpload() {
     static uint32_t drawnAt = 0;
     HTTPUpload& up = server.upload();
+    if (!webAllowed()) return;  // handleUpdateDone() says why
     apTouch();
     if (otaActive()) {  // one update at a time
         updateError = "an update is already coming over Bluetooth";
@@ -1326,6 +1352,7 @@ static void handleUpload() {
 }
 
 static void handleUpdateDone() {
+    if (refuseWeb()) return;
     if (otaActive()) return server.send(503, F("text/plain"), F("an update is already coming over Bluetooth"));
     const bool ok = updateError.isEmpty() && Update.isFinished();
     server.sendHeader("Connection", "close");
@@ -1358,11 +1385,9 @@ static void showAp() {
 
 static bool serverUp = false;
 
-static void startServer() {
-    serverUp = true;
-    MDNS.begin(kHostname);
-    MDNS.addService("http", "tcp", 80);
+static void addRoutes() {
     server.on("/", [] {
+        if (refuseWeb()) return;
         apTouch();
         // never kept by the browser: after an update the page must match the firmware
         server.sendHeader("Cache-Control", "no-store");
@@ -1377,11 +1402,39 @@ static void startServer() {
     }
     // the update form is on the settings page; old links to /update land there
     server.on("/update", HTTP_GET, [] {
+        if (refuseWeb()) return;
         server.sendHeader("Location", "/#update");
         server.send(302);
     });
     server.on("/update", HTTP_POST, handleUpdateDone, handleUpload);
-    server.begin();
+}
+
+// Listens only while somebody may use it; ballclock.local names the clock only
+// when the page is on the home network.
+static void pollWeb() {
+    static bool routed = false, named = false;
+    const bool home = netOnline() && netWebHome();
+    const bool wanted = home || apOn();
+    if (wanted != serverUp) {
+        serverUp = wanted;
+        if (!wanted) {
+            server.stop();
+        } else {
+            if (!routed) addRoutes();
+            routed = true;
+            server.begin();
+        }
+    }
+    if (serverUp) server.handleClient();
+    if (home != named) {
+        named = home;
+        if (home) {
+            MDNS.begin(kHostname);
+            MDNS.addService("http", "tcp", 80);
+        } else {
+            MDNS.end();
+        }
+    }
 }
 
 // The network side of the loop: joining, the access point, the web server and
@@ -1392,11 +1445,10 @@ static void pollNetwork() {
     netLoop(phonesCount() > 0);
     if (netOnline() && !wasOnline) {
         configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
-        Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
+        Serial.printf("online: %s\n", WiFi.localIP().toString().c_str());
     }
     wasOnline = netOnline();
-    if (!serverUp && (netOnline() || apOn())) startServer();
-    if (serverUp && (netOnline() || apOn())) server.handleClient();
+    pollWeb();
     // the access point says its address on the clock: once as it opens, and
     // again now and then while it waits for someone with no time to show
     const uint32_t now = millis();
@@ -1510,7 +1562,7 @@ static void pollButton() {
         if (hold) {  // "IP" or "AP", then "RST", which before the ring closes cancels
             pending = false;
             if (hold < kHoldIpUntil) {
-                if (netOnline()) showIp();
+                if (netOnline() && netWebHome()) showIp();
                 else if (apOn()) showAp();
                 else apOpen();  // pollNetwork() scrolls its address
             }

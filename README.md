@@ -294,8 +294,12 @@ LED pitch: `make docs`.
   It closes once a phone is let in or the clock is on Wi-Fi. It can also be
   opened from the app or with the button, and then closes after 15 minutes
   without requests.
-- **Settings page**, the same in the app, at `http://ballclock.local/` (or the
-  clock's IP) on Wi-Fi and on the backup network,
+- **The page on the home network** is off at first: it has no password, so
+  anyone on the network could change settings or upload firmware. It is a
+  switch under Wi-Fi on the page; with it off, the clock listens only on the
+  backup network.
+- **Settings page**, the same in the app, on the backup network and, when
+  switched on, at `http://ballclock.local/` (or the clock's IP),
   self-contained (no files from the internet), gzipped when the firmware is
   built (scripts/gzip_page.py, about a third of the size) and sent in pieces
   with frames drawn between them, so the clock keeps moving while a phone on
@@ -445,10 +449,10 @@ LED pitch: `make docs`.
   one. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label
   in the middle saying what letting go does:
-  - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
-    (a press stops it), for phones and networks where `ballclock.local` does
-    not open; without Wi-Fi it says "AP" and letting go opens the backup
-    network;
+  - "AP" in blue (2–3.5 s) — let go and the backup network opens; with the
+    page switched on for the home network it says "IP" instead, and letting go
+    scrolls the clock's IP address twice (a press stops it), for phones and
+    networks where `ballclock.local` does not open;
   - "RST" in red (from 3.5 s) — keep holding until the ring closes at 4.5 s
     (letting go before that cancels). "RST" then blinks and the ring runs
     back over 5 s: hold again within that time and the clock fills red from
@@ -484,7 +488,8 @@ ESP32-S3. If the first upload does not find the port, hold BOOT while plugging
 the board in. After that, updates come with the app: it offers to update a
 clock whose firmware is older than the one inside it. Without the app, upload
 `firmware/clock/.pio/build/supermini_s3/firmware.bin` on the settings page
-(Device → Update and reset; `/update` leads there too). Raise `kVersion` in
+(Device → Update and reset; `/update` leads there too), on the backup network
+or with the page switched on for the home network. Raise `kVersion` in
 `main.cpp` with each release; the page shows it.
 
 A clock coming from version 1.x should keep its Wi-Fi network through the
@@ -547,8 +552,8 @@ build refuses to.
 **Without a clock** (an emulator has no usable Bluetooth): run `make mock`, tap
 the app's version number seven times and enter `http://10.0.2.2:8765` (the
 emulator's name for the computer; a phone on the same network needs the
-computer's address and a mock that listens there, and a clock on Wi-Fi works as
-`http://<clock-ip>`). Only debug builds have this.
+computer's address and a mock that listens there; a clock on Wi-Fi with its
+page switched on for the home network works as `http://<clock-ip>`). Only debug builds have this.
 
 **Releases.** A tag `v<kVersion>` builds the firmware and a signed
 `ballclock.apk` and publishes both as a GitHub release. It needs a signing key,
@@ -576,7 +581,7 @@ gh secret set BALLCLOCK_KEY_PASSWORD
 ```
 
 ```bash
-git tag v2.0 && git push origin v2.0
+git tag v2.1 && git push origin v2.1
 ```
 
 For a signed build on your own computer, copy `.env.example` to `.env` and fill
