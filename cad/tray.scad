@@ -307,7 +307,7 @@ module lid_outside_2d(centre_positive) {
     translate([g, 28.6]) lid_caps("WEB", 2.4, "right");
     translate([v, 28.4]) lid_t("ballclock.local", 4.0, LID_MEDIUM);
     translate([g, 14.2]) lid_caps("WI-FI", 2.4, "right");
-    translate([v, 14.0]) lid_t("BallClock-Setup", 4.0, LID_MEDIUM);
+    translate([v, 14.0]) lid_t("BallClock-XXXX", 4.0, LID_MEDIUM);
     translate([g, 7.4]) lid_caps("RESET", 2.4, "right");
     translate([v, 7.2]) lid_t("hold the pad twice", 2.6);
 }
