@@ -1840,7 +1840,7 @@ function renderService(){
   if(!info)return;
   const kb=v=>Math.round(v/1024)+' KB',up=s=>s<3600?Math.floor(s/60)+' min':s<172800?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':Math.floor(s/86400)+' days';
   const rows=[['Firmware',info.version],['Running for',up(info.uptime)],['Last start',RESETS[info.reset]||'other ('+info.reset+')'],
-    ['Wi-Fi signal',info.rssi?info.rssi+' dBm, channel '+info.channel:'not connected'],['Frame rate',(info.fps??'?')+' per second'],['Current now','about '+info.ma+' mA of '+info.maxMa],['Light sensor',info.light+' of 4095'],
+    ['Wi-Fi signal',info.rssi?info.rssi+' dBm, channel '+info.channel:'not connected'],['Frame rate',(info.fps??'?')+' per second'],['Current now','about '+info.ma+' mA of '+info.maxMa],['Light sensor',info.light+' of 1023'],
     ['Free memory',kb(info.heap)+' (lowest '+kb(info.minHeap)+')'],['Processor',info.cpu+' MHz'],
     ['Firmware size',kb(info.sketch)+', room for '+kb(info.sketchFree)],['Own files',kb(info.fsUsed)+' of '+kb(info.fsTotal)],['Balls',String(info.leds)]];
   $('svcInfo').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));

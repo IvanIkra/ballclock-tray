@@ -65,6 +65,10 @@ class PageTest(unittest.TestCase):
         self.assertIn("window.__clockReply(", bridge)
         self.assertIn("window.onClockEvent=", SCRIPT)
 
+    def test_light_sensor_scale(self):
+        bits = int(re.search(r"analogReadResolution\((\d+)\)", FIRMWARE).group(1))
+        self.assertIn(f"info.light+' of {2 ** bits - 1}'", SCRIPT)
+
     def test_label_lists_match_firmware(self):
         m = mock.meta()
         for page, firmware in (
