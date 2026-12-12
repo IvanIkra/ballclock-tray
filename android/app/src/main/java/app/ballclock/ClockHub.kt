@@ -163,6 +163,7 @@ object ClockHub {
 
     private suspend fun talkBluetooth(address: String) = coroutineScope {
         val device = device(address) ?: throw IOException("Bluetooth is off")
+        Log.i(TAG, "connecting, bond state ${device.bondState}")
         val l = ClockLink(app)
         link = l
         val listening = launch {
@@ -206,6 +207,7 @@ object ClockHub {
     }
 
     private fun unbond(device: BluetoothDevice) {
+        Log.i(TAG, "removing the bond")
         // there is no public call for this
         runCatching { device.javaClass.getMethod("removeBond").invoke(device) }
             .onFailure { Log.w(TAG, "could not remove the bond: $it") }

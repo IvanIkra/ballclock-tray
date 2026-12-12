@@ -6,6 +6,7 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.content.Context
 import android.util.Log
+import app.ballclock.BuildConfig
 import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -52,7 +53,7 @@ class ClockLink(context: Context) : BleManager(context), Transport {
         waiting?.second?.completeExceptionally(IOException("disconnected"))
     }
 
-    override fun getMinLogPriority() = Log.WARN
+    override fun getMinLogPriority() = if (BuildConfig.DEBUG) Log.DEBUG else Log.WARN
     override fun log(priority: Int, message: String) {
         Log.println(priority, "ClockLink", message)
     }
@@ -70,7 +71,9 @@ class ClockLink(context: Context) : BleManager(context), Transport {
         requestMtu(Proto.MTU).enqueue()
         setPreferredPhy(PhyRequest.PHY_LE_2M_MASK, PhyRequest.PHY_LE_2M_MASK, PhyRequest.PHY_OPTION_NO_PREFERRED)
             .enqueue()
-        ensureBond().enqueue()  // the clock answers only over an encrypted link
+        // the clock answers only over an encrypted link. Not ensureBond(): on a
+        // bonded phone that one removes the bond and pairs anew on every connection
+        createBondInsecure().enqueue()
         setNotificationCallback(response).with { _, data -> data.value?.let(::onFrame) }
         enableNotifications(response).enqueue()
         setNotificationCallback(event).with { _, data -> data.value?.let { events.tryEmit(it) } }
