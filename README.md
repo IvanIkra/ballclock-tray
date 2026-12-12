@@ -587,10 +587,12 @@ it in; `BALLCLOCK_KEYSTORE` is the path to the key file.
 
 ## Recipient card
 
-`docs/card.pdf` is an A6 card to put in the box with the clock: how to plug it
-in, install the app (a QR code to the latest release), pair and use the button.
-`make card` redraws it from `docs/card.py` (printing to PDF needs Google
-Chrome). The code works once a release exists.
+`docs/card.pdf` is a card to put in the box with the clock: how to plug it in,
+install the app (a QR code to the latest release), pair and use the button.
+Print it on one side of an A4 sheet, fold the top half back, then fold in half
+again like a book, with the two instruction pages inside: an A6 card with a
+cover and a back. `make card` redraws it from `docs/card.py` (printing to PDF
+needs Google Chrome). The code works once a release exists.
 
 **Before giving the clock away**, reset it fully (hold the button twice, or
 Device → Update and reset on the page), so it forgets your Wi-Fi and phones.
