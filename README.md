@@ -21,6 +21,7 @@ picked whole balls; it is in the git history up to commit 674feb5.
 - [Electronics](#electronics)
 - [Assembly](#assembly)
 - [Clock firmware](#clock-firmware)
+- [Android app](#android-app)
 - [Recipient card](#recipient-card)
 
 ## In action
@@ -277,17 +278,24 @@ LED pitch: `make docs`.
   (a dead LED shows at a glance), then the clock shows its state. It never
   waits for Wi-Fi with a dark strip: the connection comes up in the
   background.
-- **Wi-Fi setup**: on first start the clock opens the `BallClock-Setup` access
-  point; a phone that joins it gets a captive portal to pick the home network,
-  in the settings page's colours and with nothing else in it (no info, erase or
-  firmware upload pages). A small script over the library's pages adds a
-  heading and a hint to the network list (2.4 GHz only), shows the networks
-  as rows with signal bars, keeps one main button, and rewrites the status
-  lines: after Save it says what the clock does next, a failed join says why
-  (wrong password, out of reach, no answer), "No AP set" is dropped. Blue pulsing dashes on the clock mean "set up
-  Wi-Fi", white dashes mean "waiting for the time".
-- **Time** from NTP, time zone `MSK-3` by default, POSIX format.
-- **Settings page** at `http://ballclock.local/` (or the clock's IP),
+- **Phone**: an [Android app](#android-app) finds the clock over Bluetooth
+  LE. A new phone is let in by a touch of the button while the clock blinks
+  "BT"; up to four phones are remembered. The app shows the settings page and
+  updates the firmware.
+- **Time** from NTP when the clock has Wi-Fi, else from the phone, time zone
+  `MSK-3` by default, POSIX format. The clock has no battery: after a power cut
+  without Wi-Fi it shows blue dashes until a phone with the app comes near.
+  White dashes mean it is on Wi-Fi and waiting for the time.
+- **Wi-Fi is optional** and set up on the settings page (2.4 GHz only): a list
+  of networks, and why a join failed. Only the weather and NTP need it.
+- **Backup network**: with no phone let in and no Wi-Fi the clock opens its own
+  `BallClock-XXXX` access point with a random 8-digit password, which scrolls
+  across the balls after the address `192.168.4.1`; the settings page is there.
+  It closes once a phone is let in or the clock is on Wi-Fi. It can also be
+  opened from the app or with the button, and then closes after 15 minutes
+  without requests.
+- **Settings page**, the same in the app, at `http://ballclock.local/` (or the
+  clock's IP) on Wi-Fi and on the backup network,
   self-contained (no files from the internet), gzipped when the firmware is
   built (scripts/gzip_page.py, about a third of the size) and sent in pieces
   with frames drawn between them, so the clock keeps moving while a phone on
@@ -324,12 +332,15 @@ LED pitch: `make docs`.
     temperature, the weather background);
   - time and place: search a town (open-meteo geocoding, from the phone) to
     set the location and the time zone at once, or pick the zone from a list
-    or "this device's time zone"; the POSIX rule stays editable;
-  - device: Wi-Fi signal, address, uptime, firmware version; under Update
+    or "this device's time zone"; the POSIX rule stays editable; where the
+    time came from, and a button that sets it from the phone or computer;
+  - Wi-Fi (join, forget), the backup network and, in the app, the phones the
+    clock remembers;
+  - device: signal, address, uptime, firmware version; under Update
     and reset, the firmware upload (a progress bar on the page, a green ring
     with the percent on the clock, a wrong file is refused and the old
-    firmware stays) and two resets: settings only (Wi-Fi stays) or full
-    (also forgets Wi-Fi).
+    firmware stays) and two resets: settings only (Wi-Fi and phones stay) or
+    full (forgets them too).
 
   Changes go out one request at a time and merge while one is on the way, so
   a weak link is not flooded; when the clock stops answering the page says
@@ -423,7 +434,8 @@ LED pitch: `make docs`.
   animation (rainbow wave or fireworks), the outside temperature every N
   minutes (colour from blue to red).
 - **Weather** from [open-meteo.com](https://open-meteo.com) (no key, plain HTTP,
-  every 15 minutes) for the location set on the page; off by default.
+  every 15 minutes) for the location set on the page; off by default, and only
+  with Wi-Fi.
 - **Night mode** by schedule (23:00–07:00 by default) or by the light sensor:
   digits only, in the night colour and brightness.
 - **Button**: short press — next saved scene (next background if none is
@@ -435,18 +447,19 @@ LED pitch: `make docs`.
   in the middle saying what letting go does:
   - "IP" in blue (2–3.5 s) — let go and the clock's IP address scrolls twice
     (a press stops it), for phones and networks where `ballclock.local` does
-    not open;
+    not open; without Wi-Fi it says "AP" and letting go opens the backup
+    network;
   - "RST" in red (from 3.5 s) — keep holding until the ring closes at 4.5 s
     (letting go before that cancels). "RST" then blinks and the ring runs
     back over 5 s: hold again within that time and the clock fills red from
-    the bottom over 3 s, then forgets Wi-Fi and restarts into setup. Letting
+    the bottom over 3 s, then forgets Wi-Fi and the phones and restarts. Letting
     go during the fill, a tap or no second hold cancels, so a reset takes two
     full holds.
 
   Nothing needs a longer hold: the TTP223 recalibrates after several seconds
   of touch and then reads as released.
 
-  The address also scrolls once after the Wi-Fi setup. Holding the pad while
+  Holding the pad while
   plugging in does nothing useful: the TTP223 calibrates at power-on.
 - **Auto brightness** from the light sensor, between the two limits set on the
   page; it follows the square of the reading, so a dim room gets a dim clock.
@@ -468,16 +481,21 @@ make mock                                      # the settings page without the c
 
 The SuperMini has no USB-serial chip: the USB-C port goes straight to the
 ESP32-S3. If the first upload does not find the port, hold BOOT while plugging
-the board in. After that, updates go over Wi-Fi: on the settings page open
-Device → Update and reset and pick
-`firmware/clock/.pio/build/supermini_s3/firmware.bin` (`/update` leads there
-too). Raise `kVersion` in `main.cpp` with each release; the page shows it.
+the board in. After that, updates come with the app: it offers to update a
+clock whose firmware is older than the one inside it. Without the app, upload
+`firmware/clock/.pio/build/supermini_s3/firmware.bin` on the settings page
+(Device → Update and reset; `/update` leads there too). Raise `kVersion` in
+`main.cpp` with each release; the page shows it.
+
+A clock coming from version 1.x should keep its Wi-Fi network through the
+update; the setup network `BallClock-Setup` is gone.
 
 **Strip test.** `pio run -d firmware/clock -e striptest` builds a small
 firmware that checks the data line on its own: every free GPIO sends a frame
 in which the first n LEDs light green (every fifth red), n being the GPIO
 number, so a working line on GPIO4 shows 4 lit LEDs and the rest dark. Upload
-`firmware/clock/.pio/build/striptest/firmware.bin` on the settings page, then
+`firmware/clock/.pio/build/striptest/firmware.bin` on the settings page (over
+Wi-Fi or the backup network), then
 the clock firmware back at the strip test's own plain `/update` page. If the whole strip stays white instead and
 ignores the settings, the LEDs read every bit as 1: the data high level is too
 low. With the clock powered, 74AHCT125 pin 3 and the strip DIN should both
@@ -503,12 +521,78 @@ touching balls, where the other sheets lift dim colours for a monitor):
 on the left with the background not giving way, on the right with the
 default.
 
+## Android app
+
+`android/` is the app the clock's owner uses (Android 8 or newer, in English):
+
+- finds the clock with the system's companion device dialog and pairs with it
+  by a touch of the clock's button;
+- shows the clock's settings page, carried inside the APK, over Bluetooth;
+- sets the clock's time on every connection, and on Android 12 or newer also
+  when the phone comes near with the app closed, so the time returns after a
+  power cut (some phones need the app allowed to run in the background);
+- updates the clock's firmware over Bluetooth from the copy inside the APK.
+
+Build it with a JDK 17 and an Android SDK (platform 36); Python 3 is needed to
+take the page out of `page.h`:
+
+```bash
+make firmware                                  # the firmware the APK carries
+cd android && ./gradlew assembleDebug          # app/build/outputs/apk/debug/
+```
+
+A debug build works without the firmware and then offers no update; a release
+build refuses to.
+
+**Without a clock** (an emulator has no usable Bluetooth): run `make mock`, tap
+the app's version number seven times and enter `http://10.0.2.2:8765` (the
+emulator's name for the computer; a phone on the same network needs the
+computer's address and a mock that listens there, and a clock on Wi-Fi works as
+`http://<clock-ip>`). Only debug builds have this.
+
+**Releases.** A tag `v<kVersion>` builds the firmware and a signed
+`ballclock.apk` and publishes both as a GitHub release. It needs a signing key,
+made once and kept outside the repository. Keep a copy: an app signed with
+another key cannot replace the installed one.
+
+```bash
+keytool -genkeypair -keystore ~/ballclock.jks -alias ballclock -keyalg RSA -keysize 4096 -validity 10000
+```
+
+```bash
+base64 < ~/ballclock.jks | gh secret set BALLCLOCK_KEYSTORE_BASE64
+```
+
+```bash
+gh secret set BALLCLOCK_KEYSTORE_PASSWORD
+```
+
+```bash
+gh secret set BALLCLOCK_KEY_ALIAS --body ballclock
+```
+
+```bash
+gh secret set BALLCLOCK_KEY_PASSWORD
+```
+
+```bash
+git tag v2.0 && git push origin v2.0
+```
+
+For a signed build on your own computer, copy `.env.example` to `.env` and fill
+it in; `BALLCLOCK_KEYSTORE` is the path to the key file.
+
 ## Recipient card
 
 `docs/card.pdf` is an A6 card to put in the box with the clock: how to plug it
-in, join the setup network (QR code), open the settings page and use the
-button. `make card` redraws it from `docs/card.py` (printing to PDF needs
-Google Chrome).
+in, install the app (a QR code to the latest release), pair and use the button.
+`make card` redraws it from `docs/card.py` (printing to PDF needs Google
+Chrome). The code works once a release exists.
+
+**Before giving the clock away**, reset it fully (hold the button twice, or
+Device → Update and reset on the page), so it forgets your Wi-Fi and phones.
+Then power it up and check: blue dashes, the `BallClock-XXXX` network is open,
+and a new phone pairs with a touch.
 
 ## Credits
 

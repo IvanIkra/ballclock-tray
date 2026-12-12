@@ -1,13 +1,13 @@
-"""A small QR code encoder: byte mode, error correction level M, versions 1-3
-(up to 42 bytes). Enough for the recipient card; stdlib only.
+"""A small QR code encoder: byte mode, error correction level M, versions 1-5
+(up to 84 bytes). Enough for the recipient card; stdlib only.
 
 ``matrix(data)`` returns rows of booleans (True = dark), without the quiet zone.
 """
 
 from __future__ import annotations
 
-# version: (data codewords, EC codewords, alignment centre or None); one block
-VERSIONS = {1: (16, 10, None), 2: (28, 16, 18), 3: (44, 26, 22)}
+# version: (blocks, data codewords and EC codewords of a block, alignment centre or None)
+VERSIONS = {1: (1, 16, 10, None), 2: (1, 28, 16, 18), 3: (1, 44, 26, 22), 4: (2, 32, 18, 26), 5: (2, 43, 24, 30)}
 
 # GF(256) with x^8 + x^4 + x^3 + x^2 + 1
 EXP = [0] * 512
@@ -46,11 +46,12 @@ def rs_remainder(data: list[int], n: int) -> list[int]:
 
 
 def _codewords(data: bytes) -> tuple[int, list[int]]:
-    fits = [v for v, (n, _, _) in VERSIONS.items() if 4 + 8 + 8 * len(data) <= 8 * n]
+    fits = [v for v, (blocks, n, _, _) in VERSIONS.items() if 4 + 8 + 8 * len(data) <= 8 * blocks * n]
     if not fits:
-        raise ValueError("too long for versions 1-3")
+        raise ValueError("too long for versions 1-5")
     version = fits[0]
-    n_data, n_ec, _ = VERSIONS[version]
+    blocks, per_block, n_ec, _ = VERSIONS[version]
+    n_data = blocks * per_block
     bits = [0, 1, 0, 0]  # byte mode
     bits += [(len(data) >> i) & 1 for i in range(7, -1, -1)]
     for b in data:
@@ -62,7 +63,10 @@ def _codewords(data: bytes) -> tuple[int, list[int]]:
     while len(words) < n_data:
         words.append((0xEC, 0x11)[pad % 2])
         pad += 1
-    return version, words + rs_remainder(words, n_ec)
+    # the blocks go into the code interleaved: all data, then all corrections
+    data_blocks = [words[i * per_block:(i + 1) * per_block] for i in range(blocks)]
+    ec_blocks = [rs_remainder(b, n_ec) for b in data_blocks]
+    return version, [w for group in (data_blocks, ec_blocks) for column in zip(*group) for w in column]
 
 
 def _format_bits(mask: int) -> list[int]:
@@ -106,7 +110,7 @@ def _base(version: int):
     for i in range(8, n - 8):
         put(6, i, i % 2 == 0)
         put(i, 6, i % 2 == 0)
-    a = VERSIONS[version][2]
+    a = VERSIONS[version][3]
     if a:
         for r in range(-2, 3):
             for c in range(-2, 3):

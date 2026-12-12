@@ -15,14 +15,16 @@ def syndromes(words, n):
 
 class QrTest(unittest.TestCase):
     def test_codewords_are_a_valid_rs_code(self):
-        for data in (b"hello", b"http://ballclock.local/", b"WIFI:T:nopass;S:BallClock-Setup;;"):
+        for data in (b"hello", b"http://ballclock.local/", b"x" * 33, b"x" * 62, b"x" * 84):
             version, words = _codewords(data)
-            n_data, n_ec, _ = VERSIONS[version]
-            self.assertEqual(len(words), n_data + n_ec)
-            self.assertEqual(syndromes(words, n_ec), [0] * n_ec)
+            blocks, n_data, n_ec, _ = VERSIONS[version]
+            self.assertEqual(len(words), blocks * (n_data + n_ec))
+            for b in range(blocks):  # interleaved: data first, then corrections
+                block = words[:blocks * n_data][b::blocks] + words[blocks * n_data:][b::blocks]
+                self.assertEqual(syndromes(block, n_ec), [0] * n_ec)
 
     def test_sizes_and_finders(self):
-        for data, size in (("hello", 21), ("http://ballclock.local/", 25), ("x" * 40, 29)):
+        for data, size in (("hello", 21), ("http://ballclock.local/", 25), ("x" * 40, 29), ("x" * 60, 33), ("x" * 81, 37)):
             m = matrix(data)
             self.assertEqual(len(m), size)
             for r0, c0 in ((0, 0), (0, size - 7), (size - 7, 0)):
@@ -33,7 +35,7 @@ class QrTest(unittest.TestCase):
 
     def test_too_long(self):
         with self.assertRaises(ValueError):
-            matrix("x" * 43)
+            matrix("x" * 85)
 
 
 if __name__ == "__main__":

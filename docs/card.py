@@ -1,4 +1,5 @@
-"""Recipient card, A6: how to start the clock and use it.
+"""Recipient card, A6: how to start the clock and use it. The code on it leads
+to the app in the latest release of this repository (from `git remote`).
 
 ``python3 -m docs.card build/card.html`` writes the page; ``make card`` also
 prints it to docs/card.pdf with headless Google Chrome.
@@ -6,14 +7,23 @@ prints it to docs/card.pdf with headless Google Chrome.
 
 from __future__ import annotations
 
+import re
+import subprocess
 import sys
 from pathlib import Path
 
 from docs.qr import matrix, svg_path
 
-AP_NAME = "BallClock-Setup"  # kApName in firmware/clock/src/main.cpp
-SETTINGS_URL = "http://ballclock.local/"  # kHostname + .local
-WIFI_QR = f"WIFI:T:nopass;S:{AP_NAME};;"  # the setup network is open
+
+def apk_url(remote: str | None = None) -> str:
+    """Where the latest release keeps the app, for the GitHub remote given or this repository's."""
+    if remote is None:
+        remote = subprocess.run(["git", "remote", "get-url", "origin"], cwd=Path(__file__).parent,
+                                capture_output=True, text=True, check=True).stdout
+    found = re.search(r"github\.com[:/]([\w.-]+)/([\w.-]+?)(?:\.git)?/?$", remote.strip())
+    if not found:
+        raise ValueError(f"not a GitHub remote: {remote.strip()}")
+    return f"https://github.com/{found[1]}/{found[2]}/releases/latest/download/ballclock.apk"
 
 
 def qr_svg(data: str, label: str) -> str:
@@ -29,12 +39,12 @@ def page() -> str:
 @page {{ size: 105mm 148mm; margin: 0; }}
 * {{ box-sizing: border-box; }}
 html, body {{ margin: 0; }}
-body {{ width: 105mm; height: 148mm; padding: 8mm 8mm 6mm; font: 8.6pt/1.35 Helvetica, Arial, sans-serif;
+body {{ width: 105mm; height: 148mm; padding: 8mm 8mm 6mm; font: 8.2pt/1.3 Helvetica, Arial, sans-serif;
   color: #111; display: flex; flex-direction: column; }}
 h1 {{ font-size: 17pt; margin: 0 0 0.5mm; letter-spacing: 0.5pt; }}
 .sub {{ color: #666; margin: 0 0 3.5mm; }}
 ol {{ margin: 0; padding-left: 4.5mm; }}
-li {{ margin-bottom: 2mm; }}
+li {{ margin-bottom: 1.4mm; }}
 b {{ font-weight: 700; }}
 code {{ font: 8.4pt Menlo, monospace; }}
 .qr {{ display: flex; justify-content: space-around; margin: 0 0 1.5mm; }}
@@ -47,23 +57,24 @@ td:first-child {{ width: 24mm; font-weight: 700; }}
 .foot {{ margin-top: auto; color: #666; font-size: 7.2pt; }}
 </style></head><body>
 <h1>BallClock</h1>
-<p class="sub">128 balls, one clock. It sets its time over Wi-Fi.</p>
+<p class="sub">128 balls, one clock. An Android phone sets it up.</p>
 <ol>
 <li><b>Plug it in</b> with the 5 V adapter, into the socket on the bottom edge.
-Blue dashes mean the clock is waiting for Wi-Fi.</li>
-<li><b>Join the setup network</b> <code>{AP_NAME}</code> on your phone (left code,
-no password). A page opens: pick your home Wi-Fi and enter its password.</li>
-<li><b>Wait a minute.</b> White dashes: the clock is fetching the time. Then it shows it.</li>
-<li><b>Settings</b>: on the same Wi-Fi open <code>{SETTINGS_URL}</code> (right code):
-looks, scenes, night mode, weather, time zone.</li>
+Blue dashes mean: open the app.</li>
+<li><b>Install the app</b>: scan the code with the phone and open the file it downloads
+(the phone asks to allow installing it).</li>
+<li><b>Find the clock</b> in the app, then <b>touch the button</b> on the clock while it blinks BT.
+It takes the time from the phone.</li>
+<li><b>Settings</b> are in the app: looks, scenes, night mode, time zone. Wi-Fi is optional;
+with it the clock keeps the time by itself and shows the weather.</li>
 </ol>
-<div class="qr">{qr_svg(WIFI_QR, "1. setup network")}{qr_svg(SETTINGS_URL, "2. settings page")}</div>
+<div class="qr">{qr_svg(apk_url(), "the app for Android 8 or newer")}</div>
 <h2>Button: the ring on the top edge</h2>
 <table>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
-<tr><td>Hold 2 s</td><td>"IP" lights up; let go: the settings address scrolls</td></tr>
-<tr><td>Hold twice</td><td>till the ring closes, then till all is red: forget Wi-Fi</td></tr>
+<tr><td>Hold 2 s</td><td>let go on "IP": the address scrolls; on "AP" (no Wi-Fi): the clock opens its own network</td></tr>
+<tr><td>Hold twice</td><td>till the ring closes, then till all is red: forget Wi-Fi and phones</td></tr>
 </table>
 <p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim
 digits stay on (change it in the settings).</p>

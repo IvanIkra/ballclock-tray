@@ -328,7 +328,7 @@ class Tray:
 
     def box_holes(self) -> dict[str, tuple[float, float]]:
         """Holes through the bottom rim: name -> (x, z centre). Only the
-        power jack: firmware updates go over Wi-Fi and the button is a touch
+        power jack: firmware updates go over the air and the button is a touch
         pad in the top rim."""
         x0, _, _, _ = self.box
         return {
