@@ -27,6 +27,8 @@ using Text = std::string;
 
 struct Request {
     std::string method, path;
+    int peer = -1;   // the BLE connection, -1 over HTTP
+    uint8_t id = 0;  // of the BLE request
     std::vector<std::pair<std::string, std::string>> params;
 
     bool has(const char* key) const;
@@ -37,6 +39,7 @@ struct Request {
     float real(const char* key) const;
 };
 
+// status 0: not answered yet.
 struct Reply {
     Reply() = default;
     Reply(int status, const char* type, const Text& body) : status(status), type(type), body(body) {}
@@ -74,7 +77,7 @@ class ReplyFrames {
     ReplyFrames() = default;
     ReplyFrames(uint8_t id, int status, const char* type, const uint8_t* body, size_t n);
     bool done() const { return at_ >= total_; }
-    // Writes the next frame for `mtu` into `out` (mtu - 3 bytes of room) and
+    // Writes the next frame for `mtu` into `out` (at most kMaxValue bytes) and
     // returns its length; advance() moves on once it has been sent.
     size_t frame(uint8_t* out, size_t mtu) const;
     void advance(size_t frameLen) { at_ += frameLen - 2; }

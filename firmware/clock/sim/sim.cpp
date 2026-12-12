@@ -252,7 +252,7 @@ int main(int argc, char** argv) {
         {"intro", look(kBackNone, 0), 12, 0, 0, {0, 300, 600, 900, 1200, 1500, 1900, 2600},
          [](Settings&, FrameInput& in) {
              in.timeValid = false;
-             in.setupPortal = true;
+             in.noNetwork = true;
          },
          nullptr, 400},
         // a tap at 1 s: gradient to fire, with the scene dots
@@ -389,6 +389,27 @@ int main(int argc, char** argv) {
             drawFrame(img, int(k), fb, 255);
         }
         img.save(out + "/hold.ppm");
+    }
+    // the pairing prompt, the access point's hold label and its scrolling address
+    {
+        Image img(kFrameW, kFrameH * 2);
+        static Rgb fb[LED_COUNT];
+        engineDrawLabel(fb, "BT", Rgb{40, 140, 255});
+        drawFrame(img, 0, fb, 255);
+        engineDrawHold(fb, 31000, 0, false, true);
+        drawFrame(img, 1, fb, 255);
+        img.save(out + "/bt_ap.ppm");
+    }
+    {
+        const pid_t pid = fork();
+        if (pid == 0) {
+            run({"ap_text", look(kBackNone, 0), 12, 34, 0, {0, 2000, 4000, 6000, 8000, 10000, 12000, 14000},
+                 [](Settings&, FrameInput&) { engineShowText("192.168.4.1  PASS 12345678", 1000000); }},
+                out);
+            _exit(0);
+        }
+        int status = 0;
+        waitpid(pid, &status, 0);
     }
     // a firmware update coming in
     {

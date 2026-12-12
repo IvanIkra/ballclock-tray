@@ -16,7 +16,7 @@ VECTORS = json.loads((ROOT / "tests/data/rpc_vectors.json").read_text())
 UUIDS = {"kBleService": "SERVICE", "kBleRpcReq": "RPC_REQ", "kBleRpcRsp": "RPC_RSP", "kBleEvent": "EVENT",
          "kBleOtaData": "OTA_DATA"}
 NUMBERS = {
-    "kProto": "PROTO", "kFrameFirst": "FRAME_FIRST", "kFrameLast": "FRAME_LAST", "kMaxRequest": "MAX_REQUEST",
+    "kProto": "PROTO", "kMaxValue": "MAX_VALUE", "kFrameFirst": "FRAME_FIRST", "kFrameLast": "FRAME_LAST", "kMaxRequest": "MAX_REQUEST",
     "kRequestTimeoutMs": "REQUEST_TIMEOUT_MS", "kCompanyId": "COMPANY_ID", "kAdvTimeValid": "ADV_TIME_VALID",
     "kAdvPaired": "ADV_PAIRED", "kAdvWifiOnline": "ADV_WIFI_ONLINE", "kOtaChunk": "OTA_CHUNK", "kOtaWindow": "OTA_WINDOW",
 }
@@ -56,12 +56,12 @@ class BleProtoTest(unittest.TestCase):
         for v in VECTORS["requests"]:
             with self.subTest(v["name"]):
                 self.assertEqual(payload(v["frames"]), f"{v['method']} {v['path']}\n{v['body']}".encode())
-                self.assertTrue(all(len(f) // 2 <= v["mtu"] - 3 for f in v["frames"]))
+                self.assertTrue(all(len(f) // 2 <= min(v["mtu"] - 3, 512) for f in v["frames"]))
         for v in VECTORS["replies"]:
             for mtu, frames in v["frames"].items():
                 with self.subTest(v["name"], mtu=mtu):
                     self.assertEqual(payload(frames), f"{v['status']} {v['type'] or '-'}\n{v['body']}".encode())
-                    self.assertTrue(all(len(f) // 2 <= int(mtu) - 3 for f in frames))
+                    self.assertTrue(all(len(f) // 2 <= min(int(mtu) - 3, 512) for f in frames))
 
 
 if __name__ == "__main__":

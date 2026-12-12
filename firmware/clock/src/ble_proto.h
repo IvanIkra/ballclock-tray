@@ -18,7 +18,9 @@ static constexpr char kBleName[] = "BallClock";
 // any clock.
 static constexpr int kProto = 1;
 
-// A frame is [request id][flags][part of the payload].
+// A frame is [request id][flags][part of the payload]. A characteristic value
+// is at most kMaxValue bytes (Android cuts longer ones), whatever the MTU.
+static constexpr size_t kMaxValue = 512;
 static constexpr uint8_t kFrameFirst = 0x01;
 static constexpr uint8_t kFrameLast = 0x02;
 static constexpr size_t kMaxRequest = 16384;
@@ -27,7 +29,9 @@ static constexpr uint32_t kRequestTimeoutMs = 5000;
 // First byte of an event notification.
 static constexpr char kEventState = 's';   // the clock changed by itself
 static constexpr char kEventUpdate = 'u';  // firmware is coming in from elsewhere
-static constexpr char kEventOta = 'o';     // + u32 LE offset: firmware data received
+// + u32 LE offset of firmware data received + u8: 0 an acknowledgement, 1 send
+// again from there
+static constexpr char kEventOta = 'o';
 
 // Manufacturer data in the scan response: [company id][proto][flags].
 static constexpr uint16_t kCompanyId = 0xFFFF;

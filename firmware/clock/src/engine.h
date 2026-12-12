@@ -17,7 +17,7 @@ struct Weather {
 struct FrameInput {
     uint32_t ms;       // millis()
     bool timeValid;
-    bool setupPortal;  // Wi-Fi setup in progress
+    bool noNetwork;    // not on Wi-Fi: with no time either, "open the app"
     int hour, minute, second;
     uint16_t milli;    // within the second
     time_t utc;        // for the sun position
@@ -81,16 +81,17 @@ void engineTransNow();
 void engineShowText(const char* text, uint32_t ms);
 void engineHideText();
 bool engineTextOn();
-// Clears the frame and draws a short label (digits, '.', '-', I P R S T) in
+// Clears the frame and draws a short label (digits, '.', '-', A B I P R S T) in
 // the middle.
 void engineDrawLabel(Rgb* fb, const char* text, Rgb colour);
 // Button hold: a dark clock with a ring of edge balls filling clockwise from
 // the top middle up to `progress` (0..65535) and a label saying what letting
-// go does: "IP" in blue (the address scrolls) until kHoldIpUntil, then "RST"
+// go does: "IP" in blue (the address scrolls), or "AP" (the backup access
+// point) when the clock is not on Wi-Fi, until kHoldIpUntil, then "RST"
 // in red. With `confirm` the label blinks and the ring shows the time left
 // to start the second, confirming hold.
 static constexpr uint16_t kHoldIpUntil = 39321;  // 60 % of the ring
-void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false);
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false, bool ap = false);
 // The edge balls clockwise from the top middle up to `progress` (0..65535).
 void engineDrawRing(Rgb* fb, uint16_t progress, Rgb colour);
 // A firmware update coming in: a dark clock, a green ring and the percent.

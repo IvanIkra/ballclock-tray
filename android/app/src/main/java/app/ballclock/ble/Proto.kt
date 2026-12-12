@@ -17,6 +17,8 @@ object Proto {
     /** Grows with a change an older side cannot follow; /api/hello and /api/ota never change. */
     const val PROTO = 1
 
+    /** A characteristic value is at most this long, whatever the MTU. */
+    const val MAX_VALUE = 512
     const val FRAME_FIRST = 0x01
     const val FRAME_LAST = 0x02
     const val MAX_REQUEST = 16384

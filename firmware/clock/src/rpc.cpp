@@ -108,7 +108,7 @@ ReplyFrames::ReplyFrames(uint8_t id, int status, const char* type, const uint8_t
 
 size_t ReplyFrames::frame(uint8_t* out, size_t mtu) const {
     if (done() || mtu < 6) return 0;
-    const size_t room = mtu - 3 - 2;
+    const size_t room = (mtu - 3 < kMaxValue ? mtu - 3 : kMaxValue) - 2;
     const size_t len = total_ - at_ < room ? total_ - at_ : room;
     out[0] = id_;
     out[1] = (at_ == 0 ? kFrameFirst : 0) | (at_ + len == total_ ? kFrameLast : 0);

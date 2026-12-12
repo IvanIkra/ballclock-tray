@@ -114,7 +114,7 @@ int main(int argc, char** argv) {
             const size_t mtu = atoi(m.first.c_str());
             rpc::ReplyFrames frames(uint8_t(atoi(v->at("id").text.c_str())), atoi(v->at("status").text.c_str()),
                                     type.c_str(), reinterpret_cast<const uint8_t*>(body.data()), body.size());
-            std::vector<uint8_t> out(mtu - 3);
+            std::vector<uint8_t> out(kMaxValue);
             size_t k = 0;
             for (; !frames.done(); k++) {
                 const size_t n = frames.frame(out.data(), mtu);

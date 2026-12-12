@@ -1,17 +1,23 @@
 // BallClock: 128 table tennis balls on a WS2812B strip, ESP32-S3 SuperMini.
 //
-// - Wi-Fi setup: on first start (or after a long button press) the clock
-//   opens the "BallClock-Setup" access point with a captive portal.
-// - Time from NTP, time zone in settings (Moscow by default).
-// - Settings page at http://ballclock.local/, with the firmware update
-//   (POST /update; the clock shows the progress as a green ring).
+// - Control from the Android app over Bluetooth LE (ble.h): the app shows the
+//   same settings page and sends the same requests. A phone is admitted with a
+//   touch of the button while the clock blinks "BT".
+// - Wi-Fi is optional (net.h). Time comes from NTP when there is Wi-Fi, else
+//   from the phone; time zone in settings (Moscow by default).
+// - Settings page also at http://ballclock.local/ on Wi-Fi, and at
+//   http://192.168.4.1/ on the backup access point, which opens by itself when
+//   there is no phone and no network. Firmware updates come from the app or
+//   from that page (POST /update); the clock shows them as a green ring.
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background; dots on the bottom row
 //   say which one it is. A hold of 2 s darkens
 //   the clock and fills a ring round the edge: letting go while it says "IP"
-//   (blue, up to 3.5 s) scrolls the clock's IP address; then it says "RST"
+//   (blue, up to 3.5 s) scrolls the clock's IP address; off Wi-Fi it says
+//   "AP" instead and opens the backup access point. Then it says "RST"
 //   in red. Once the ring closes (4.5 s) "RST" blinks for 5 s: a second hold
-//   started in that time fills the clock red over 3 s and forgets Wi-Fi.
+//   started in that time fills the clock red over 3 s and forgets Wi-Fi and
+//   the phones.
 //   Letting go early, a tap or no second hold cancels. The TTP223 lets go
 //   by itself after some seconds of touch, so no hold is longer than that.
 // - Light sensor on GPIO9 (ADC1) for auto brightness and the night mode.
@@ -36,15 +42,20 @@
 #include <WiFi.h>
 #include <NeoPixelBus.h>
 #include <Update.h>
-#include <WiFiManager.h>
+#include <esp_sntp.h>
 #include <esp_system.h>
 #include <sys/time.h>
 #include <time.h>
 
+#include "ble.h"
 #include "engine.h"
 #include "font.h"
+#include "json.h"
+#include "net.h"
+#include "ota.h"
 #include "page_gz.h"
 #include "palettes.h"
+#include "phones.h"
 #include "rpc.h"
 #include "settings.h"
 
@@ -52,8 +63,7 @@ static constexpr uint8_t kStripPin = 4;   // to the 74AHCT125, then DIN
 static constexpr uint8_t kButtonPin = 8;  // TTP223 OUT, either polarity
 static constexpr uint8_t kLightPin = 9;   // ADC1: LDR to 3.3 V, 10k to GND
 static constexpr char kHostname[] = "ballclock";
-static constexpr char kApName[] = "BallClock-Setup";
-static constexpr char kVersion[] = "1.10";  // shown on the settings page
+static constexpr char kVersion[] = "2.0";  // shown on the settings page, compared by the app
 static constexpr uint32_t kHoldMs = 2000;     // a hold, not a press: the ring starts
 static constexpr uint32_t kRingMs = 4500;     // the ring closes: ask for the tap
 static constexpr uint32_t kConfirmMs = 5000;  // time to start the confirming hold
@@ -63,17 +73,16 @@ static constexpr uint16_t kMaPerChannel = 17;  // WS2812B at full, per colour
 static constexpr uint16_t kMaIdle = 1;         // per LED, dark
 static constexpr uint32_t kWeatherEveryMs = 15UL * 60 * 1000;
 static constexpr uint32_t kWeatherRetryMs = 60UL * 1000;
-static constexpr uint32_t kWifiRetryMs = 15000;
+static constexpr uint32_t kPairMs = 30000;                  // to touch the button for a new phone
+static constexpr uint32_t kNtpTrustMs = 6UL * 60 * 60 * 1000;  // a phone does not overrule a fresh sync
 static constexpr uint32_t kWeatherStaleMs = 3UL * 60 * 60 * 1000;
 
 // One lane of the 8-lane LCD output; NeoEsp32Rmt0Ws2812xMethod is the old RMT way.
 NeoPixelBus<NeoGrbFeature, NeoEsp32LcdX8Ws2812xMethod> strip(LED_COUNT, kStripPin);
 WebServer server(80);
-WiFiManager wm;
 
 Settings cfg;
 Rgb fb[LED_COUNT];
-bool online = false;
 uint32_t saveAt = 0;  // deferred flash write
 float lightLevel = 512;
 uint8_t flashButton = 0;  // frames of button feedback
@@ -85,61 +94,9 @@ volatile uint32_t weatherAt = 0;    // last successful fetch
 uint32_t weatherTryAt = 0;
 volatile bool weatherDue = true;
 uint8_t playlistScene = 0;
-uint32_t wifiRetries = 0;  // since boot, shown on /api/state
 uint32_t playlistAt = 0;
-bool portalSeen = false;  // Wi-Fi was set up since boot: show the new address
 
 static Weather currentWeather(uint32_t& at);
-
-// Additions to the WiFiManager setup portal (see setup()). The library's
-// pages stay as they are; this style and script give them the settings
-// page's look and plain words: a heading and a hint over the network list,
-// the networks as rows, one main button, and the status messages rewritten
-// (or dropped, as "No AP set" is).
-static const char kPortalHead[] PROGMEM = R"HEAD(<meta name="theme-color" content="#16130f"><style>
-body{background:#16130f;color:#f3ede4;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;margin:0;padding:12px}
-.wrap{width:100%;max-width:26rem;min-width:0}
-h1{font-size:1.6rem;margin:.6rem 0 0;letter-spacing:.02em}h3{font-weight:400;color:#f3ede4a6;margin:.2rem 0 1rem}
-body a,body a:hover{color:#f0a848;text-decoration:none}
-body button,body input[type=submit]{background:#f0a848;color:#1b1408;font-weight:600;border-radius:12px;line-height:2.8rem;font-size:1.05rem}
-body button.alt{background:none;color:#f3ede4;border:1px solid #ffffff2a;font-weight:500;line-height:2.4rem;font-size:.95rem}
-body input,body select{background:#211d18;color:#f3ede4;border:1px solid #ffffff2a;border-radius:10px;padding:.7rem}
-body input[type=checkbox]{width:auto;accent-color:#f0a848;vertical-align:middle}
-label{color:#f3ede4b3;font-size:.9rem}hr{display:none}
-body .msg{background:#211d18;border:1px solid #ffffff1a;border-left:5px solid #f0a848;border-radius:10px;line-height:1.45;padding:14px 16px}
-body .msg.D{border-left-color:#e5604f}body .msg.S{border-left-color:#5bc27a}
-.q{filter:invert(.9);float:none}.intro{color:#f3ede4cc;line-height:1.45;margin:0 0 1rem}
-.net{display:flex;align-items:center;gap:.4rem;background:#211d18;border:1px solid #ffffff1a;border-radius:10px;padding:.7rem .8rem;margin:.4rem 0;cursor:pointer}
-.net a{flex:1;color:#f3ede4;font-weight:600}.net.on{border-color:#f0a848;box-shadow:0 0 0 1px #f0a848}
-</style><script>
-addEventListener('DOMContentLoaded',()=>{
-  document.title='BallClock';
-  const w=document.querySelector('.wrap'),$=s=>document.querySelector(s),path=location.pathname;
-  const why={'Authentication failure':'the password did not fit','AP not found':'the network is out of reach','Could not connect':'the network did not answer'};
-  for(const m of document.querySelectorAll('.msg')){
-    const t=m.textContent;
-    if(t=='No AP set')m.remove();
-    else if(t.startsWith('Saving')){m.insertAdjacentHTML('beforebegin','<h1>Saved</h1><h3>BallClock</h3>');m.innerHTML='The clock is joining your Wi-Fi: white dashes, then the time in about a minute.<br><br>This setup network then goes away. Switch this phone back to your home Wi-Fi; the settings page is <b>ballclock.local</b>.<br><br>If the clock shows blue dashes again, it could not join: connect to BallClock-Setup again and this page says why.'}
-    else if(t.startsWith('Not connected')){
-      const name=(m.childNodes[1]||{}).textContent||'',r=Object.keys(why).find(k=>t.includes(k));
-      m.innerHTML=r?'Could not join <b></b>: '+why[r]+'. Tap Choose your Wi-Fi and check the password.':'Not joined <b></b> yet.';
-      m.querySelector('b').textContent=name.replace(/^ to /,'');
-      const h=$('h3');if(h)h.after(m);
-    }
-  }
-  if(path=='/'){const h=$('h3');if(h)h.textContent='Wi-Fi setup';const b=$('form[action="/wifi"] button');if(b)b.textContent='Choose your Wi-Fi'}
-  if(path=='/wifi'){
-    w.insertAdjacentHTML('afterbegin','<h1>Your Wi-Fi</h1><p class="intro">Tap your network, type its password and Save. Only 2.4 GHz networks are listed: the clock cannot use 5 GHz.</p>');
-    for(const a of document.querySelectorAll('a[data-ssid]')){const d=a.parentElement;d.className='net';
-      d.onclick=e=>{if(e.target!==a)a.click();for(const x of document.querySelectorAll('.net'))x.classList.toggle('on',x===d)}}
-    const L=(f,t)=>{const l=$('label[for='+f+']');if(l)l.textContent=t};L('s','Network');L('p','Password');L('showpass','Show password');
-    for(const[f,t]of[['form[action*="refresh"] button','Scan again'],['form[action="/"] button','Back']]){const b=$(f);if(b){b.textContent=t;b.className='alt'}}
-  }
-});
-</script>)HEAD";
-static const char kPortalIntro[] PROGMEM =
-    "<p class='intro'>Pick your home Wi-Fi and enter its password. The clock then joins it and shows the time "
-    "in about a minute; its settings page is <b>ballclock.local</b> on that Wi-Fi.</p>";
 
 // --- settings -------------------------------------------------------------------
 
@@ -294,6 +251,50 @@ static void show(uint8_t bright) {
 
 static bool timeValid() { return time(nullptr) > 1700000000; }
 
+// --- where the time came from --------------------------------------------------------
+
+enum TimeSource : uint8_t { kTimeNone, kTimePhone, kTimeNtp };
+static const char* const kTimeSources[] = {"none", "phone", "ntp"};
+static TimeSource timeSource = kTimeNone;
+static uint32_t timeSetAt = 0;
+static volatile bool ntpSynced = false;  // set by the SNTP task
+
+static void onNtp(struct timeval*) { ntpSynced = true; }
+
+// --- telling the phones that something changed by itself ----------------------------
+
+static bool stateDirty = false;
+static int dirtyFrom = -1;  // the connection that made the change and needs no word
+
+static void changed(int from = -1) {
+    dirtyFrom = !stateDirty ? from : from == dirtyFrom ? from : -1;
+    stateDirty = true;
+}
+
+static void sendEvent(char code, int except) {
+    const uint8_t e = code;
+    for (const uint16_t conn : bleConnections())
+        if (conn != except && phonesHas(bleIdentity(conn))) bleEvent(conn, &e, 1);
+}
+
+static void pollEvents() {
+    static uint32_t sentAt = 0;
+    if (!stateDirty || millis() - sentAt < 300) return;
+    sentAt = millis();
+    stateDirty = false;
+    sendEvent(kEventState, dirtyFrom);
+}
+
+// --- a new phone waiting for a touch of the button ----------------------------------
+
+static struct {
+    bool active = false;
+    uint16_t conn = 0;
+    uint8_t id = 0;  // of the request to answer
+    std::string phone, name;
+    uint32_t until = 0;
+} pairing;
+
 // --- service mode: tests of the balls from the service page -------------------------
 // Not saved: it ends when the page says so, or two minutes after it last asked,
 // so a closed phone never leaves the clock in a test.
@@ -332,12 +333,26 @@ static bool drawService(uint32_t ms) {
     return true;
 }
 
+static uint32_t frames = 0;  // since the last count, for the service page
+static uint16_t fps = 0;
+
 static void renderFrame() {
+    frames++;
+    if (otaActive()) {
+        engineDrawUpdate(fb, otaProgress());
+        show(80);
+        return;
+    }
+    if (pairing.active) {
+        engineDrawLabel(fb, "BT", millis() % 500 < 300 ? Rgb{40, 140, 255} : Rgb{6, 22, 40});
+        show(100);
+        return;
+    }
     if (drawService(millis())) return;
     FrameInput in{};
     in.ms = millis();
     in.timeValid = timeValid();
-    in.setupPortal = wm.getConfigPortalActive();
+    in.noNetwork = !netOnline();
     in.light = uint16_t(lightLevel);
     uint32_t at;
     in.weather = currentWeather(at);
@@ -353,6 +368,12 @@ static void renderFrame() {
         in.milli = tv.tv_usec / 1000;
         in.utc = tv.tv_sec;
     }
+    static bool wasNight = false;
+    const bool night = in.timeValid && engineIsNight(cfg, in);
+    if (night != wasNight) {
+        wasNight = night;
+        changed();
+    }
     const uint8_t bright = engineRender(cfg, in, fb);
     if (fillRed) {
         engineDrawFill(fb, fillRed);
@@ -360,7 +381,7 @@ static void renderFrame() {
         const int32_t left = int32_t(confirmUntil - in.ms);
         engineDrawHold(fb, left > 0 ? uint16_t(uint64_t(left) * 65535 / kConfirmMs) : 0, in.ms, true);
     } else if (holdRing) {
-        engineDrawHold(fb, holdRing, in.ms);
+        engineDrawHold(fb, holdRing, in.ms, false, !netOnline());
     }
     show(holdRing || confirmUntil || fillRed ? max8(bright, 60) : bright);
 }
@@ -464,7 +485,7 @@ static void weatherSoon() {
 
 static void pollWeather() {
     const uint32_t now = millis();
-    if (!cfg.weatherOn || !online || WiFi.status() != WL_CONNECTED || weatherBusy) return;
+    if (!cfg.weatherOn || !netOnline() || weatherBusy) return;
     if (!weatherTask && xTaskCreatePinnedToCore(weatherWorker, "weather", 8192, nullptr, 1, &weatherTask, 0) != pdPASS) {
         weatherTask = nullptr;
         return;
@@ -512,7 +533,7 @@ static void pollPlaylist() {
     }
     if (now - playlistAt >= uint32_t(cfg.playlist) * 60000UL) {
         playlistAt = now;
-        applyNextScene(true);  // not saved: the flash would wear out
+        if (applyNextScene(true)) changed();  // not saved: the flash would wear out
     }
 }
 
@@ -602,7 +623,7 @@ static rpc::Reply handleMeta(const rpc::Request&) {
 
 static rpc::Reply handleState(const rpc::Request&) {
     String j;
-    j.reserve(1800);
+    j.reserve(2400);
     j += '{';
     for (int i = 0; i < kFieldCount; i++) {
         j += '"';
@@ -655,7 +676,36 @@ static rpc::Reply handleState(const rpc::Request&) {
     j += F(",\"uptime\":");
     j += millis() / 1000;
     j += F(",\"wifiRetries\":");
-    j += wifiRetries;
+    j += netRetries();
+    j += F(",\"wifi\":{\"saved\":");
+    j += netSaved() ? F("true") : F("false");
+    j += F(",\"ssid\":");
+    jsonString(j, netSsid());
+    j += F(",\"status\":\"");
+    j += netStatus();
+    j += F("\",\"reason\":\"");
+    j += netReason();
+    j += F("\",\"rssi\":");
+    j += netOnline() ? WiFi.RSSI() : 0;
+    j += F(",\"ip\":\"");
+    if (netOnline()) j += WiFi.localIP().toString();
+    j += F("\"},\"weatherNeedsWifi\":");
+    j += netOnline() ? F("false") : F("true");
+    j += F(",\"timeSource\":\"");
+    j += kTimeSources[timeSource];
+    j += F("\",\"timeSetAgo\":");
+    j += timeSource == kTimeNone ? 0 : (millis() - timeSetAt) / 1000;
+    j += F(",\"ap\":{\"on\":");
+    j += apOn() ? F("true") : F("false");
+    j += F(",\"ssid\":\"");
+    j += apSsid();
+    j += F("\",\"password\":\"");
+    if (apOn()) j += apPassword();
+    j += F("\",\"clients\":");
+    j += apClients();
+    j += F("},\"ble\":{\"phones\":");
+    j += phonesCount();
+    j += '}';
     j += F(",\"light\":");
     j += int(lightLevel);
     j += F(",\"lat\":");
@@ -691,6 +741,15 @@ static rpc::Reply handleState(const rpc::Request&) {
     return jsonReply(j);
 }
 
+static void setZone(String tz) {
+    tz.trim();
+    // goes into the JSON state as is, so no quotes or backslashes
+    if (!tz.length() || tz.length() >= sizeof(cfg.tz) || tz.indexOf('"') >= 0 || tz.indexOf('\\') >= 0) return;
+    strlcpy(cfg.tz, tz.c_str(), sizeof(cfg.tz));
+    setenv("TZ", cfg.tz, 1);
+    tzset();
+}
+
 static rpc::Reply handleSet(const rpc::Request& r) {
     for (int i = 0; i < kFieldCount; i++) {
         const Field& f = kFields[i];
@@ -704,16 +763,7 @@ static rpc::Reply handleSet(const rpc::Request& r) {
         weatherSoon();
     }
     if (r.has("weatherOn")) weatherSoon();
-    if (r.has("tz")) {
-        String tz = r.arg("tz").c_str();
-        tz.trim();
-        // goes into the JSON state as is, so no quotes or backslashes
-        if (tz.length() && tz.length() < sizeof(cfg.tz) && tz.indexOf('"') < 0 && tz.indexOf('\\') < 0) {
-            strlcpy(cfg.tz, tz.c_str(), sizeof(cfg.tz));
-            setenv("TZ", cfg.tz, 1);
-            tzset();
-        }
-    }
+    if (r.has("tz")) setZone(r.arg("tz").c_str());
     if (r.has("place")) {
         String p = r.arg("place").c_str();
         p.trim();
@@ -904,6 +954,8 @@ static rpc::Reply handleService(const rpc::Request& r) {
     j += ESP.getFreeHeap();
     j += F(",\"minHeap\":");
     j += ESP.getMinFreeHeap();
+    j += F(",\"fps\":");
+    j += fps;
     j += F(",\"cpu\":");
     j += getCpuFrequencyMhz();
     j += F(",\"reset\":");
@@ -962,11 +1014,18 @@ static rpc::Reply handleTrans(const rpc::Request&) {
     return rpc::Reply();
 }
 
-// wifi=1 also forgets the network; the clock restarts either way, so every
-// setting takes effect from a clean start
+// Forgets the network and the phones; the access point's password stays.
+static void forgetEverything() {
+    phonesClear();
+    bleForgetAll();
+    netForget();
+}
+
+// wifi=1 also forgets the network and the phones; the clock restarts either
+// way, so every setting takes effect from a clean start
 static rpc::Reply handleReset(const rpc::Request& r) {
-    static bool wifi = false;
-    wifi = r.arg("wifi") == "1";
+    static bool all = false;
+    all = r.arg("wifi") == "1";
     defaultSettings(cfg);
     memset(sceneNames, 0, sizeof(sceneNames));
     namesDirty = true;
@@ -974,7 +1033,178 @@ static rpc::Reply handleReset(const rpc::Request& r) {
     rpc::Reply reply;
     reply.after = [] {
         delay(300);  // let the reply go out
-        if (wifi) wm.resetSettings();
+        if (all) forgetEverything();
+        ESP.restart();
+    };
+    return reply;
+}
+
+// --- phones, time and Wi-Fi ----------------------------------------------------------
+
+static bool admitted(const rpc::Request& r) { return r.peer < 0 || phonesHas(bleIdentity(r.peer)); }
+
+static rpc::Reply handleHello(const rpc::Request& r) {
+    String j = F("{\"name\":\"BallClock\",\"version\":\"");
+    j += kVersion;
+    j += F("\",\"proto\":");
+    j += kProto;
+    j += F(",\"paired\":");
+    j += admitted(r) ? F("true") : F("false");
+    j += F(",\"timeValid\":");
+    j += timeValid() ? F("true") : F("false");
+    j += F(",\"timeSource\":\"");
+    j += kTimeSources[timeSource];
+    j += F("\"}");
+    return jsonReply(j);
+}
+
+static uint32_t unixNow() { return timeValid() ? uint32_t(time(nullptr)) : 0; }
+
+// Answered once the button is touched, or with 403 when it is not in time.
+static rpc::Reply handlePair(const rpc::Request& r) {
+    const std::string phone = bleIdentity(r.peer);
+    if (phone.empty()) return rpc::Reply(403, "", "");
+    if (phonesHas(phone)) return rpc::Reply(200, "", "");
+    if (pairing.active && pairing.conn != r.peer) return rpc::Reply(503, "text/plain", "another phone is waiting");
+    pairing.active = true;
+    pairing.conn = r.peer;
+    pairing.id = r.id;
+    pairing.phone = phone;
+    pairing.name = r.arg("name");
+    std::string clean;
+    for (const char c : pairing.name)
+        if (uint8_t(c) >= 32 && c != '"' && c != '\\') clean += c;
+    pairing.name = clean;
+    pairing.until = millis() + kPairMs;
+    engineHideText();
+    rpc::Reply later;
+    later.status = 0;
+    return later;
+}
+
+static void admitPhone() {
+    pairing.active = false;
+    const std::string dropped = phonesAdd(pairing.phone, pairing.name, unixNow());
+    if (!dropped.empty()) bleForget(dropped);
+    bleReply(pairing.conn, pairing.id, rpc::Reply(200, "", ""));
+    changed(pairing.conn);
+}
+
+static void pollPairing() {
+    if (!pairing.active || int32_t(millis() - pairing.until) < 0) return;
+    pairing.active = false;
+    static std::string refused;
+    refused = pairing.phone;
+    rpc::Reply no(403, "", "");
+    no.after = [] { bleForget(refused); };  // its bond: nothing of it is kept
+    bleReply(pairing.conn, pairing.id, no);
+}
+
+// GET: the admitted phones. POST op=forget&id=.. or op=forgetAll.
+static rpc::Reply handlePhones(const rpc::Request& r) {
+    static std::vector<std::string> bonds;  // to drop once the reply has gone
+    const std::string me = bleIdentity(r.peer);
+    if (r.method == "POST") {
+        if (r.arg("op") == "forget") {
+            const std::string& id = r.arg("id");
+            if (phonesHas(id)) bonds.push_back(id);
+            phonesForget(id);
+        } else if (r.arg("op") == "forgetAll") {
+            phonesClear();
+            bonds.push_back("");
+        }
+    }
+    String j = F("{\"phones\":");
+    j += phonesJson(me);
+    j += '}';
+    rpc::Reply reply = jsonReply(j);
+    reply.after = [] {
+        for (const auto& id : bonds) {
+            if (id.empty()) bleForgetAll();
+            else bleForget(id);
+        }
+        bonds.clear();
+    };
+    return reply;
+}
+
+// t = unix seconds, ms = 0..999, tz = POSIX rule (optional).
+static rpc::Reply handleTime(const rpc::Request& r) {
+    const long long t = atoll(r.arg("t").c_str());
+    if (t < 1700000000LL || t > 4000000000LL) return badRequest("bad time");
+    if (r.has("tz")) {
+        setZone(r.arg("tz").c_str());
+        saveLater();
+    }
+    const bool ignored = timeSource == kTimeNtp && millis() - timeSetAt < kNtpTrustMs;
+    if (!ignored) {
+        const long ms = constrain(r.num("ms"), 0L, 999L);
+        const struct timeval tv = {time_t(t), suseconds_t(ms * 1000)};
+        settimeofday(&tv, nullptr);
+        timeSource = kTimePhone;
+        timeSetAt = millis();
+    }
+    return jsonReply(ignored ? F("{\"ignored\":true}") : F("{\"ignored\":false}"));
+}
+
+static rpc::Reply handleScan(const rpc::Request&) { return jsonReply(netScan()); }
+
+// ssid=&pass= joins and stores a network, forget=1 drops it. Done after the
+// reply: this very request may have come over the network being changed.
+static rpc::Reply handleWifi(const rpc::Request& r) {
+    static String name, pass;
+    static bool forget = false;
+    forget = r.arg("forget") == "1";
+    name = r.arg("ssid").c_str();
+    pass = r.arg("pass").c_str();
+    if (!forget && (!name.length() || name.length() > 32)) return badRequest("bad network name");
+    if (!forget && pass.length() && (pass.length() < 8 || pass.length() > 63)) return badRequest("bad password");
+    rpc::Reply reply;
+    reply.after = [] {
+        delay(100);
+        if (forget) netForget();
+        else netConnect(name, pass);
+        changed();
+    };
+    return reply;
+}
+
+// on=1 opens the backup access point, on=0 closes it.
+static rpc::Reply handleAp(const rpc::Request& r) {
+    rpc::Reply reply;
+    if (r.arg("on") == "1") {
+        reply.after = [] { apOpen(); };
+    } else {
+        reply.after = [] {
+            delay(200);
+            apClose();
+        };
+    }
+    return reply;
+}
+
+static rpc::Reply handleOtaBegin(const rpc::Request& r) {
+    const char* why = otaBegin(r.peer, strtoul(r.arg("size").c_str(), nullptr, 10), r.arg("sha256"));
+    if (why) return rpc::Reply(422, "text/plain", why);
+    sendEvent(kEventUpdate, r.peer);
+    String j = F("{\"chunk\":");
+    j += kOtaChunk;
+    j += F(",\"window\":");
+    j += kOtaWindow;
+    j += '}';
+    return jsonReply(j);
+}
+
+static rpc::Reply handleOtaEnd(const rpc::Request& r) {
+    if (!otaActive() || otaConn() != r.peer) return rpc::Reply(422, "text/plain", "no update is running");
+    const char* why = otaEnd();
+    if (why) return rpc::Reply(422, "text/plain", why);
+    engineDrawUpdate(fb, 65535);
+    show(80);
+    rpc::Reply reply(200, "", "");
+    reply.after = [] {
+        Serial.println("update: done, restarting");
+        delay(300);
         ESP.restart();
     };
     return reply;
@@ -982,32 +1212,71 @@ static rpc::Reply handleReset(const rpc::Request& r) {
 
 // --- routes ----------------------------------------------------------------------------
 
+enum : uint8_t {
+    kAnyone = 1,   // answered for a phone not admitted yet
+    kBleOnly = 2,  // not offered over HTTP
+};
 struct Route {
     const char* path;
     const char* method;  // nullptr: any
     rpc::Reply (*handle)(const rpc::Request&);
+    uint8_t flags;
 };
 static const Route kRoutes[] = {
-    {"/api/meta", nullptr, handleMeta},
-    {"/api/state", nullptr, handleState},
-    {"/api/service", nullptr, handleService},
-    {"/api/set", "POST", handleSet},
-    {"/api/scene", "POST", handleScene},
-    {"/api/anims", nullptr, handleAnims},
-    {"/api/mix", "POST", handleMix},
-    {"/api/paint", "POST", handlePaint},
-    {"/api/pal", "POST", handlePal},
-    {"/api/chime", "POST", handleChime},
-    {"/api/trans", "POST", handleTrans},
-    {"/api/reset", "POST", handleReset},
+    {"/api/hello", nullptr, handleHello, kAnyone},
+    {"/api/pair", "POST", handlePair, kAnyone | kBleOnly},
+    {"/api/phones", nullptr, handlePhones, kBleOnly},
+    {"/api/meta", nullptr, handleMeta, 0},
+    {"/api/state", nullptr, handleState, 0},
+    {"/api/service", nullptr, handleService, 0},
+    {"/api/set", "POST", handleSet, 0},
+    {"/api/scene", "POST", handleScene, 0},
+    {"/api/anims", nullptr, handleAnims, 0},
+    {"/api/mix", "POST", handleMix, 0},
+    {"/api/paint", "POST", handlePaint, 0},
+    {"/api/pal", "POST", handlePal, 0},
+    {"/api/chime", "POST", handleChime, 0},
+    {"/api/trans", "POST", handleTrans, 0},
+    {"/api/reset", "POST", handleReset, 0},
+    {"/api/time", "POST", handleTime, 0},
+    {"/api/wifi/scan", nullptr, handleScan, 0},
+    {"/api/wifi", "POST", handleWifi, 0},
+    {"/api/ap", "POST", handleAp, 0},
+    {"/api/ota/begin", "POST", handleOtaBegin, kBleOnly},
+    {"/api/ota/end", "POST", handleOtaEnd, kBleOnly},
 };
 
+static rpc::Reply bleRequest(const rpc::Request& r) {
+    const Route* route = nullptr;
+    for (const Route& x : kRoutes)
+        if (r.path == x.path && (!x.method || r.method == x.method)) route = &x;
+    if (!route) return rpc::Reply(404, "text/plain", "Not found");
+    if (otaActive() && r.path != "/api/ota/end") return rpc::Reply(503, "text/plain", "updating");
+    const std::string phone = bleIdentity(r.peer);
+    if (phonesHas(phone)) phonesSeen(phone, unixNow());
+    else if (!(route->flags & kAnyone)) return rpc::Reply(401, "", "");
+    rpc::Reply reply = route->handle(r);
+    if (r.method == "POST" && reply.status && reply.status < 300 && r.path != "/api/service") changed(r.peer);
+    return reply;
+}
+
+static void bleGone(uint16_t conn) {
+    if (pairing.active && pairing.conn == conn) {  // gone before the touch: no bond is kept
+        pairing.active = false;
+        bleForget(pairing.phone);
+    }
+    if (otaActive() && otaConn() == conn) otaAbort();
+}
+
 static void serveHttp(const Route& route) {
+    apTouch();
+    if (otaActive()) return server.send(503, F("text/plain"), F("updating"));
     rpc::Request r;
     r.method = server.method() == HTTP_POST ? "POST" : "GET";
     r.path = route.path;
     for (int i = 0; i < server.args(); i++) r.params.emplace_back(server.argName(i).c_str(), server.arg(i).c_str());
     const rpc::Reply reply = route.handle(r);
+    if (r.method == "POST" && reply.status < 300 && r.path != "/api/service") changed();
     if (reply.body.length())
         sendSlowly(reply.status, reply.type, reinterpret_cast<const uint8_t*>(reply.body.c_str()), reply.body.length());
     else
@@ -1024,7 +1293,13 @@ static String updateError;
 static void handleUpload() {
     static uint32_t drawnAt = 0;
     HTTPUpload& up = server.upload();
+    apTouch();
+    if (otaActive()) {  // one update at a time
+        updateError = "an update is already coming over Bluetooth";
+        return;
+    }
     if (up.status == UPLOAD_FILE_START) {
+        sendEvent(kEventUpdate, -1);
         updateError = "";
         Serial.printf("update: %s\n", up.filename.c_str());
         if (!Update.begin(UPDATE_SIZE_UNKNOWN)) updateError = Update.errorString();
@@ -1051,6 +1326,7 @@ static void handleUpload() {
 }
 
 static void handleUpdateDone() {
+    if (otaActive()) return server.send(503, F("text/plain"), F("an update is already coming over Bluetooth"));
     const bool ok = updateError.isEmpty() && Update.isFinished();
     server.sendHeader("Connection", "close");
     if (!ok) {
@@ -1068,25 +1344,33 @@ static void handleUpdateDone() {
 // open (some Android browsers, routers that drop multicast).
 static void showIp() {
     String ip = "-";
-    if (WiFi.status() == WL_CONNECTED) ip = WiFi.localIP().toString();
-    else if (wm.getConfigPortalActive()) ip = WiFi.softAPIP().toString();
+    if (netOnline()) ip = WiFi.localIP().toString();
     engineShowText(ip.c_str(), millis());
 }
 
-static void startOnline() {
-    online = true;
-    if (portalSeen) showIp();
-    WiFi.setTxPower(WIFI_POWER_15dBm);  // the portal may have reset it
-    configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
+// The backup network's address and password; its name is BallClock-XXXX.
+static void showAp() {
+    String text = WiFi.softAPIP().toString();
+    text += F("  PASS ");
+    text += apPassword();
+    engineShowText(text.c_str(), millis());
+}
+
+static bool serverUp = false;
+
+static void startServer() {
+    serverUp = true;
     MDNS.begin(kHostname);
     MDNS.addService("http", "tcp", 80);
     server.on("/", [] {
+        apTouch();
         // never kept by the browser: after an update the page must match the firmware
         server.sendHeader("Cache-Control", "no-store");
         server.sendHeader("Content-Encoding", "gzip");
         sendSlowly(200, "text/html", kPageGz, sizeof(kPageGz));
     });
     for (const Route& route : kRoutes) {
+        if (route.flags & kBleOnly) continue;
         const Route* p = &route;
         const HTTPMethod method = route.method ? HTTP_POST : HTTP_ANY;
         server.on(route.path, method, [p] { serveHttp(*p); });
@@ -1098,37 +1382,40 @@ static void startOnline() {
     });
     server.on("/update", HTTP_POST, handleUpdateDone, handleUpload);
     server.begin();
-    Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
 }
 
-// --- Wi-Fi events -------------------------------------------------------------------
-
-// Reconnects on its own after any drop: in tests the core did not recover
-// from every disconnect, and WiFiManager does not retry once it has returned.
-static void pollWifi() {
-    static uint32_t lostAt = 0, retryAt = 0;
+// The network side of the loop: joining, the access point, the web server and
+// the clock's own time.
+static void pollNetwork() {
+    static bool wasOnline = false, wasAp = false;
+    static uint32_t seenRev = 0, apShownAt = 0;
+    netLoop(phonesCount() > 0);
+    if (netOnline() && !wasOnline) {
+        configTzTime(cfg.tz, "pool.ntp.org", "time.google.com");
+        Serial.printf("online: http://%s.local/ (%s)\n", kHostname, WiFi.localIP().toString().c_str());
+    }
+    wasOnline = netOnline();
+    if (!serverUp && (netOnline() || apOn())) startServer();
+    if (serverUp && (netOnline() || apOn())) server.handleClient();
+    // the access point says its address on the clock: once as it opens, and
+    // again now and then while it waits for someone with no time to show
     const uint32_t now = millis();
-    if (wm.getConfigPortalActive() || WiFi.status() == WL_CONNECTED) {
-        lostAt = 0;
-        return;
+    if (apOn() && (!wasAp || (!timeValid() && !apClients() && !engineTextOn() && now - apShownAt >= 45000))) {
+        showAp();
+        apShownAt = now;
     }
-    if (!lostAt) lostAt = retryAt = now;
-    if (now - lostAt >= kWifiRetryMs && now - retryAt >= kWifiRetryMs) {
-        retryAt = now;
-        wifiRetries++;
-        Serial.printf("wifi: retry %u\n", wifiRetries);
-        WiFi.disconnect();
-        WiFi.begin();  // the saved network
+    wasAp = apOn();
+    if (netRevision() != seenRev) {
+        seenRev = netRevision();
+        changed();
     }
-}
-
-static void logWifi(WiFiEvent_t event, WiFiEventInfo_t info) {
-    if (event == ARDUINO_EVENT_WIFI_STA_DISCONNECTED)
-        Serial.printf("wifi: disconnected, reason %d\n", info.wifi_sta_disconnected.reason);
-    else if (event == ARDUINO_EVENT_WIFI_STA_GOT_IP)
-        Serial.printf("wifi: got %s, rssi %d\n", WiFi.localIP().toString().c_str(), WiFi.RSSI());
-    else if (event == ARDUINO_EVENT_WIFI_STA_LOST_IP)
-        Serial.println("wifi: lost IP");
+    if (ntpSynced) {
+        ntpSynced = false;
+        const bool news = timeSource != kTimeNtp;
+        timeSource = kTimeNtp;
+        timeSetAt = now;
+        if (news) changed();
+    }
 }
 
 // --- button ---------------------------------------------------------------------------
@@ -1137,6 +1424,7 @@ static void nextBackground() {
     cfg.look.back = (cfg.look.back + 1) % kBackCount;
     engineShowIndex(cfg.look.back, kBackCount, millis());
     saveLater();
+    changed();
 }
 
 // Next saved scene, with dots on the bottom row saying which of them it is.
@@ -1145,6 +1433,7 @@ static bool stepScene() {
     const uint16_t below = cfg.sceneMask & ((1 << playlistScene) - 1);
     engineShowIndex(__builtin_popcount(below), __builtin_popcount(cfg.sceneMask), millis());
     saveLater();
+    changed();
     return true;
 }
 
@@ -1152,10 +1441,10 @@ static bool stepScene() {
 // plain button to GND idles HIGH on the pull-up; the other level is a press.
 static int buttonIdle = HIGH;
 
-static void forgetWifi() {
+static void forgetByButton() {
     flashButton = 40;
     for (int i = 0; i < 40; i++) show(255), delay(20);
-    wm.resetSettings();
+    forgetEverything();
     ESP.restart();
 }
 
@@ -1168,6 +1457,17 @@ static void pollButton() {
     if (!pressed) armed = true;
     if (!armed) return;
     const uint32_t now = millis();
+    // a touch while "BT" blinks admits the phone and does nothing else
+    static bool swallow = false;
+    if (pairing.active && pressed && !down && !swallow) {
+        admitPhone();
+        swallow = true;
+        pending = false;
+    }
+    if (swallow) {
+        swallow = pressed;
+        return;
+    }
     // no second hold started in time: cancelled
     if (confirmUntil && !down && int32_t(now - confirmUntil) >= 0) confirmUntil = 0;
     if (pressed && !down) {
@@ -1181,7 +1481,7 @@ static void pollButton() {
         if (confirming) {  // the second hold: fill red, then forget Wi-Fi
             if (t >= kFillMs) {
                 fillRed = 0;
-                forgetWifi();
+                forgetByButton();
             }
             fillRed = uint16_t(t * 65535 / kFillMs);
             return;
@@ -1207,9 +1507,13 @@ static void pollButton() {
             confirmUntil = now + kConfirmMs;
             return;
         }
-        if (hold) {  // "IP" shows the address, "RST" before the ring closed cancels
+        if (hold) {  // "IP" or "AP", then "RST", which before the ring closes cancels
             pending = false;
-            if (hold < kHoldIpUntil) showIp();
+            if (hold < kHoldIpUntil) {
+                if (netOnline()) showIp();
+                else if (apOn()) showAp();
+                else apOpen();  // pollNetwork() scrolls its address
+            }
             return;
         }
         if (now - since < 40) return;  // bounce
@@ -1243,6 +1547,7 @@ void setup() {
     analogSetPinAttenuation(kLightPin, ADC_11db);  // up to about 3.1 V
     loadSettings();
     loadAnims();
+    phonesBegin();
     setenv("TZ", cfg.tz, 1);
     tzset();
     engineBegin(uint32_t(ESP.getEfuseMac()) ^ esp_random());
@@ -1250,46 +1555,22 @@ void setup() {
     strip.Begin();
     strip.Show();
 
-    WiFi.onEvent(logWifi);
-    WiFi.setHostname(kHostname);  // before the mode, or the ESP32 ignores it
-    WiFi.mode(WIFI_STA);
-    // Full power (20 dBm) is not needed indoors and heats the small board
-    // in its closed box; 15 dBm still covers a flat.
-    WiFi.setTxPower(WIFI_POWER_15dBm);
-    wm.setConfigPortalBlocking(false);
-    wm.setConfigPortalTimeout(0);
-    wm.setTitle("BallClock");
-    // The setup portal shows only the network choice, in the settings
-    // page's colours: no info, erase or firmware upload for anyone nearby.
-    // Networks show signal bars and a lock (the library's default).
-    static const char* kPortalMenu[] = {"custom", "wifi"};
-    wm.setMenu(kPortalMenu, 2);
-    wm.setCustomMenuHTML(kPortalIntro);
-    wm.setCustomHeadElement(kPortalHead);
-    wm.setShowInfoUpdate(false);
-    wm.setShowInfoErase(false);
-    // With a saved network the clock never falls back to setup mode on its
-    // own: after a power cut it may boot before the router, so it keeps
-    // retrying (pollWifi). Setup mode needs no saved network or a long press.
-    // The connection is not waited for here (WiFiManager would block for up
-    // to a minute with a dark strip): loop() goes online once it is up.
-    if (wm.getWiFiIsSaved()) {
-        WiFi.setAutoReconnect(true);
-        WiFi.begin();
-    } else {
-        wm.autoConnect(kApName);  // no saved network: opens the setup portal at once
-    }
+    sntp_set_time_sync_notification_cb(onNtp);
+    netBegin();
+    bleBegin(BleHandlers{bleRequest, bleGone, otaData});
 }
 
 void loop() {
-    static uint32_t lightAt = 0;
+    static uint32_t lightAt = 0, countedAt = 0;
     const uint32_t now = millis();
 
-    wm.process();
-    if (wm.getConfigPortalActive()) portalSeen = true;
-    pollWifi();
-    if (!online && WiFi.status() == WL_CONNECTED && !wm.getConfigPortalActive()) startOnline();
-    if (online) server.handleClient();
+    pollNetwork();
+    bleLoop(frameIfDue);
+    otaLoop();
+    pollPairing();
+    pollEvents();
+    bleAdvertise((timeValid() ? kAdvTimeValid : 0) | (phonesCount() ? kAdvPaired : 0) |
+                 (netOnline() ? kAdvWifiOnline : 0));
     pollButton();
     pollPlaylist();
     pollWeather();
@@ -1297,6 +1578,11 @@ void loop() {
     if (now - lightAt >= 100) {
         lightAt = now;
         lightLevel += (analogRead(kLightPin) - lightLevel) * 0.05f;
+    }
+    if (now - countedAt >= 1000) {
+        fps = frames * 1000 / (now - countedAt);
+        frames = 0;
+        countedAt = now;
     }
     if (saveAt && int32_t(now - saveAt) >= 0) {
         saveAt = 0;

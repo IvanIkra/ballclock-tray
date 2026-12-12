@@ -249,7 +249,7 @@ void engineChimeNow(uint32_t ms) {
 
 static constexpr int kTextColsPerSec = 7;
 static constexpr int kTextPasses = 2;
-static constexpr int kTextMaxCols = 96;
+static constexpr int kTextMaxCols = 128;  // the access point's address and password
 static const Rgb kTextInk{255, 220, 180};
 static uint8_t textCols[kTextMaxCols];  // glyph columns, bit 0 = top row
 static int textW = 0;
@@ -263,6 +263,8 @@ static const uint8_t* charGlyph(char ch, int& w) {
     switch (ch) {
         case '.': w = 1; return dot;
         case '-': return kGlyphMinus;
+        case 'A': return kGlyphA;
+        case 'B': return kGlyphB;
         case 'I': return kGlyphI;
         case 'P': return kGlyphP;
         case 'R': return kGlyphR;
@@ -309,12 +311,12 @@ void engineDrawLabel(Rgb* fb, const char* text, Rgb colour) {
 void engineHideText() { textOn = false; }
 bool engineTextOn() { return textOn; }
 
-void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm) {
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm, bool ap) {
     static const Rgb kIp{40, 140, 255}, kRst{255, 0, 0};
     const bool ip = !confirm && progress < kHoldIpUntil;
     const Rgb c = ip ? kIp : kRst;
     // waiting for the confirming tap: the label blinks, the ring stays lit
-    engineDrawLabel(fb, ip ? "IP" : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
+    engineDrawLabel(fb, ip ? (ap ? "AP" : "IP") : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
     engineDrawRing(fb, progress, c);
 }
 
@@ -425,11 +427,11 @@ static uint8_t drawFace(const Settings& cfg, const FrameInput& in, Rgb* fb, uint
         return max8(dayBright(cfg, in), 60);  // readable at night too
     }
 
-    if (!in.timeValid) {  // no Wi-Fi yet: pulsing blue dashes; no time yet: white dashes
-        mode = in.setupPortal ? kModeSetup : kModeWaiting;
+    if (!in.timeValid) {  // no Wi-Fi: blue dashes, open the app; no time yet: white dashes
+        mode = in.noNetwork ? kModeSetup : kModeWaiting;
         memset(fb, 0, sizeof(Rgb) * LED_COUNT);
         const uint8_t v = 90 + scale8(sin16(in.ms * 30) / 256 + 128, 128);
-        const Rgb c = in.setupPortal ? hsv8(160, 255, v) : rgb(v, v, v);
+        const Rgb c = in.noNetwork ? hsv8(160, 255, v) : rgb(v, v, v);
         for (int x : {1, 5, 11, 15})
             for (int k = 0; k < 3; k++) {
                 const int i = ledDiag(x + k, 3);
