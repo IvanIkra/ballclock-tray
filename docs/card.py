@@ -135,9 +135,7 @@ td:first-child {{ width: 25mm; font-weight: 700; }}
 .wifi td:first-child {{ width: 20mm; font-weight: 400; color: #6d645c; }}
 ul {{ margin: 0 0 4mm; padding-left: 4mm; }}
 li {{ margin-bottom: 1.2mm; }}
-.sign {{ margin-top: auto; }}
-.sign p {{ border-bottom: 0.3mm solid #b9afa5; padding-bottom: 0.6mm; margin-bottom: 7mm; color: #6d645c; }}
-.foot {{ font-size: 7pt; color: #8a8078; text-align: center; margin: 0; }}
+.foot {{ font-size: 7pt; color: #8a8078; text-align: center; margin: auto 0 0; }}
 </style></head><body>
 <i class="tick h" style="left:4mm"></i><i class="tick h" style="right:4mm"></i>
 <i class="tick v" style="top:4mm"></i><i class="tick v" style="bottom:4mm"></i>
@@ -159,7 +157,6 @@ li {{ margin-bottom: 1.2mm; }}
 With Wi-Fi it comes back by itself.</p>
 <h3>A new phone</h3>
 <p>Install the app on it, find the clock and touch the button. To start from nothing, hold the button twice.</p>
-<div class="sign"><p>for</p><p>from</p></div>
 <p class="foot">{project}</p>
 </section>
 
