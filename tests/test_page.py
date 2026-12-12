@@ -13,6 +13,8 @@ sys.path.insert(0, str(CLOCK / "mock"))
 import clock_mock as mock  # noqa: E402
 
 PAGE = mock.page_html()
+FIRMWARE = (CLOCK / "src" / "main.cpp").read_text()
+APP = CLOCK.parent.parent / "android" / "app" / "src" / "main" / "java" / "app" / "ballclock"
 SCRIPT = PAGE.split("<script>", 1)[1]
 
 
@@ -33,6 +35,35 @@ class PageTest(unittest.TestCase):
         extra = {"lat", "lon", "tz", "place"}  # handled by name in handleSet()
         self.assertGreater(len(sent), 20)
         self.assertEqual(sent - fields - extra, set())
+
+    def test_requests_are_firmware_routes(self):
+        routes = set(re.findall(r'\{"(/api/[\w/]+)", ', FIRMWARE))
+        asked = set(re.findall(r"['`](/api/[\w/]+)", SCRIPT))
+        self.assertIn("/api/wifi/scan", asked)
+        self.assertEqual(asked - routes, set())
+
+    def test_bluetooth_and_network_state_keys(self):
+        # what the page's Wi-Fi, time and backup network sections read
+        state = mock.Clock().state()
+        for group in ("wifi", "ap", "ble"):
+            read = set(re.findall(r"st\." + group + r"\.(\w+)", SCRIPT))
+            with self.subTest(group):
+                self.assertTrue(read)
+                self.assertEqual(read - set(state[group]) - {"password"}, set())
+        for key in ("wifi", "weatherNeedsWifi", "timeSource", "timeSetAgo", "ap", "ble", "ssid", "reason",
+                    "password", "clients", "phones"):
+            with self.subTest(key):
+                self.assertIn(f'\\"{key}\\":', FIRMWARE)
+
+    def test_app_bridge_methods_exist(self):
+        bridge = (APP / "bridge" / "PageBridge.kt").read_text()
+        offered = set(re.findall(r"@JavascriptInterface\s+fun (\w+)", bridge))
+        called = set(re.findall(r"BallClockApp\.(\w+)\(", SCRIPT))
+        self.assertIn("request", called)
+        self.assertEqual(called - offered, set())
+        self.assertIn("window.__clockReply=", SCRIPT)
+        self.assertIn("window.__clockReply(", bridge)
+        self.assertIn("window.onClockEvent=", SCRIPT)
 
     def test_label_lists_match_firmware(self):
         m = mock.meta()
