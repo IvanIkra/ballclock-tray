@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BallClock</string>
+    <string name="version">Version %1$s</string>
+    <string name="welcome_title">BallClock</string>
+    <string name="welcome_text">Set up your clock of glowing table tennis balls from this phone, over Bluetooth. Plug the clock in and stay near it.</string>
+    <string name="permission_text">To find the clock the app needs the permission Android asks for: nearby devices, or on older phones location. It is used for Bluetooth only.</string>
+    <string name="find">Find my clock</string>
+    <string name="touch_title">Touch the button on the clock</string>
+    <string name="touch_text">The clock blinks a blue BT. Touch the ring on its top edge to let this phone in.</string>
+    <string name="refused_title">No touch in time</string>
+    <string name="refused_text">The clock did not let this phone in. Try again and touch the ring while BT blinks.</string>
+    <string name="try_again">Try again</string>
+    <string name="other_clock">Look for the clock again</string>
+    <string name="connecting">Connecting…</string>
+    <string name="out_of_reach">Clock is out of reach</string>
+    <string name="near_text">Turn Bluetooth on, stay near the clock and check that it is plugged in.</string>
+    <string name="connected">Connected</string>
+    <string name="connected_ntp">Connected · time from the internet</string>
+    <string name="connected_phone">Connected · time set %1$s</string>
+    <string name="update">Update</string>
+    <string name="update_available">A clock update is available</string>
+    <string name="update_app_banner">The clock is newer than this app: update the app</string>
+    <string name="update_clock">Update the clock</string>
+    <string name="update_clock_first">The clock runs an older version this app cannot talk to. Update it first; its settings stay.</string>
+    <string name="update_app_title">Update the app</string>
+    <string name="update_app_text">The clock runs a newer version than this app knows. Install the latest app.</string>
+    <string name="updating">Updating the clock · %1$d %%</string>
+    <string name="updating_text">Keep the app open and stay near the clock. It shows a green ring.</string>
+    <string name="updated">The clock is updated</string>
+    <string name="updated_text">It restarts now. Its settings stay.</string>
+    <string name="not_updated">Not updated</string>
+    <string name="not_updated_text">%1$s\nThe clock keeps the old firmware.</string>
+    <string name="ok">OK</string>
+    <string name="close">Close</string>
+    <string name="forget">Forget this clock</string>
+    <string name="about_text">The app sends the clock its settings and the time over Bluetooth. If the time is lost after a power cut and the phone does not bring it back by itself, open the app near the clock. Some phones stop apps in the background: allow this one to run there in the battery settings.</string>
+    <string name="dev_title">Dev mode</string>
+    <string name="dev_text">The address of the mock or of a clock on Wi-Fi, used instead of Bluetooth. Empty switches it off.</string>
+    <string name="zone_title">Use this phone\'s time zone?</string>
+    <string name="zone_text">The clock is set to another one. This phone\'s zone is %1$s.</string>
+    <string name="zone_yes">Use it</string>
+    <string name="zone_no">Keep the clock\'s</string>
+</resources>

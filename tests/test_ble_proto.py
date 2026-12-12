@@ -46,6 +46,19 @@ class BleProtoTest(unittest.TestCase):
             with self.subTest(c):
                 self.assertEqual(c_value(c), kt_value(kt))
 
+    def test_hello_has_the_keys_the_app_reads(self):
+        app = (ROOT / "android/app/src/main/java/app/ballclock/Hello.kt").read_text()
+        firmware = (ROOT / "firmware/clock/src/main.cpp").read_text()
+        firmware = firmware[firmware.index("handleHello(const"):firmware.index("handlePair(const")]
+        mock = (ROOT / "firmware/clock/mock/clock_mock.py").read_text()
+        mock = mock[mock.index("def hello("):mock.index("def look(")]
+        keys = re.findall(r'j\.get\w+\("(\w+)"\)', app)
+        self.assertIn("proto", keys)
+        for key in keys:
+            with self.subTest(key):
+                self.assertIn(f'\\"{key}\\":', firmware)
+                self.assertIn(f'"{key}":', mock)
+
     def test_vectors_are_consistent(self):
         def payload(frames):
             raw = [bytes.fromhex(f) for f in frames]

@@ -653,6 +653,7 @@ let st=null,meta=null,editing=false,lastScene=-1;
 
 // --- the transport: in the app, requests go over Bluetooth through a bridge -------
 const APP=!!window.BallClockApp;
+if(APP)document.getElementById('offline').textContent='The clock does not answer. Check that it is plugged in, that Bluetooth is on and that you are near it. Changes you make are kept and sent when it is back.';
 const waiting=new Map();let reqId=0;
 window.__clockReply=(id,status,type,body)=>{const w=waiting.get(id);if(w){waiting.delete(id);w({status,type,body})}};
 function bridge(url,params,ms){
