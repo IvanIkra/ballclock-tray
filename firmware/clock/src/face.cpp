@@ -311,12 +311,12 @@ void engineDrawLabel(Rgb* fb, const char* text, Rgb colour) {
 void engineHideText() { textOn = false; }
 bool engineTextOn() { return textOn; }
 
-void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm, bool ap) {
-    static const Rgb kIp{40, 140, 255}, kRst{255, 0, 0};
-    const bool ip = !confirm && progress < kHoldIpUntil;
-    const Rgb c = ip ? kIp : kRst;
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm) {
+    static const Rgb kAp{40, 140, 255}, kRst{255, 0, 0};
+    const bool ap = !confirm && progress < kHoldApUntil;
+    const Rgb c = ap ? kAp : kRst;
     // waiting for the confirming tap: the label blinks, the ring stays lit
-    engineDrawLabel(fb, ip ? (ap ? "AP" : "IP") : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
+    engineDrawLabel(fb, ap ? "AP" : "RST", confirm && ms % 500 >= 300 ? scale(c, 40) : c);
     engineDrawRing(fb, progress, c);
 }
 

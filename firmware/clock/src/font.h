@@ -30,7 +30,7 @@ static const char* const kFontNames[kFontCount] = {"Plain 3x5", "Slanted 3x5", "
 // Extra 3-column glyphs for the temperature: minus and degree sign.
 static const uint8_t kGlyphMinus[3] = {0x04, 0x04, 0x04};
 static const uint8_t kGlyphDegree[3] = {0x02, 0x05, 0x02};
-// Letters for the labels (IP, AP, BT, RST, PASS), 3x5 like the plain digits.
+// Letters for the labels (AP, BT, RST, PASS), 3x5 like the plain digits.
 static const uint8_t kGlyphA[3] = {0x1e, 0x05, 0x1e};
 static const uint8_t kGlyphB[3] = {0x1f, 0x15, 0x0a};
 static const uint8_t kGlyphI[3] = {0x11, 0x1f, 0x11};

@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
         {"chime_fireworks", look(kBackNone, 0), 12, 59, 59, {1300, 1800, 2600, 3800},
          [](Settings& c, FrameInput&) { c.chime = kChimeFireworks; }},
         {"ip", look(kBackFire, 1), 12, 34, 0, {0, 1000, 2600, 4000, 5400, 6800, 8200, 10000},
-         [](Settings&, FrameInput&) { engineShowText("192.168.1.42", 1000000); }},
+         [](Settings&, FrameInput&) { engineShowText("PASS 40718253", 1000000); }},
         {"night", look(kBackFire, 1), 23, 30, 0, {0}, [](Settings& c, FrameInput&) { c.nightSrc = kNightSchedule; }},
         // power-on: the intro, then the blue setup dashes
         {"intro", look(kBackNone, 0), 12, 0, 0, {0, 300, 600, 900, 1200, 1500, 1900, 2600},
@@ -396,7 +396,7 @@ int main(int argc, char** argv) {
         static Rgb fb[LED_COUNT];
         engineDrawLabel(fb, "BT", Rgb{40, 140, 255});
         drawFrame(img, 0, fb, 255);
-        engineDrawHold(fb, 31000, 0, false, true);
+        engineDrawHold(fb, 31000, 0);
         drawFrame(img, 1, fb, 255);
         img.save(out + "/bt_ap.ppm");
     }
@@ -404,7 +404,7 @@ int main(int argc, char** argv) {
         const pid_t pid = fork();
         if (pid == 0) {
             run({"ap_text", look(kBackNone, 0), 12, 34, 0, {0, 2000, 4000, 6000, 8000, 10000, 12000, 14000},
-                 [](Settings&, FrameInput&) { engineShowText("192.168.4.1  PASS 12345678", 1000000); }},
+                 [](Settings&, FrameInput&) { engineShowText("PASS 12345678", 1000000); }},
                 out);
             _exit(0);
         }

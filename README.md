@@ -289,7 +289,7 @@ LED pitch: `make docs`.
   of networks, and why a join failed. Only the weather and NTP need it.
 - **Backup network**: with no phone let in and no Wi-Fi the clock opens its own
   `BallClock-XXXX` access point with a random 8-digit password, which scrolls
-  across the balls after the address `192.168.4.1`; the settings page is there.
+  across the balls; the settings page is there, at `192.168.4.1`.
   It closes once a phone is let in or the clock is on Wi-Fi. It can also be
   opened from the app or with the button, and then closes after 15 minutes
   without requests.
@@ -448,10 +448,8 @@ LED pitch: `make docs`.
   one. Held for 2 s, the clock goes dark
   and a ring of edge balls fills clockwise from the top middle, with a label
   in the middle saying what letting go does:
-  - "AP" in blue (2–3.5 s) — let go and the backup network opens; with the
-    page switched on for the home network it says "IP" instead, and letting go
-    scrolls the clock's IP address twice (a press stops it), for phones and
-    networks where `ballclock.local` does not open;
+  - "AP" in blue (2–3.5 s) — let go and the backup network opens, and its
+    password scrolls across the balls twice (a press stops it);
   - "RST" in red (from 3.5 s) — keep holding until the ring closes at 4.5 s
     (letting go before that cancels). "RST" then blinks and the ring runs
     back over 5 s: hold again within that time and the clock fills red from

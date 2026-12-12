@@ -13,10 +13,9 @@
 // - Button on GPIO8: short press = next scene (or next background when no
 //   scene is saved), double press = next background; dots on the bottom row
 //   say which one it is. A hold of 2 s darkens
-//   the clock and fills a ring round the edge: letting go while it says "IP"
-//   (blue, up to 3.5 s) scrolls the clock's IP address; with the page not on
-//   the home network (or no Wi-Fi) it says "AP" instead and opens the backup
-//   access point. Then it says "RST"
+//   the clock and fills a ring round the edge: letting go while it says "AP"
+//   (blue, up to 3.5 s) opens the backup access point and scrolls its
+//   password. Then it says "RST"
 //   in red. Once the ring closes (4.5 s) "RST" blinks for 5 s: a second hold
 //   started in that time fills the clock red over 3 s and forgets Wi-Fi and
 //   the phones.
@@ -383,7 +382,7 @@ static void renderFrame() {
         const int32_t left = int32_t(confirmUntil - in.ms);
         engineDrawHold(fb, left > 0 ? uint16_t(uint64_t(left) * 65535 / kConfirmMs) : 0, in.ms, true);
     } else if (holdRing) {
-        engineDrawHold(fb, holdRing, in.ms, false, !(netOnline() && netWebHome()));
+        engineDrawHold(fb, holdRing, in.ms);
     }
     show(holdRing || confirmUntil || fillRed ? max8(bright, 60) : bright);
 }
@@ -1367,18 +1366,9 @@ static void handleUpdateDone() {
     ESP.restart();
 }
 
-// Scrolls the address to type in a browser where ballclock.local does not
-// open (some Android browsers, routers that drop multicast).
-static void showIp() {
-    String ip = "-";
-    if (netOnline()) ip = WiFi.localIP().toString();
-    engineShowText(ip.c_str(), millis());
-}
-
-// The backup network's address and password; its name is BallClock-XXXX.
+// The backup network's password; its name is BallClock-XXXX.
 static void showAp() {
-    String text = WiFi.softAPIP().toString();
-    text += F("  PASS ");
+    String text = F("PASS ");
     text += apPassword();
     engineShowText(text.c_str(), millis());
 }
@@ -1449,7 +1439,7 @@ static void pollNetwork() {
     }
     wasOnline = netOnline();
     pollWeb();
-    // the access point says its address on the clock: once as it opens, and
+    // the access point says its password on the clock: once as it opens, and
     // again now and then while it waits for someone with no time to show
     const uint32_t now = millis();
     if (apOn() && (!wasAp || (!timeValid() && !apClients() && !engineTextOn() && now - apShownAt >= 45000))) {
@@ -1559,17 +1549,16 @@ static void pollButton() {
             confirmUntil = now + kConfirmMs;
             return;
         }
-        if (hold) {  // "IP" or "AP", then "RST", which before the ring closes cancels
+        if (hold) {  // "AP", then "RST", which before the ring closes cancels
             pending = false;
-            if (hold < kHoldIpUntil) {
-                if (netOnline() && netWebHome()) showIp();
-                else if (apOn()) showAp();
-                else apOpen();  // pollNetwork() scrolls its address
+            if (hold < kHoldApUntil) {
+                if (apOn()) showAp();
+                else apOpen();  // pollNetwork() scrolls its password
             }
             return;
         }
         if (now - since < 40) return;  // bounce
-        if (engineTextOn()) {  // a press while the address scrolls only stops it
+        if (engineTextOn()) {  // a press while the password scrolls only stops it
             engineHideText();
             pending = false;
             return;

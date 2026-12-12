@@ -86,12 +86,11 @@ bool engineTextOn();
 void engineDrawLabel(Rgb* fb, const char* text, Rgb colour);
 // Button hold: a dark clock with a ring of edge balls filling clockwise from
 // the top middle up to `progress` (0..65535) and a label saying what letting
-// go does: "IP" in blue (the address scrolls), or "AP" (the backup access
-// point) when the clock is not on Wi-Fi, until kHoldIpUntil, then "RST"
+// go does: "AP" in blue (the backup access point) until kHoldApUntil, then "RST"
 // in red. With `confirm` the label blinks and the ring shows the time left
 // to start the second, confirming hold.
-static constexpr uint16_t kHoldIpUntil = 39321;  // 60 % of the ring
-void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false, bool ap = false);
+static constexpr uint16_t kHoldApUntil = 39321;  // 60 % of the ring
+void engineDrawHold(Rgb* fb, uint16_t progress, uint32_t ms, bool confirm = false);
 // The edge balls clockwise from the top middle up to `progress` (0..65535).
 void engineDrawRing(Rgb* fb, uint16_t progress, Rgb colour);
 // A firmware update coming in: a dark clock, a green ring and the percent.

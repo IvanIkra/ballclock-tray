@@ -418,14 +418,14 @@ main,header{max-width:92rem}
 <h2 id="h-wifi">Phone and Wi-Fi</h2>
 <p>The <b>BallClock</b> app on an Android phone talks to the clock over Bluetooth, so no network is needed. A phone is let in once, with a touch of the ring. While the app knows the clock, the phone sets its time whenever it is near.</p>
 <p><b>Wi-Fi is optional.</b> With it the clock keeps time on its own and shows the weather. This page can then open at <b>ballclock.local</b> too, from any device on the same network: switch that on under Wi-Fi. It is off at first, because the page has no password.</p>
-<p><b>Backup network.</b> The clock opens its own Wi-Fi, <b>BallClock-</b> and four characters, when it has neither a phone nor a network, or when you ask (hold the ring until <b>AP</b>). It scrolls its address, 192.168.4.1, and the password. Join it and open that address: the whole page is there.</p>
+<p><b>Backup network.</b> The clock opens its own Wi-Fi, <b>BallClock-</b> and four characters, when it has neither a phone nor a network, or when you ask (hold the ring until <b>AP</b>). It scrolls the password. Join it and open 192.168.4.1: the whole page is there.</p>
 
 <h2 id="h-button">The button</h2>
 <p>The ring on the top edge is a touch button.</p>
 <dl>
 <dt>Tap</dt><dd>Next saved scene. Dots on the bottom row show which of them is on.</dd>
 <dt>Double tap</dt><dd>Next background, keeping the digits as they are.</dd>
-<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and a label lights up. It is <b>AP</b>: let go to open the backup network for 15 minutes. With this page switched on for the home network it is <b>IP</b> instead: let go and the clock scrolls the page's address twice (a tap stops it).</dd>
+<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and <b>AP</b> lights up: let go to open the backup network for 15 minutes. The clock scrolls its password twice (a tap stops it).</dd>
 <dt>Hold on</dt><dd>The label turns red, <b>RST</b>. Letting go before the ring closes cancels.</dd>
 <dt>Hold twice</dt><dd>To forget Wi-Fi and the phones: hold until the ring closes, let go, then within 5 s hold again until the whole clock fills red. It restarts as it came.</dd>
 </dl>
@@ -1881,7 +1881,7 @@ const TOUR=[
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
   ['secNight','Night','From 23:00 to 7:00 only dim digits stay on. Change the hours and the colour here, or turn it off.'],
   ['secPlace','Your town','Find it here: it sets the time zone, the colour of the sky and the weather.'],
-  ['secDevice','If the page does not open','Hold the ring on the clock for 2 s until "IP" lights up and let go: the clock scrolls its address. Bookmark this page. Everything else is under ? at the top.'],
+  ['secDevice','If the page does not open','Hold the ring on the clock for 2 s until "AP" lights up and let go, join its network and open 192.168.4.1. Everything else is under ? at the top.'],
 ];
 let tourAt=-1;
 function tourPlace(){
