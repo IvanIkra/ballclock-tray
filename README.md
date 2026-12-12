@@ -154,8 +154,7 @@ firmware build; the CAD build needs OpenSCAD with Manifold and runs locally.
     heads clear the wall. Its outer face carries the name in the clock's
     3 × 5 dots, a maker's badge (`LID_BADGE` in `ballclock/tray.py`, the
     author's GitHub identicon; put yours there), the jack polarity, voltage
-    and plug size above the jack, the settings address, the backup network and
-    how to reset Wi-Fi. The inner face lists the board pins and the fuse.
+    and plug size above the jack, the backup network and how to reset Wi-Fi. The inner face lists the board pins and the fuse.
 - **Strip direction arrows** are engraved into the groove roof, under the
   tape, following the serpentine from the box, like the arrows on the original
   template.
