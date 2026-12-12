@@ -1,7 +1,12 @@
 package app.ballclock.ui
 
+import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
@@ -92,26 +97,39 @@ private fun App(finish: () -> Unit, keepAwake: (Boolean) -> Unit) {
     var zone by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf<WebView?>(null) }
 
-    val chooser = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        val device = Pairing.chosen(result.data) ?: return@rememberLauncherForActivityResult
+    var looking by remember { mutableStateOf(false) }
+    val linker = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) ClockHub.address?.let { Pairing.watch(context, it) }
+    }
+    fun pick(device: BluetoothDevice) {
+        looking = false
         ClockHub.devUrl = null
         ClockHub.address = device.address
-        Pairing.watch(context, device.address)
         known = true
         ClockHub.restart()
+        Pairing.associate(context, device.address) { linker.launch(IntentSenderRequest.Builder(it).build()) }
     }
-    fun find() = Pairing.find(context, { chooser.launch(IntentSenderRequest.Builder(it).build()) }, { problem = it })
+    val bluetoothOn = rememberBluetoothOn()
+    val off = !bluetoothOn && ClockHub.devUrl == null
+    val enable = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK && !known) looking = true
+    }
+    // with the permissions held: Bluetooth on first, then the search
+    fun go() {
+        if (!bluetoothIsOn(context)) enable.launch(Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE))
+        else if (!known) looking = true
+    }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
         if (granted.values.all { it }) {
             problem = null
-            find()
+            go()
         } else {
             problem = ""
         }
     }
     fun search() {
         val missing = Pairing.permissions.filter { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isEmpty()) find() else permission.launch(missing.toTypedArray())
+        if (missing.isEmpty()) go() else permission.launch(missing.toTypedArray())
     }
     fun forget() {
         scope.launch {
@@ -156,12 +174,27 @@ private fun App(finish: () -> Unit, keepAwake: (Boolean) -> Unit) {
     }
     DisposableEffect(Unit) { onDispose { page?.destroy() } }
 
+    // a paired clock and no Bluetooth: ask right away, and reconnect once it is on
+    var wasOff by remember { mutableStateOf(false) }
+    LaunchedEffect(off) {
+        if (off) {
+            wasOff = true
+            val granted = Pairing.permissions.all { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+            if (known && granted) go()
+        } else if (wasOff) {
+            wasOff = false
+            ClockHub.restart()
+        }
+    }
+
     val shown = page
     BackHandler(enabled = known && shown != null) { if (shown?.canGoBack() == true) shown.goBack() else finish() }
 
     when {
-        !known -> Welcome(problem, ::search) { dev = true }
+        !known && looking && !off -> Finder(::pick) { looking = false }
+        !known -> Welcome(problem, off, ::search) { dev = true }
         updating != null -> Updating(updating, onClose = { ClockHub.update.value = null }, onAgain = { ClockHub.startUpdate() })
+        off -> BluetoothOff(::search, ::forget)
         current is ClockHub.State.NeedsPairing || asking || refused ->
             Confirm(refused, asking, onAgain = { refused = false }, onForget = ::forget)
         current is ClockHub.State.Ready && current.hello.proto != Proto.PROTO ->
@@ -179,7 +212,8 @@ private fun App(finish: () -> Unit, keepAwake: (Boolean) -> Unit) {
                     Banner(stringResource(R.string.update_app_banner), null) {}
                 }
             }
-            AndroidView(factory = { shown }, Modifier.fillMaxSize())
+            // the same page comes back after another screen: take it out of the old holder
+            AndroidView(factory = { shown.also { (it.parent as? ViewGroup)?.removeView(it) } }, Modifier.fillMaxSize())
         }
     }
 

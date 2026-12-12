@@ -77,12 +77,21 @@ private fun Version(onDev: () -> Unit) {
 }
 
 @Composable
-fun Welcome(problem: String?, onFind: () -> Unit, onDev: () -> Unit) = Page {
+fun Welcome(problem: String?, bluetoothOff: Boolean, onFind: () -> Unit, onDev: () -> Unit) = Page {
     Title(stringResource(R.string.welcome_title))
     Words(stringResource(if (problem == null) R.string.welcome_text else R.string.permission_text))
     if (!problem.isNullOrEmpty()) Text(problem, color = Colours.bad, textAlign = TextAlign.Center)
+    if (bluetoothOff) Text(stringResource(R.string.bluetooth_off), Modifier.padding(bottom = 8.dp), color = Colours.warn)
     Button(onClick = onFind) { Text(stringResource(R.string.find)) }
     Version(onDev)
+}
+
+@Composable
+fun BluetoothOff(onTurnOn: () -> Unit, onForget: () -> Unit) = Page {
+    Title(stringResource(R.string.bluetooth_off))
+    Words(stringResource(R.string.bluetooth_text))
+    Button(onClick = onTurnOn) { Text(stringResource(R.string.bluetooth_on)) }
+    TextButton(onClick = onForget) { Text(stringResource(R.string.other_clock)) }
 }
 
 /** "Touch the button on the clock", with the ring drawn the way the clock has it. */

@@ -529,8 +529,9 @@ default.
 
 `android/` is the app the clock's owner uses (Android 8 or newer, in English):
 
-- finds the clock with the system's companion device dialog and pairs with it
-  by a touch of the clock's button;
+- finds the clock with its own search, which also lists a clock the phone is
+  already paired with, and pairs with it by a touch of the clock's button;
+- asks to switch Bluetooth on when it is off;
 - shows the clock's settings page, carried inside the APK, over Bluetooth;
 - sets the clock's time on every connection, and on Android 12 or newer also
   when the phone comes near with the app closed, so the time returns after a
