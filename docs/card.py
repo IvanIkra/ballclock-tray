@@ -3,6 +3,9 @@ to the app in the latest release of this repository (from `git remote`).
 
 ``python3 -m docs.card build/card.html`` writes the page; ``make card`` also
 prints it to docs/card.pdf with headless Google Chrome.
+
+With ``--mine`` the card also names one clock's backup network and its
+password, read from .env. Print that one elsewhere: it is not for the repository.
 """
 
 from __future__ import annotations
@@ -32,7 +35,19 @@ def qr_svg(data: str, label: str) -> str:
             f'{svg_path(data, n)}</svg><figcaption>{label}</figcaption></figure>')
 
 
-def page() -> str:
+def own_network(env: Path = Path(__file__).parent.parent / ".env") -> tuple[str, str]:
+    """One clock's backup network and password, as kept in .env."""
+    values = dict(line.split("=", 1) for line in env.read_text().splitlines()
+                  if "=" in line and not line.startswith("#"))
+    return values["BALLCLOCK_AP_NAME"].strip(), values["BALLCLOCK_AP_PASSWORD"].strip()
+
+
+def page(network: tuple[str, str] | None = None) -> str:
+    hold = 'let go on "AP": own network, open 192.168.4.1'
+    if network:
+        name, password = network
+        hold = (f'let go on "AP": join <code>{name}</code>, password <code>{password}</code>, '
+                'open 192.168.4.1')
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>BallClock</title>
 <style>
@@ -73,7 +88,7 @@ with it the clock keeps the time by itself and shows the weather.</li>
 <table>
 <tr><td>Tap</td><td>next saved scene</td></tr>
 <tr><td>Double tap</td><td>next background</td></tr>
-<tr><td>Hold 2 s</td><td>let go on "AP": own network, open 192.168.4.1</td></tr>
+<tr><td>Hold 2 s</td><td>{hold}</td></tr>
 <tr><td>Hold twice</td><td>till the ring closes, then till all is red: forget Wi-Fi and phones</td></tr>
 </table>
 <p class="foot">Use only the 5 V adapter that came with it. From 23:00 to 7:00 only dim
@@ -85,4 +100,4 @@ digits stay on (change it in the settings).</p>
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(page())
+    out.write_text(page(own_network() if "--mine" in sys.argv else None))
