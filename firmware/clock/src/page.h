@@ -1,5 +1,7 @@
-// Settings page served at http://ballclock.local/. Plain HTML, CSS and JS
-// with no external files: the clock may be on a network without internet.
+// Settings page: served by the clock (http://ballclock.local/ on Wi-Fi,
+// http://192.168.4.1/ on its backup network) and bundled in the Android app,
+// which carries its requests over Bluetooth (window.BallClockApp). Plain HTML,
+// CSS and JS with no external files: there may be no internet.
 // Work on it without the clock: `make mock` (firmware/clock/mock/clock_mock.py).
 #pragma once
 #include <pgmspace.h>
@@ -41,7 +43,7 @@ button.primary{background:var(--a);border-color:var(--a);color:#1b1408;font-weig
 button.danger{border-color:#e5604f88;color:var(--bad)}
 button.small,a.btn{min-height:2.1rem;padding:.3rem .7rem;font-size:.88rem}
 a.btn,label.btn{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
-select,input[type=text],input[type=search]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.5rem .6rem;min-height:2.6rem;width:100%}
+select,input[type=text],input[type=search],input[type=password]{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.5rem .6rem;min-height:2.6rem;width:100%}
 .chips{display:flex;flex-wrap:wrap;gap:.4rem}
 .chips button{min-height:2.3rem;padding:.35rem .75rem;border-radius:999px;font-size:.92rem}
 .chips button.on,.seg button.on{background:var(--a);border-color:var(--a);color:#1b1408;font-weight:600}
@@ -143,6 +145,10 @@ input[type=color]{width:3rem;height:2.2rem;padding:0;border:1px solid var(--line
 .kv{display:grid;grid-template-columns:auto 1fr;gap:.35rem .9rem;font-size:.92rem}
 .kv dt{color:var(--dim)}.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}
 .actions{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.7rem}
+.results .net{display:flex;justify-content:space-between;gap:.6rem}.net span:last-child{color:var(--dim);white-space:nowrap}
+#wifiForm{margin-top:.7rem}#wifiForm input[type=password],#wifiForm input[type=text]{margin:.3rem 0}
+.phones{list-style:none;margin:0;padding:0}.phones li{display:flex;align-items:center;justify-content:space-between;gap:.6rem;min-height:2.6rem}
+.gtile.nowifi small::after{content:" · needs Wi-Fi";color:var(--warn)}
 details summary{cursor:pointer;color:var(--dim);font-size:.9rem;margin-top:.7rem}
 [hidden]{display:none!important}
 body.loading main section,body.loading #hero{display:none}
@@ -198,7 +204,7 @@ main,header{max-width:92rem}
 <header><h1>BallClock</h1><span id="clock"></span><span id="status" class="wait"><i></i><span id="statusText">Connecting…</span></span><button type="button" id="help" aria-label="Help: how the clock works" hidden>?</button></header>
 <main>
 <p id="loading">Connecting to the clock…</p>
-<div id="offline">The clock does not answer. Check that it is plugged in and that this phone or computer is on the same Wi-Fi. Changes you make are kept and sent when it is back.</div>
+<div id="offline">The clock does not answer. Check that it is plugged in and that this phone or computer is on the same network as it. Changes you make are kept and sent when it is back.</div>
 <div class="cols"><div class="colL"><div class="colA">
 <div id="hero" class="clockview" hidden><div id="heroClock"></div><p><span id="heroScene"></span><span id="heroNote"></span></p></div>
 
@@ -279,7 +285,7 @@ main,header{max-width:92rem}
 
 <section id="secWeather">
 <h2>Weather</h2>
-<div class="row"><label for="weatherOn">Get the weather<br><small class="hint">for your town, every 15 minutes from open-meteo.com; needs internet on the Wi-Fi</small></label><input type="checkbox" class="switch" id="weatherOn"></div>
+<div class="row"><label for="weatherOn">Get the weather<br><small class="hint">for your town, every 15 minutes from open-meteo.com; needs Wi-Fi with internet</small></label><input type="checkbox" class="switch" id="weatherOn"></div>
 <p class="note" id="weather"></p>
 <h3>What uses it</h3>
 <div class="row"><label for="tempEvery">Outside temperature on the clock</label><select id="tempEvery" style="width:auto"></select></div>
@@ -303,19 +309,39 @@ main,header{max-width:92rem}
 </details>
 </section>
 
+<section id="secWifi">
+<h2>Wi-Fi</h2>
+<p class="hint">Wi-Fi is optional. With it the clock keeps time on its own and can show the weather.</p>
+<p class="note" id="wifiState"></p>
+<div class="actions"><button type="button" class="small" id="wifiScan">Choose a network</button><button type="button" class="small danger" id="wifiForget">Forget network</button></div>
+<div class="results" id="wifiList"></div>
+<form id="wifiForm" hidden>
+<label for="wifiPass" id="wifiName"></label>
+<input type="password" id="wifiPass" autocomplete="off" autocapitalize="off" spellcheck="false">
+<div class="row"><label for="wifiShow">Show the password</label><input type="checkbox" class="switch" id="wifiShow"></div>
+<div class="actions"><button class="primary">Join</button><button type="button" id="wifiCancel">Cancel</button></div>
+</form>
+<p class="hint">Only 2.4 GHz networks are listed: the clock cannot use 5 GHz.</p>
+</section>
+
 <section id="secDevice">
 <h2>Device</h2>
 <dl class="kv" id="device"></dl>
-<p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address. To forget Wi-Fi without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
+<div class="actions"><button type="button" class="small" id="timeSet"></button></div>
+<p class="hint">The button on the clock: tap for the next scene, double tap for the next background. Hold 2 s and let go to see this page's address, or off Wi-Fi to open the backup network. To forget Wi-Fi and the phones without this page, keep holding until the ring is full, let go, then hold again until the clock fills red.</p>
+<div id="phonesBox" hidden><h3>Phones</h3><ul class="phones" id="phones"></ul></div>
+<h3>Backup network</h3>
+<p class="hint" id="apText"></p>
+<div class="actions"><button type="button" class="small" id="apToggle"></button></div>
 <div class="actions"><button type="button" class="small" id="serviceOpen">Service mode…</button></div>
 <details id="update"><summary>Update and reset</summary>
 <h3>Firmware</h3>
-<div class="actions"><label class="btn" id="fwPick"><input type="file" id="fwFile" accept=".bin,application/octet-stream" class="sr">Update firmware…</label></div>
+<div class="actions"><label class="btn" id="fwPick"><input type="file" id="fwFile" accept=".bin,application/octet-stream" class="sr">Update firmware…</label><button type="button" class="small" id="fwApp" hidden>Update the clock</button></div>
 <div id="fwBox" hidden><div class="bar"><i id="fwBar"></i></div><p class="hint" id="fwText"></p></div>
-<p class="hint">Upload <code>firmware.bin</code> from the clock's project. The clock shows the progress as a green ring and restarts when it is done; settings stay.</p>
+<p class="hint" id="fwHint">Upload <code>firmware.bin</code> from the clock's project. The clock shows the progress as a green ring and restarts when it is done; settings stay.</p>
 <h3>Reset</h3>
 <div class="actions"><button class="small danger" id="resetSettings">Reset settings</button><button class="small danger" id="resetAll">Reset everything</button></div>
-<p class="hint">Reset settings: looks, scenes, night and place go back to how the clock came, Wi-Fi stays. Reset everything also forgets Wi-Fi: the clock then opens the BallClock-Setup network again.</p>
+<p class="hint">Reset settings: looks, scenes, night and place go back to how the clock came, Wi-Fi stays. Reset everything also forgets Wi-Fi and the phones: the clock is then as it came.</p>
 </details>
 </section>
 </div></div>
@@ -375,26 +401,32 @@ main,header{max-width:92rem}
 <div id="helpPage" hidden role="dialog" aria-label="How the clock works">
 <header><button type="button" class="small" id="helpBack">‹ Settings</button><h1 style="font-size:1.1rem;margin-left:.3rem;flex:1">Help</h1><button type="button" class="small" id="helpTourTop">Take the tour</button></header>
 <article>
-<nav><a href="#h-face">On the clock</a><a href="#h-button">Button</a><a href="#h-scenes">Scenes</a><a href="#h-look">Look</a><a href="#h-bright">Brightness</a><a href="#h-night">Night</a><a href="#h-weather">Weather</a><a href="#h-place">Time and place</a><a href="#h-trouble">If something is wrong</a><a href="#h-device">Updates and resets</a></nav>
+<nav><a href="#h-face">On the clock</a><a href="#h-wifi">Phone and Wi-Fi</a><a href="#h-button">Button</a><a href="#h-scenes">Scenes</a><a href="#h-look">Look</a><a href="#h-bright">Brightness</a><a href="#h-night">Night</a><a href="#h-weather">Weather</a><a href="#h-place">Time and place</a><a href="#h-trouble">If something is wrong</a><a href="#h-device">Updates and resets</a></nav>
 
 <h2 id="h-face">What the clock shows</h2>
 <dl>
 <dt>Rainbow ring</dt><dd>Right after plugging in: every ball lights once.</dd>
-<dt>Blue dashes</dt><dd>Waiting for Wi-Fi to be set up: join the <b>BallClock-Setup</b> network on a phone and pick your home Wi-Fi.</dd>
-<dt>White dashes</dt><dd>Joining Wi-Fi and fetching the time; usually under a minute.</dd>
-<dt>The time</dt><dd>Hours and minutes; the colon breathes once a second (or stays lit, under Extras, where the leading zero is too). The clock sets itself from the internet and keeps going if Wi-Fi drops; after a power cut it needs Wi-Fi again to get the time.</dd>
+<dt>Blue dashes</dt><dd>No time yet and no Wi-Fi: open the BallClock app near the clock, which gives it the time.</dd>
+<dt>White dashes</dt><dd>On Wi-Fi and fetching the time; usually under a minute.</dd>
+<dt>Blinking BT</dt><dd>A new phone asks for access: touch the ring within 30 s to let it in.</dd>
+<dt>The time</dt><dd>Hours and minutes; the colon breathes once a second (or stays lit, under Extras, where the leading zero is too). The clock sets itself from the internet when it is on Wi-Fi, else from your phone, and keeps going without either; after a power cut it needs one of the two again.</dd>
 <dt>Temperature</dt><dd>If turned on under Weather: for 6 seconds in place of the time, blue when cold, red when hot.</dd>
 <dt>Hourly animation</dt><dd>A rainbow wave or fireworks on the hour (Extras), not at night.</dd>
 </dl>
+
+<h2 id="h-wifi">Phone and Wi-Fi</h2>
+<p>The <b>BallClock</b> app on an Android phone talks to the clock over Bluetooth, so no network is needed. A phone is let in once, with a touch of the ring. While the app knows the clock, the phone sets its time whenever it is near.</p>
+<p><b>Wi-Fi is optional.</b> With it the clock keeps time on its own, shows the weather, and this page also opens at <b>ballclock.local</b> from any device on the same network.</p>
+<p><b>Backup network.</b> The clock opens its own Wi-Fi, <b>BallClock-</b> and four characters, when it has neither a phone nor a network, or when you ask (hold the ring until <b>AP</b>). It scrolls its address, 192.168.4.1, and the password. Join it and open that address: the whole page is there.</p>
 
 <h2 id="h-button">The button</h2>
 <p>The ring on the top edge is a touch button.</p>
 <dl>
 <dt>Tap</dt><dd>Next saved scene. Dots on the bottom row show which of them is on.</dd>
 <dt>Double tap</dt><dd>Next background, keeping the digits as they are.</dd>
-<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and <b>IP</b> lights up. Let go now and the clock scrolls this page's address twice (a tap stops it).</dd>
+<dt>Hold 2 s</dt><dd>The clock goes dark, a blue ring runs round the edge and a label lights up. On Wi-Fi it is <b>IP</b>: let go and the clock scrolls this page's address twice (a tap stops it). Off Wi-Fi it is <b>AP</b>: let go to open the backup network for 15 minutes.</dd>
 <dt>Hold on</dt><dd>The label turns red, <b>RST</b>. Letting go before the ring closes cancels.</dd>
-<dt>Hold twice</dt><dd>To forget Wi-Fi: hold until the ring closes, let go, then within 5 s hold again until the whole clock fills red. It restarts in setup mode with blue dashes.</dd>
+<dt>Hold twice</dt><dd>To forget Wi-Fi and the phones: hold until the ring closes, let go, then within 5 s hold again until the whole clock fills red. It restarts as it came.</dd>
 </dl>
 <p class="hint">Do not touch the ring while plugging the clock in: the button sets itself up in that moment.</p>
 
@@ -465,7 +497,7 @@ main,header{max-width:92rem}
 <p>At night only the digits stay on, dim and in the night colour; the hourly animation and the temperature wait for the morning. <b>Schedule</b> uses the hours you set (23:00 to 7:00 at first); <b>When dark</b> starts the night when the room light falls below the level you set; <b>Off</b> keeps the day look always.</p>
 
 <h2 id="h-weather">Weather</h2>
-<p>With <b>Get the weather</b> on, the clock asks open-meteo.com for the weather at your town every 15 minutes. It sends only the town's coordinates; no account or key is needed. It needs internet on the Wi-Fi. The weather is used by the outside temperature and the Weather background; if it cannot be fetched for three hours, they wait.</p>
+<p>With <b>Get the weather</b> on, the clock asks open-meteo.com for the weather at your town every 15 minutes. It sends only the town's coordinates; no account or key is needed. It needs Wi-Fi with internet: the phone does not pass it on. The weather is used by the outside temperature and the Weather background; if it cannot be fetched for three hours, they wait.</p>
 
 <h2 id="h-place">Time and place</h2>
 <ul>
@@ -476,9 +508,10 @@ main,header{max-width:92rem}
 
 <h2 id="h-trouble">If something is wrong</h2>
 <dl>
-<dt>This page does not open</dt><dd>The phone or computer must be on the same Wi-Fi as the clock. Some devices do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it.</dd>
-<dt>White dashes for long</dt><dd>The clock cannot reach the router or the internet. Check the router; the clock keeps trying by itself.</dd>
-<dt>New router or password</dt><dd>Forget Wi-Fi with two holds of the ring (or Reset everything below), then set it up again from BallClock-Setup.</dd>
+<dt>This page does not open</dt><dd>The phone or computer must be on the same Wi-Fi as the clock. Some devices do not open <b>ballclock.local</b>: hold the ring 2 s until IP lights up, let go, and type the address the clock scrolls. Bookmark it. Without Wi-Fi, use the app or the backup network.</dd>
+<dt>The app does not find the clock</dt><dd>Turn Bluetooth on and stand near the clock. Unplug the clock and plug it in again.</dd>
+<dt>White dashes for long</dt><dd>The clock is on Wi-Fi but cannot reach the internet. Check the router, or set the time from your phone under Device.</dd>
+<dt>New router or password</dt><dd>Choose the network again under <b>Wi-Fi</b>.</dd>
 <dt>The time is off by hours</dt><dd>Set the time zone under Time and place.</dd>
 <dt>Too bright at night</dt><dd>Lower Night brightness, or In a dark room under Brightness.</dd>
 <dt>Weird colours or flicker</dt><dd>Use only the 5 V adapter that came with the clock.</dd>
@@ -486,7 +519,7 @@ main,header{max-width:92rem}
 
 <h2 id="h-device">Updates and resets</h2>
 <p><b>Service mode…</b> under Device opens tests for the balls: <b>Fill</b> lights them all in one colour, <b>One ball</b> lights the ball you tap on the picture (or step with the arrows), <b>Running</b> sends a ball along the strip in wiring order, <b>R G B W</b> shows every channel in turn. Below are figures about the clock: memory, current, the light sensor, the signal and why it last started (a power dip there points to the power supply). The test ends when you leave the screen.</p>
-<p>Under Device → Update and reset: <b>Update firmware</b> uploads a new firmware file; the clock shows a green ring and restarts, settings stay. <b>Reset settings</b> brings back the looks, scenes, night and place the clock came with; Wi-Fi stays. <b>Reset everything</b> also forgets Wi-Fi.</p>
+<p>Under Device → Update and reset: the app has <b>Update the clock</b>, a browser has <b>Update firmware</b> for a new firmware file. Either way the clock shows a green ring and restarts, settings stay. <b>Reset settings</b> brings back the looks, scenes, night and place the clock came with; Wi-Fi stays. <b>Reset everything</b> also forgets Wi-Fi and the phones.</p>
 
 <div class="actions" style="margin-top:1.5rem"><button type="button" class="small" id="helpTour">Show the short tour of the page</button></div>
 </article></div>
@@ -618,6 +651,23 @@ function setZone(z){localStorage.setItem('tz@'+z[1],z[0]);set({tz:z[1]})}
 
 let st=null,meta=null,editing=false,lastScene=-1;
 
+// --- the transport: in the app, requests go over Bluetooth through a bridge -------
+const APP=!!window.BallClockApp;
+const waiting=new Map();let reqId=0;
+window.__clockReply=(id,status,type,body)=>{const w=waiting.get(id);if(w){waiting.delete(id);w({status,type,body})}};
+function bridge(url,params,ms){
+  return new Promise((ok,fail)=>{
+    const id=++reqId,t=setTimeout(()=>{waiting.delete(id);fail(new Error('timeout'))},ms);
+    waiting.set(id,r=>{clearTimeout(t);ok(r)});
+    BallClockApp.request(id,params?'POST':'GET',url,params?new URLSearchParams(params).toString():'');
+  });
+}
+// a last word as the page goes away
+function farewell(url,params){
+  if(APP)BallClockApp.request(++reqId,'POST',url,new URLSearchParams(params).toString());
+  else navigator.sendBeacon(url,new URLSearchParams(params));
+}
+
 // --- talking to the clock --------------------------------------------------------
 // One request at a time; changes made meanwhile merge into the next one, so a
 // slow link never gets a pile of requests. Failed requests stay queued.
@@ -631,6 +681,11 @@ function status(){
   $('offline').classList.toggle('on',offline);
 }
 async function req(url,params){
+  if(APP){
+    const r=await bridge(url,params,10000);
+    if(r.status<200||r.status>=300)throw new Error(r.status);
+    return r.status==200&&r.type.includes('json')?JSON.parse(r.body):null;
+  }
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),7000);
   try{
     const r=await fetch(url,params?{method:'POST',body:new URLSearchParams(params),signal:ctl.signal}:{signal:ctl.signal,cache:'no-store'});
@@ -666,12 +721,13 @@ setInterval(async()=>{
     try{apply(await req('/api/state'));offline=false}catch(e){retryAt=Date.now()+3000}
     return status();
   }
-  if(!offline&&!busy&&!queue.length&&Date.now()-lastPoll>5000){
+  if(!offline&&!busy&&!queue.length&&Date.now()-lastPoll>(APP?30000:5000)){
     lastPoll=Date.now();
     try{const s=await req('/api/state');if(!busy&&!queue.length)apply(s)}catch(e){offline=true;retryAt=Date.now()+3000;status()}
   }
 },1000);
 let lastPoll=Date.now();
+window.onClockEvent=code=>{if(code=='s')lastPoll=0;else if(code=='u')toast('The clock is getting an update')};
 let firstVersion='';
 function apply(s){
   // a page left open over a firmware update reloads, so it knows the new lists
@@ -1147,7 +1203,7 @@ function lookTile(b){
 function pick(b){
   if(b==st.back)return;
   const p={back:b,pal:BEST[b]??st.pal};
-  if(BACKS[b]&&BACKS[b][2]=='weather'&&!st.weatherOn){p.weatherOn=1;toast('Weather forecast turned on')}
+  if(BACKS[b]&&BACKS[b][2]=='weather'&&!st.weatherOn&&!st.weatherNeedsWifi){p.weatherOn=1;toast('Weather forecast turned on')}
   set(p);
 }
 // the time off keeps the digits' style on this phone, so it comes back as it was
@@ -1176,9 +1232,11 @@ function renderLook(){
   if(b[2]=='place')hint+=' Place: '+placeText()+'.';
   if(b[2]=='weather'&&st.weatherOn)hint+=' Place: '+placeText()+'.';
   $('backHint').textContent=hint;$('backHint').hidden=!hint;
-  const needWeather=!own&&b[2]=='weather'&&!st.weatherOn;
+  const needWeather=!own&&b[2]=='weather'&&(!st.weatherOn||st.weatherNeedsWifi);
   let n=$('needWeather');
-  if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather'},'This one needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')))}
+  if(n&&n.dataset.wifi!=String(!!st.weatherNeedsWifi)){n.remove();n=null}
+  if(needWeather&&!n){$('backHint').after(h('p',{class:'note',id:'needWeather','data-wifi':String(!!st.weatherNeedsWifi)},
+    ...(st.weatherNeedsWifi?['This one needs the weather, and the weather needs Wi-Fi.']:['This one needs the weather. ',h('button',{type:'button',class:'small',on:{click:()=>set({weatherOn:1})}},'Turn on weather')])))}
   if(!needWeather&&n)n.remove();
   $('palBox').hidden=own||!(uses.includes('p')||(time&&st.style==1));
   renderPals();
@@ -1514,29 +1572,131 @@ function renderExtras(){
   choose($('chime'),st.chime);
 }
 function renderWeather(){
+  const off=!!st.weatherNeedsWifi;
   $('weatherOn').checked=!!st.weatherOn;
+  $('weatherOn').disabled=$('tempEvery').disabled=off;
+  for(const b of document.querySelectorAll('.gtile[data-b="12"]'))b.classList.toggle('nowifi',off);
   const w=st.weather;
-  $('weather').textContent=!st.weatherOn?'Off. Nothing is fetched; the temperature and the weather background below need it.':
+  $('weather').textContent=off?'Needs Wi-Fi: the clock fetches the weather itself. Join a network under Wi-Fi below.':
+    !st.weatherOn?'Off. Nothing is fetched; the temperature and the weather background below need it.':
     w?`${placeText()}: ${w.temp} °C, ${WCODES[w.code]||'code '+w.code}. Updated ${w.age} min ago.`:'On. Waiting for the first forecast for '+placeText()+'…';
   choose($('tempEvery'),st.tempEvery,'every '+st.tempEvery+' min');
   const hint=$('tempHint');
   hint.textContent=st.tempEvery?'In place of the time for 6 seconds, from blue when cold to red when hot.':'';
   hint.hidden=!st.tempEvery;
   const on=st.back==12;
-  $('weatherBack').textContent=on?'On':'Show it';$('weatherBack').disabled=on;
+  $('weatherBack').textContent=off?'Needs Wi-Fi':on?'On':'Show it';$('weatherBack').disabled=on||off;
 }
 function ago(s){return s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' days'}
+function timeText(){
+  if(st.timeSource=='phone')return'from a phone, '+ago(st.timeSetAgo)+' ago';
+  if(st.timeSource=='ntp')return'from the internet';
+  return st.time?'kept from before the restart':'not set yet';
+}
 function renderDevice(){
   const q=st.rssi>=-60?'good':st.rssi>=-70?'fair':'weak: move the clock or the router closer';
   const link=u=>h('a',{href:u,style:'color:inherit'},u.replace(/^http:\/\/|\/$/g,''));
-  const rows=[['Wi-Fi signal',q+' ('+st.rssi+' dBm)'],['Address',link('http://'+(st.ip||location.host)+'/')],['Or',link('http://ballclock.local/')],['Running for',ago(st.uptime)],['Firmware',st.version||'']];
+  const online=!st.wifi||st.wifi.status=='online';
+  const rows=[...(online?[['Wi-Fi signal',q+' ('+st.rssi+' dBm)'],['Address',APP?st.ip:link('http://'+(st.ip||location.host)+'/')],['Or',APP?'ballclock.local':link('http://ballclock.local/')]]:[]),
+    ['Time',timeText()],['Running for',ago(st.uptime)],['Firmware',st.version||'']];
   $('device').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
+  $('timeSet').textContent='Set the time from this '+(APP?'phone':'device');
+  const ap=st.ap||{};
+  $('apText').textContent=ap.on?'Open: join '+ap.ssid+' with the password '+ap.password+', then visit 192.168.4.1.':
+    'The clock\'s own Wi-Fi with this page on it, for when there is no network and no app.';
+  $('apToggle').textContent=ap.on?'Close it':'Open it for 15 minutes';
+  renderApp();
 }
+// the app's own parts: the phones let in, and its firmware
+let phoneCount=-1;
+function renderApp(){
+  $('fwPick').hidden=APP||uploading;$('fwApp').hidden=!APP;
+  if(!APP)return;
+  const mine=BallClockApp.firmwareVersionInApp();
+  $('fwApp').disabled=!mine;
+  $('fwHint').textContent='Clock: '+st.version+'. In the app: '+(mine||'none')+'. Settings stay.';
+  if(st.ble&&st.ble.phones!=phoneCount){phoneCount=st.ble.phones;loadPhones()}
+}
+async function loadPhones(params){
+  let r;
+  try{r=await req('/api/phones',params)}catch(e){phoneCount=-1;return}
+  $('phonesBox').hidden=!r.phones.length;
+  $('phones').replaceChildren(...r.phones.map(p=>h('li',{},
+    h('span',{},(p.name||'Phone')+(p.current?' (this one)':'')),
+    h('button',{type:'button',class:'small danger',on:{click:()=>{
+      if(confirm(p.current?'Forget this phone? The app then has to be let in again with a touch of the ring.':'Forget '+(p.name||'this phone')+'?'))loadPhones({op:'forget',id:p.id})}}},'Forget'))));
+}
+async function setTime(){
+  const now=Date.now();
+  try{const r=await req('/api/time',{t:Math.floor(now/1000),ms:now%1000});toast(r&&r.ignored?'The clock has the time from the internet':'Time set');lastPoll=0}
+  catch(e){toast('The clock did not answer')}
+}
+
+// --- Wi-Fi ---------------------------------------------------------------------
+const WIFI_WHY={password:'the password did not fit',notfound:'the network is out of reach',noanswer:'the network did not answer'};
+let scanning=false,wifiPick=null;
+function renderWifi(){
+  const w=st.wifi;$('secWifi').hidden=!w;
+  if(!w)return;
+  $('wifiState').textContent=w.status=='online'?'Joined '+w.ssid+'.':
+    w.status=='connecting'?'Joining '+w.ssid+'…':
+    w.status=='failed'?'Could not join '+w.ssid+': '+(WIFI_WHY[w.reason]||WIFI_WHY.noanswer)+'. The clock keeps trying.':
+    'No network. The clock gets the time from your phone.';
+  $('wifiForget').hidden=!w.saved;
+}
+async function wifiScan(){
+  if(scanning)return;
+  scanning=true;$('wifiForm').hidden=true;
+  const box=$('wifiList'),say=t=>box.replaceChildren(h('p',{class:'hint'},t));
+  say('Searching…');
+  try{
+    let found=null;
+    for(let i=0;i<20&&!found;i++){
+      const r=await req('/api/wifi/scan');
+      if(Array.isArray(r))found=r;else await new Promise(done=>setTimeout(done,1000));
+    }
+    if(!found||!found.length)say('No networks found.');
+    else box.replaceChildren(...found.map(n=>h('button',{type:'button',class:'net',on:{click:()=>pickNet(n)}},
+      h('span',{},n.ssid),h('span',{},(n.secure?'🔒 ':'')+(n.rssi>=-60?'▂▄▆':n.rssi>=-72?'▂▄':'▂')))));
+  }catch(e){say('The clock did not answer.')}
+  scanning=false;
+}
+function pickNet(n){
+  wifiPick=n;$('wifiList').replaceChildren();
+  if(!n.secure)return joinNet('');
+  $('wifiForm').hidden=false;$('wifiName').textContent='Password for '+n.ssid;$('wifiPass').value='';$('wifiPass').focus();
+}
+// changing the network from a page that came over it cuts the page off
+const cutOff=()=>!APP&&st.wifi.status=='online'&&location.hostname!='192.168.4.1';
+async function joinNet(pass){
+  if(cutOff()&&!confirm('The clock leaves this network, and this page with it. Join '+wifiPick.ssid+'?'))return;
+  try{await req('/api/wifi',{ssid:wifiPick.ssid,pass})}catch(e){return toast('The clock did not take it')}
+  $('wifiForm').hidden=true;toast('Joining '+wifiPick.ssid);lastPoll=0;
+}
+function wifiBuild(){
+  $('wifiScan').onclick=wifiScan;
+  $('wifiForm').onsubmit=e=>{e.preventDefault();const p=$('wifiPass').value;
+    if(p.length<8)return toast('A Wi-Fi password has at least 8 characters');joinNet(p)};
+  $('wifiCancel').onclick=()=>{$('wifiForm').hidden=true};
+  $('wifiShow').onchange=e=>{$('wifiPass').type=e.target.checked?'text':'password'};
+  $('wifiForget').onclick=async()=>{
+    if(!confirm('Forget '+st.wifi.ssid+'?'+(cutOff()?' This page goes with it.':' The weather stops.')))return;
+    try{await req('/api/wifi',{forget:1});lastPoll=0}catch(e){toast('The clock did not answer')}
+  };
+  $('timeSet').onclick=setTime;
+  $('apToggle').onclick=async()=>{
+    const on=st.ap&&st.ap.on;
+    if(on&&location.hostname=='192.168.4.1'&&!confirm('Close the network this page came over?'))return;
+    try{await req('/api/ap',{on:on?0:1});lastPoll=0}catch(e){toast('The clock did not answer')}
+  };
+  $('fwApp').onclick=()=>BallClockApp.updateFirmware();
+}
+
 function render(){
   if(!st||!meta)return;
   $('clock').textContent=st.time||'';
   for(const[input,out,key,fmt]of sliders){if(document.activeElement!==input)input.value=st[key];out.textContent=fmt(st[key])}
-  renderOwn();renderHero();renderScenes();renderLook();renderStudio();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderDevice();
+  renderOwn();renderHero();renderScenes();renderLook();renderStudio();renderDigits();renderBright();renderNight();renderPlace();renderExtras();renderWeather();renderWifi();renderDevice();
 }
 
 // --- static parts and events ---------------------------------------------------------
@@ -1564,7 +1724,7 @@ function build(){
   $('serviceOpen').onclick=()=>{studioFrom=true;location.hash='service'};
   $('serviceBack').onclick=studioClose;
   // a closed tab ends the test at once, not two minutes later
-  addEventListener('pagehide',()=>{if(svc.timer)navigator.sendBeacon('/api/service',new URLSearchParams({mode:'off'}))});
+  addEventListener('pagehide',()=>{if(svc.timer)farewell('/api/service',{mode:'off'})});
   colors($('colors'),COLORS,['r','g','b']);
   slider($('contrastBox'),'contrast','Digits stand out',0,255,v=>v?pct(v):'off');
   $('s_contrast').parentElement.append(h('p',{class:'hint',style:'grid-column:1/-1;margin:0'},'Dims the background where it comes close to the digits in colour and brightness, so they read from across the room. For every scene.'));
@@ -1679,7 +1839,7 @@ function renderService(){
   if(!info)return;
   const kb=v=>Math.round(v/1024)+' KB',up=s=>s<3600?Math.floor(s/60)+' min':s<172800?Math.floor(s/3600)+' h '+Math.floor(s%3600/60)+' min':Math.floor(s/86400)+' days';
   const rows=[['Firmware',info.version],['Running for',up(info.uptime)],['Last start',RESETS[info.reset]||'other ('+info.reset+')'],
-    ['Wi-Fi signal',info.rssi+' dBm, channel '+info.channel],['Current now','about '+info.ma+' mA of '+info.maxMa],['Light sensor',info.light+' of 4095'],
+    ['Wi-Fi signal',info.rssi?info.rssi+' dBm, channel '+info.channel:'not connected'],['Frame rate',(info.fps??'?')+' per second'],['Current now','about '+info.ma+' mA of '+info.maxMa],['Light sensor',info.light+' of 4095'],
     ['Free memory',kb(info.heap)+' (lowest '+kb(info.minHeap)+')'],['Processor',info.cpu+' MHz'],
     ['Firmware size',kb(info.sketch)+', room for '+kb(info.sketchFree)],['Own files',kb(info.fsUsed)+' of '+kb(info.fsTotal)],['Balls',String(info.leds)]];
   $('svcInfo').replaceChildren(...rows.flatMap(([k,v])=>[h('dt',{},k),h('dd',{},v)]));
@@ -1706,7 +1866,7 @@ function helpInit(){
 // --- the tour: on the first visit, a few steps over the page; "?" in the
 // header shows it again, Skip or Esc leaves it --------------------------------------
 const TOUR=[
-  [null,'Welcome to your clock','This page sets it up from any phone or computer on the same Wi-Fi. A short tour of what is where?'],
+  [null,'Welcome to your clock','This page sets it up. Wi-Fi is optional: the app gives the clock its time over Bluetooth. A short tour of what is where?'],
   ['secScenes','Scenes','Finished looks. Tap one to show it on the clock. On the clock itself, tap the ring on the top edge for the next scene, double tap for the next background.'],
   ['secLook','The look','Everything the clock can show, in one gallery: calm, lively, the sky and weather, and your own. Show the time puts the digits over it, or leaves the look alone. The clock follows at once; tap + under Scenes to keep it.'],
   ['secBright','Brightness','The clock follows the room light. Set how dim it gets in the dark and how bright in daylight.'],
@@ -1797,11 +1957,11 @@ function upload(f){
   x.open('POST','/update');x.timeout=180000;x.send(fd);
 }
 async function reset(wifi){
-  if(!confirm(wifi?'Reset everything? The clock forgets its settings, scenes and Wi-Fi, and has to be set up again from the BallClock-Setup network.':
-    'Reset all settings and scenes? Wi-Fi stays.'))return;
+  if(!confirm(wifi?'Reset everything? The clock forgets its settings, scenes, Wi-Fi and phones, as it came.':
+    'Reset all settings and scenes? Wi-Fi and phones stay.'))return;
   try{await req('/api/reset',{wifi:wifi?1:0})}catch(e){return toast('The clock did not answer. Nothing was reset.')}
   queue.length=0;
-  toast(wifi?'Done. Join BallClock-Setup to set up Wi-Fi again.':'Done. The clock restarts.');
+  toast(wifi?'Done. The clock restarts as it came.':'Done. The clock restarts.');
   if(!wifi)setTimeout(()=>location.reload(),8000);
 }
 (async function start(){
@@ -1813,7 +1973,7 @@ async function reset(wifi){
   pvInit();try{takeAnims(await req('/api/anims'))}catch(e){}
   offline=false;document.body.classList.remove('loading');build();render();status();requestAnimationFrame(tick);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastPoll=0});
-  helpInit();tourInit();
+  wifiBuild();helpInit();tourInit();
   if(location.hash=='#update'){$('update').open=true;$('update').scrollIntoView({block:'center'})}
 })();
 </script></body></html>)HTML";

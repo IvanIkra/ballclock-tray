@@ -119,6 +119,7 @@ def _const(name: str) -> int:
     return int(re.search(name + r" = (\d+);", (SRC / "settings.h").read_text()).group(1))
 
 
+PROTO = int(re.search(r"kProto = (\d+);", (SRC / "ble_proto.h").read_text()).group(1))
 BACK_MIX, MIX_SLOTS, BACK_PAINT, PAINT_SLOTS = (_const(n) for n in ("kBackMix", "kMixSlots", "kBackPaint", "kPaintSlots"))
 MIX_BYTES = 56  # sizeof(Mix)
 PAINT_BYTES = 2132  # sizeof(Paint)
@@ -187,6 +188,67 @@ class Clock:
         self.pals = [None] * USER_PALS
         self.svc = {"mode": "off", "c": "ffffff", "i": 0, "level": 80, "step": 300}
         self.anim_rev = 1
+        self.wifi = {"saved": False, "ssid": "", "status": "off", "reason": "", "since": 0.0}
+        self.phones = [{"id": "0123456789ab", "name": "Example phone", "seen": int(time.time()), "current": True}]
+        self.ap = False
+        self.time_source, self.time_set = "none", 0.0
+        self.scan_started = 0.0
+
+    def wifi_state(self) -> dict:
+        w = self.wifi
+        # a moment of "connecting", then in or a wrong password
+        if w["status"] == "connecting" and time.time() - w["since"] > 2:
+            w["status"] = "failed" if w["reason"] else "online"
+        online = w["status"] == "online"
+        return {"saved": w["saved"], "ssid": w["ssid"], "status": w["status"],
+                "reason": w["reason"] if w["status"] == "failed" else "",
+                "rssi": -61 if online else 0, "ip": "192.0.2.10" if online else ""}
+
+    def join(self, args: dict[str, str]) -> bool:
+        """handleWifi(): ssid and pass, or forget=1. The password "wrongpass"
+        fails, to see how the page says so."""
+        if args.get("forget") == "1":
+            self.wifi.update(saved=False, ssid="", status="off", reason="")
+            return True
+        ssid, pw = args.get("ssid", ""), args.get("pass", "")
+        if not ssid or len(ssid.encode()) > 32 or (pw and not 8 <= len(pw) <= 63):
+            return False
+        self.wifi.update(saved=True, ssid=ssid, status="connecting", since=time.time(),
+                         reason="password" if pw == "wrongpass" else "")
+        return True
+
+    def scan(self):
+        if time.time() - self.scan_started > 10:
+            self.scan_started = time.time()
+        if time.time() - self.scan_started < 1.5:
+            return {"scanning": True}
+        return [{"ssid": "Example home", "rssi": -52, "secure": True},
+                {"ssid": "Example café", "rssi": -68, "secure": False},
+                {"ssid": "Far away", "rssi": -81, "secure": True}]
+
+    def set_time(self, args: dict[str, str]) -> dict | None:
+        try:
+            t = int(args.get("t", ""))
+        except ValueError:
+            return None
+        if not 1700000000 <= t <= 4000000000:
+            return None
+        if "tz" in args:
+            self.set({"tz": args["tz"]})
+        ignored = self.time_source == "ntp"
+        if not ignored:
+            self.time_source, self.time_set = "phone", time.time()
+        return {"ignored": ignored}
+
+    def forget_phone(self, args: dict[str, str]) -> None:
+        if args.get("op") == "forgetAll":
+            self.phones = []
+        elif args.get("op") == "forget":
+            self.phones = [p for p in self.phones if p["id"] != args.get("id")]
+
+    def hello(self) -> dict:
+        return {"name": "BallClock", "version": "mock", "proto": PROTO, "paired": True,
+                "timeValid": True, "timeSource": self.time_source}
 
     def look(self):
         return {k: self.cfg[k] for k in LOOK}
@@ -203,7 +265,16 @@ class Clock:
         s["animRev"] = self.anim_rev
         s["version"] = "mock"
         s["time"] = time.strftime("%H:%M")
-        s["weather"] = self.weather
+        wifi = self.wifi_state()
+        online = wifi["status"] == "online"
+        if online and self.time_source == "none":
+            self.time_source, self.time_set = "ntp", time.time()
+        s["weather"] = self.weather if online else None
+        s.update(wifi=wifi, weatherNeedsWifi=not online, timeSource=self.time_source,
+                 timeSetAgo=int(time.time() - self.time_set) if self.time_set else 0)
+        s["ap"] = {"on": self.ap, "ssid": "BallClock-0000", "password": "12345678" if self.ap else "",
+                   "clients": 0}
+        s["ble"] = {"phones": len(self.phones)}
         return s
 
     def set(self, args: dict[str, str]):
@@ -275,7 +346,7 @@ class Clock:
         chase = int(time.time() * 1000 / self.svc["step"]) % 128
         return {
             "mode": self.svc["mode"], "ball": chase if self.svc["mode"] == "chase" else self.svc["i"],
-            "leds": 128, "ma": 900, "maxMa": 2500, "light": 540, "heap": 180000, "minHeap": 150000, "cpu": 160,
+            "leds": 128, "ma": 900, "maxMa": 2500, "light": 540, "heap": 180000, "minHeap": 150000, "fps": 50, "cpu": 160,
             "reset": 1, "sketch": 1061189, "sketchFree": 1966080, "fsUsed": 16384, "fsTotal": 131072,
             "rssi": -68, "channel": 6, "uptime": int(time.time() - self.started), "version": "mock",
         }
@@ -371,6 +442,12 @@ class Handler(BaseHTTPRequestHandler):
             self._json(CLOCK.anims())
         elif path == "/api/service":
             self._json(CLOCK.service())
+        elif path == "/api/hello":
+            self._json(CLOCK.hello())
+        elif path == "/api/wifi/scan":
+            self._json(CLOCK.scan())
+        elif path == "/api/phones":
+            self._json({"phones": CLOCK.phones})
         elif path == "/update":
             self.send_response(302)
             self.send_header("Location", "/#update")
@@ -391,7 +468,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(500, b"Magic byte is wrong, not 0xE9", "text/plain")
             return
         args = self._args()
-        if path == "/api/set":
+        if path == "/api/pair":
+            self._send(200)
+        elif path == "/api/phones":
+            CLOCK.forget_phone(args)
+            self._json({"phones": CLOCK.phones})
+        elif path == "/api/time":
+            done = CLOCK.set_time(args)
+            self._json(done) if done else self._send(400, b"bad time", "text/plain")
+        elif path == "/api/wifi":
+            self._send(204) if CLOCK.join(args) else self._send(400, b"bad network", "text/plain")
+        elif path == "/api/ap":
+            CLOCK.ap = args.get("on") == "1"
+            self._send(204)
+        elif path == "/api/set":
             CLOCK.set(args)
             self._json(CLOCK.state())
         elif path == "/api/scene":
